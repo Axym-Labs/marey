@@ -269,3 +269,86 @@ module internal Ticks =
     let internal logLabels (domain: float * float) (values: float[]) : string[] =
         let label = if logInPowers domain values then formatPower else formatOwn
         values |> Array.map label
+
+    // ---- symmetric-log ticks -------------------------------------------------------------
+    //
+    // A symlog axis is linear inside ±linthresh and logarithmic beyond it, so linear ticks put
+    // every label in the outermost decade and leave the inner ones, where the axis spends most of
+    // its length, unlabelled. Its ticks are zero and the powers of the base past the threshold,
+    // on both sides: matplotlib's `SymmetricalLogLocator`.
+
+    /// The ticks of a symmetric-log axis over `[lo, hi]`: 0 where the domain holds it, and
+    /// ±base^k for every k whose power is at least `linthresh`. When the decades outnumber
+    /// `target` by far, every m-th is kept, counted from 0, so both sides keep the same ones.
+    /// A domain inside the linear part, or one that reaches no decade, has linear ticks.
+    let symlog<[<Measure>] 'u> (target: int) (logBase: float) (linthresh: float) (lo: float<'u>, hi: float<'u>) : float<'u>[] =
+        let a = float lo
+        let b = float hi
+
+        if System.Double.IsNaN a || System.Double.IsNaN b || System.Double.IsInfinity a || System.Double.IsInfinity b
+           || not (logBase > 1.0) || not (linthresh > 0.0) then
+            linear target (lo, hi)
+        else
+            let reversed = b < a
+            let lo', hi' = min a b, max a b
+            let slack (v: float) = 1e-9 * abs v
+            let inside (v: float) = v >= lo' - slack v && v <= hi' + slack v
+            let lnB = log logBase
+            let k0 = int (ceil (log linthresh / lnB - 1e-9))
+            let reach = max (abs lo') (abs hi')
+            let k1 = if reach > 0.0 then int (floor (log reach / lnB + 1e-9)) else k0 - 1
+
+            let decades = [| for k in k0..k1 -> k |]
+            let onSide (sign: float) = decades |> Array.filter (fun k -> inside (sign * logBase ** float k))
+            let used = Array.append (onSide -1.0) (onSide 1.0) |> Array.distinct
+
+            if used.Length = 0 || (used.Length = 1 && not (inside 0.0)) then
+                linear target (lo, hi)
+            else
+                let budget = max 3 (2 * max 1 target + 1)
+                let keptBy (every: int) (k: int) = ((k % every) + every) % every = 0
+
+                let countBy (every: int) =
+                    (onSide -1.0 |> Array.filter (keptBy every)).Length
+                    + (onSide 1.0 |> Array.filter (keptBy every)).Length
+                    + (if inside 0.0 then 1 else 0)
+
+                // The smallest stride that keeps the ticks within budget, and at least two of them.
+                let every =
+                    Seq.initInfinite (fun i -> i + 1)
+                    |> Seq.find (fun e -> countBy e <= budget || e > decades.Length)
+
+                let keep = keptBy every
+
+                let values =
+                    [| for k in Array.rev (onSide -1.0) do
+                           if keep k then yield -(logBase ** float k)
+                       if inside 0.0 then yield 0.0
+                       for k in onSide 1.0 do
+                           if keep k then yield logBase ** float k |]
+                    |> Array.map (fun v -> LanguagePrimitives.FloatWithMeasure<'u> v)
+
+                if reversed then Array.rev values else values
+
+    /// Whether `x` is ± a whole power of ten, which is what writes a symlog tick as one.
+    let private isSignedPowerOfTen (x: float) =
+        x = 0.0
+        || (let m, e = powerOfTen (abs x)
+            m = 1 && abs (abs x - 10.0 ** float e) <= 1e-9 * abs x)
+
+    /// Whether a symlog axis's ticks are written as signed powers of ten: every one is 0 or ±10^k.
+    let symlogInPowers (values: float[]) : bool =
+        values.Length > 0 && Array.forall isSignedPowerOfTen values
+
+    /// A symlog tick in Unicode: `0`, `10³`, `−10²`, with the minus `format` writes.
+    let formatSignedPower (x: float) : string =
+        if x = 0.0 then "0"
+        elif x > 0.0 then formatPower x
+        else (format 0 -1.0).TrimEnd('1') + formatPower (-x)
+
+    /// The labels of a symlog axis's ticks, in Unicode: signed powers of ten when every tick is
+    /// one, otherwise each tick's own decimals. What `Erase.scale` writes; `Marey.Units` applies
+    /// the same rule in the requested `UnitStyle`.
+    let internal symlogLabels (values: float[]) : string[] =
+        let label = if symlogInPowers values then formatSignedPower else formatOwn
+        values |> Array.map label

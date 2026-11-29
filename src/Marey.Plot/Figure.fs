@@ -185,7 +185,14 @@ type Panel =
       /// The legend's columns, filled down then across.
       LegendColumns: int
       /// The legend's frame, overriding the theme's `ShowLegendFrame`.
-      LegendFrame: bool option }
+      LegendFrame: bool option
+      /// **The colour axis**: the third axis of a panel whose layers map a quantity to colour,
+      /// drawn as its colorbar. Its kind is the norm every continuous colour channel on the panel
+      /// is drawn with (`Chart.withColorLog`), and its ticks, format, prefix, minor ticks, label
+      /// and look are the bar's, as `XAxis`'s are the x axis's. The default draws a bar with
+      /// chosen ticks on a linear scale. `Reversed`, `Grid`, `Secondary` and `TickCount` mean
+      /// nothing on it.
+      ColorAxis: AxisConfig }
 
 /// **A panel drawn over another's plot** (matplotlib's `inset_axes`), at a rectangle in
 /// fractions of the host's plot, y up. The rectangle is the inset's own plot; its tick labels and
@@ -902,7 +909,8 @@ module Figure =
           Coord = Coord.cartesian
           Legend = LegendTopRight
           LegendColumns = 1
-          LegendFrame = None }
+          LegendFrame = None
+          ColorAxis = axisConfig }
 
     let create (panels: Panel[]) : Figure =
         { Title = ""
@@ -1117,10 +1125,61 @@ module Figure =
 
         union, into
 
+    /// Whether a scale of kind `k` gives `v` a finite position: a log norm cannot place zero
+    /// or a negative value, a reciprocal one cannot place zero. Asked of a probe scale over
+    /// [1, 2], which every kind can draw, since the answer depends on the kind and not the domain.
+    let internal mappableBy (k: ScaleKind) : float -> bool =
+        let probe = Erase.scale (Scale.ofKind k U.one (1.0, 2.0))
+
+        fun v ->
+            let t = float (probe.Project v)
+            not (System.Double.IsNaN t || System.Double.IsInfinity t)
+
+    /// The same unit over another kind and raw domain.
+    let private rescaleAs (k: ScaleKind) (scale: PackedScale) (lo: float, hi: float) : PackedScale =
+        scale.Accept
+            { new IScaleConsumer<PackedScale> with
+                member _.Apply<[<Measure>] 'u>(s: Scale<'u>) =
+                    Erase.packScale (
+                        Scale.ofKind k s.Unit (LanguagePrimitives.FloatWithMeasure<'u> lo, LanguagePrimitives.FloatWithMeasure<'u> hi)
+                    ) }
+
+    /// Put every continuous colour channel on the panel on the colour axis's kind. A channel
+    /// already of that kind is left as it is, domain included, so this can run again. The domain
+    /// is kept when the kind can place both its ends, and otherwise taken again over the values it
+    /// can place: a log norm over data that holds a zero starts at the smallest positive value,
+    /// as a log axis does.
+    let internal adoptColorKind (p: Panel) : Panel =
+        match p.ColorAxis.Kind with
+        | None -> p
+        | Some k ->
+            let mappable = mappableBy k
+
+            let rekind (c: Channel) =
+                match c.Map with
+                | ColorByValue(scale, ramp) when (Channel.erasedScale scale).Kind <> k ->
+                    let lo, hi = Axis.domainOfPacked scale
+
+                    let domain =
+                        if mappable lo && mappable hi then
+                            lo, hi
+                        else
+                            match Scale.domainOf (c.Values |> Array.filter mappable) with
+                            | Some(a, b) -> if lo <= hi then a, b else b, a
+                            | None -> lo, hi
+
+                    { c with Map = ColorByValue(rescaleAs k scale domain, ramp) }
+                | _ -> c
+
+            { p with
+                Layers = p.Layers |> Array.map (fun l -> { l with Channels = l.Channels |> Array.map rekind }) }
+
     /// Put every layer on the scale its panel's axis states: x for all of them, y from the
     /// side the layer is on. A layer already on that scale is left as it is, domain included, so
     /// this can run again; a categorical one keeps its levels.
     let internal adoptKinds (p: Panel) : Panel =
+        let p = adoptColorKind p
+
         let wanted (stated: ScaleKind option) (current: ScaleKind) =
             match stated, current with
             | _, ScaleKind.Ordinal _ -> None
@@ -1453,6 +1512,10 @@ module Figure =
     /// panel of its group directly below it over the same columns, a shared y only on one with
     /// none directly to its left over the same rows.
     let private prepare (fig: Figure) : Figure =
+        // The colour axis's kind first, so a shot's colour domains are unioned over the scales
+        // the channels are drawn with.
+        let fig = { fig with Panels = fig.Panels |> Array.map adoptColorKind }
+
         if fig.Panels |> Array.forall (fun p -> p.XShare = 0 && p.YShare = 0) then
             fig
         else
@@ -1702,6 +1765,33 @@ module Figure =
             let body = (if num = 1 then "π" else sprintf "%dπ" num) + (if den = 1 then "" else sprintf "/%d" den)
             (if n < 0.0 then minus else "") + body
 
+    // Stated ticks, checked against the axis and brought into its numbers when they were
+    // stated in another unit of its dimension: kilometres on a metre axis, °C on a kelvin one.
+    let internal statedTicksOn (axis: string) (cfg: AxisConfig) (scale: IScaleErased) =
+        let t = cfg.TickUnit
+
+        if not t.Stated then
+            cfg.Ticks
+        else
+            let name (u: IUnit) =
+                UnitDisplay.unitTextErasedWith Unicode UnitRegistry.si Prefix.none u.Symbol u.Factors u.Dim u.ToSI u.OffsetSI
+
+            if scale.Stated && scale.Dim <> t.Dim then
+                failwithf
+                    "Marey: the %s ticks are stated in %s but the %s axis is in %s. Two physical dimensions cannot share an axis."
+                    axis
+                    (name t)
+                    axis
+                    (UnitDisplay.unitTextErasedWith Unicode UnitRegistry.si Prefix.none scale.Symbol scale.Factors scale.Dim scale.ToSI scale.OffsetSI)
+
+            let at (v: float) = (v * t.ToSI + t.OffsetSI - scale.OffsetSI) / scale.ToSI
+
+            match cfg.Ticks with
+            | TicksAuto -> TicksAuto
+            | TicksEvery step -> TicksEvery(step * t.ToSI / scale.ToSI)
+            | TicksAt values -> TicksAt(Array.map at values)
+            | TicksNamed named -> TicksNamed(named |> Array.map (fun (v, n) -> at v, n))
+
     let private axisSpecs (theme: Theme) (pinX: Prefix option, pinY: Prefix option) (p: Panel) : AxisSpec * AxisSpec =
         let (xPacked, yPacked) = axisScales p
 
@@ -1710,32 +1800,7 @@ module Figure =
         // changes its axis titles — which is what `Chart.withTheme Theme.tikz` has to do.
         let unitStyle (cfg: AxisConfig) = defaultArg cfg.Style theme.UnitStyle
 
-        // Stated ticks, checked against the axis and brought into its numbers when they were
-        // stated in another unit of its dimension: kilometres on a metre axis, °C on a kelvin one.
-        let ticksOf (axis: string) (cfg: AxisConfig) (scale: IScaleErased) =
-            let t = cfg.TickUnit
-
-            if not t.Stated then
-                cfg.Ticks
-            else
-                let name (u: IUnit) =
-                    UnitDisplay.unitTextErasedWith Unicode UnitRegistry.si Prefix.none u.Symbol u.Factors u.Dim u.ToSI u.OffsetSI
-
-                if scale.Stated && scale.Dim <> t.Dim then
-                    failwithf
-                        "Marey: the %s ticks are stated in %s but the %s axis is in %s. Two physical dimensions cannot share an axis."
-                        axis
-                        (name t)
-                        axis
-                        (UnitDisplay.unitTextErasedWith Unicode UnitRegistry.si Prefix.none scale.Symbol scale.Factors scale.Dim scale.ToSI scale.OffsetSI)
-
-                let at (v: float) = (v * t.ToSI + t.OffsetSI - scale.OffsetSI) / scale.ToSI
-
-                match cfg.Ticks with
-                | TicksAuto -> TicksAuto
-                | TicksEvery step -> TicksEvery(step * t.ToSI / scale.ToSI)
-                | TicksAt values -> TicksAt(Array.map at values)
-                | TicksNamed named -> TicksNamed(named |> Array.map (fun (v, n) -> at v, n))
+        let ticksOf = statedTicksOn
 
         // A stated prefix is the axis's, in a still figure and across a shot alike.
         let pin (cfg: AxisConfig) (chosen: Prefix option) =
@@ -2007,12 +2072,42 @@ module Figure =
             // range. A facet builds its channels over the whole block before it splits, so every
             // panel's bar would be identical; drawing it n times says nothing the first one did
             // not, and costs a column of every panel.
+            //
+            // Its ticks, prefix, format, minor ticks, label and look are the colour axis's. A
+            // hidden colour axis draws no bar and takes no column.
+            let colorCfg = p.ColorAxis
+
+            let colorShown: Colorbar.Shown =
+                { Ticks = colorCfg.ShowTicks
+                  Labels = colorCfg.ShowTickLabels
+                  Title = colorCfg.ShowTitle
+                  Minor =
+                    match colorCfg.Minor with
+                    | MinorEvery _
+                    | MinorCount _ -> true
+                    | _ -> false }
+
             let colorbar =
-                p.Layers
-                |> Array.filter (fun l -> l.ShowInLegend)
-                |> Array.tryPick (fun l ->
-                    l.Channels
-                    |> Array.tryPick (fun c -> Colorbar.specOf theme.UnitStyle theme.TickCount c))
+                if not colorCfg.Visible then
+                    None
+                else
+                    p.Layers
+                    |> Array.filter (fun l -> l.ShowInLegend)
+                    |> Array.tryPick (fun l ->
+                        l.Channels
+                        |> Array.tryPick (fun c ->
+                            match c.Map with
+                            | ColorByValue(scale, _) ->
+                                Colorbar.specOf
+                                    (statedTicksOn "colour" colorCfg (Channel.erasedScale scale))
+                                    colorCfg.Minor
+                                    colorCfg.Format
+                                    colorCfg.Prefix
+                                    (defaultArg colorCfg.Style theme.UnitStyle)
+                                    theme.TickCount
+                                    colorCfg.Label
+                                    c
+                            | _ -> None))
 
             // The gap between the plot's right edge and the bar. A `PanelGap` rather than a
             // `LabelGap`, because what it separates is two things the eye reads separately.
@@ -2188,7 +2283,7 @@ module Figure =
 
                     BarW =
                       match colorbar, barPlan with
-                      | Some(spec, _), Some plan -> Colorbar.measure m theme spec plan
+                      | Some(spec, _), Some plan -> Colorbar.measure m theme colorShown spec plan
                       | _ -> 0.0<px>
 
                     XTicksH =
@@ -2614,7 +2709,7 @@ module Figure =
                 let colorbarNode =
                     match colorbar, barPlan with
                     | Some(spec, ramp), Some plan ->
-                        Colorbar.compile m theme extent (Layout.findPx "colorbar" arrangement) spec plan ramp
+                        Colorbar.compile m theme extent (Layout.findPx "colorbar" arrangement) colorShown spec plan ramp
                     | _ -> Scene.empty
 
                 Keyed(

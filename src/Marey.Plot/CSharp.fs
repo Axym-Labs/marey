@@ -208,6 +208,53 @@ type FigureExtensions =
         =
         Chart.WithColorDomain(lo, hi, unit) fig
 
+    /// The norm of the last panel's colour channels: `ScaleKind.NewLog(10.0)`,
+    /// `ScaleKind.NewSymlog(10.0, 1.0)`, `ScaleKind.NewPower(0.5)`.
+    [<Extension>]
+    static member WithColorScaleKind(fig: Figure, kind: ScaleKind) = Chart.withColorScaleKind kind fig
+
+    [<Extension>]
+    static member WithColorLog(fig: Figure) = Chart.withColorLog fig
+
+    [<Extension>]
+    static member WithColorSymlog(fig: Figure, logBase: float, linthresh: float) = Chart.withColorSymlog logBase linthresh fig
+
+    [<Extension>]
+    static member WithColorPower(fig: Figure, p: float) = Chart.withColorPower p fig
+
+    [<Extension>]
+    static member WithColorTicksEvery(fig: Figure, step: float, [<Optional; DefaultParameterValue(null: IUnit)>] unit: IUnit) =
+        Chart.withColorTickSpec (TicksEvery step) (U.erase unit) fig
+
+    [<Extension>]
+    static member WithColorTicksAt(fig: Figure, values: seq<float>, [<Optional; DefaultParameterValue(null: IUnit)>] unit: IUnit) =
+        Chart.withColorTickSpec (TicksAt(Array.ofSeq values)) (U.erase unit) fig
+
+    [<Extension>]
+    static member WithColorTicksNamed
+        (fig: Figure, values: seq<float>, labels: seq<string>, [<Optional; DefaultParameterValue(null: IUnit)>] unit: IUnit)
+        =
+        Chart.withColorTickSpec (TicksNamed(Array.zip (Array.ofSeq values) (Array.ofSeq labels))) (U.erase unit) fig
+
+    [<Extension>]
+    static member WithColorTickFormat(fig: Figure, format: TickFormat) = Chart.withColorTickFormat format fig
+
+    [<Extension>]
+    static member WithColorTickFormat(fig: Figure, format: Func<float, string>) =
+        Chart.withColorTickFormat (TickFormat.custom (fun v -> format.Invoke v)) fig
+
+    [<Extension>]
+    static member WithColorPrefix(fig: Figure, prefix: Prefix) = Chart.withColorPrefix prefix fig
+
+    [<Extension>]
+    static member WithColorMinorTicks(fig: Figure, minor: MinorSpec) = Chart.withColorMinorTicks minor fig
+
+    [<Extension>]
+    static member WithColorLook(fig: Figure, look: AxisLook) = Chart.withColorLook look fig
+
+    [<Extension>]
+    static member WithColorAxis(fig: Figure, axis: AxisConfig) = Chart.withColorAxis axis fig
+
     [<Extension>]
     static member SizeBy(fig: Figure, values: seq<float>, [<Optional; DefaultParameterValue(null: IUnit)>] unit: IUnit) =
         Chart.SizeBy(values, unit) fig

@@ -165,7 +165,8 @@ module Scale =
                 let s = if y < 0.0 then -1.0 else 1.0
                 s * linthresh * (b ** (a / linthresh - 1.0))
 
-        ofTransform (ScaleKind.Symlog(b, linthresh)) u domain fwd inv (fun n -> Ticks.linear n domain)
+        // Zero and the decades past the threshold, so the inner decades are labelled too.
+        ofTransform (ScaleKind.Symlog(b, linthresh)) u domain fwd inv (fun n -> Ticks.symlog n b linthresh domain)
 
     /// The label for a tick sitting at level index `v`, and the only place that mapping is
     /// written. `Erase.scale` and the axis compiler both format ordinal ticks through this, so

@@ -1107,6 +1107,9 @@ module Chart =
     /// Without it the name is read from the channel's *dimension* — a kelvin channel is `T`, a
     /// time channel is `t` — and a dimension with no conventional symbol leaves the bar
     /// labelled with its unit alone rather than borrowing an axis's `y`.
+    ///
+    /// The name is the colour axis's (`Panel.ColorAxis.Label`), and the last layer's colour
+    /// channel keeps it too, for a figure built before the panel had one.
     let withColorLabel (label: string) (fig: Figure) : Figure =
         mapLastLayer
             (fun l ->
@@ -1118,6 +1121,7 @@ module Chart =
                             | ColorByValue _ -> { c with Label = label }
                             | _ -> c) })
             fig
+        |> mapLast (fun p -> { p with ColorAxis = { p.ColorAxis with Label = Some label } })
 
     let internal withColorDomain (u: U<'u>) (lo: float<'u>) (hi: float<'u>) (fig: Figure) : Figure =
         let angle = U.angleExponentOf u.Symbol u.Factors
@@ -1153,6 +1157,104 @@ module Chart =
                             | ColorByValue(scale, ramp) -> { c with Map = ColorByValue(rescale scale, ramp) }
                             | _ -> c) })
             fig
+
+    // ---- The colour axis --------------------------------------------------------------
+    //
+    // A continuous colour channel is a third axis of its panel, drawn as the colorbar. These are
+    // the x axis's verbs on it: its kind is the norm the channel maps through, and its ticks,
+    // format, prefix and look are the bar's.
+
+    /// The last panel's colour axis, replaced. `Chart.axis "T"` names it.
+    let withColorAxis (cfg: AxisConfig) (fig: Figure) = mapLast (fun p -> { p with ColorAxis = cfg }) fig
+
+    /// **The norm**: the scale every continuous colour channel on the last panel maps through,
+    /// a channel added later included. `ScaleKind.Log 10.0` is a log norm, `ScaleKind.Symlog`
+    /// a symmetric-log one, `ScaleKind.Power` a power one. The bar is ticked as an axis of that
+    /// kind would be. A categorical kind is refused: a channel of levels has a legend, not a norm.
+    let withColorScaleKind (k: ScaleKind) (fig: Figure) =
+        match k with
+        | ScaleKind.Ordinal _ ->
+            invalidArg
+                "k"
+                "Marey: a colour scale cannot be categorical. A colour channel over levels is drawn with Chart.colorByKey and keyed by a legend."
+        | _ -> mapLast (fun p -> Figure.adoptColorKind { p with ColorAxis = { p.ColorAxis with Kind = Some k } }) fig
+
+    /// A log norm on the last panel's colour channels (matplotlib's `LogNorm`). The domain is
+    /// taken over the positive values when the one it had holds zero or a negative end.
+    let withColorLog (fig: Figure) = withColorScaleKind (ScaleKind.Log 10.0) fig
+
+    /// A symmetric-log norm (matplotlib's `SymLogNorm`): linear within `±linthresh`, in the
+    /// channel's own numbers, logarithmic in `logBase` beyond. The bar is ticked at 0 and the
+    /// decades past the threshold on both sides.
+    let withColorSymlog (logBase: float) (linthresh: float) (fig: Figure) =
+        withColorScaleKind (ScaleKind.Symlog(logBase, linthresh)) fig
+
+    /// A power norm (matplotlib's `PowerNorm`): the value to the power `p` along the ramp.
+    /// `0.5` spreads the low end, `2.0` the high end.
+    let withColorPower (p: float) (fig: Figure) = withColorScaleKind (ScaleKind.Power p) fig
+
+    /// The unit of the last panel's first continuous colour channel, when it states one.
+    let private colourUnitOf (fig: Figure) : IScaleErased option =
+        if fig.Panels.Length = 0 then
+            None
+        else
+            fig.Panels.[lastPanel fig].Layers
+            |> Array.tryPick (fun l ->
+                l.Channels
+                |> Array.tryPick (fun c ->
+                    match c.Map with
+                    | ColorByValue(scale, _) -> Some(Channel.erasedScale scale)
+                    | _ -> None))
+
+    /// Refuse a unit in another dimension than the colour channel's, both named.
+    let private checkColourUnit (what: string) (u: IUnit) (fig: Figure) =
+        match colourUnitOf fig with
+        | Some scale when u.Stated && scale.Stated && (u.Dim <> scale.Dim || U.angleExponentOf u.Symbol u.Factors <> U.angleExponentOf scale.Symbol scale.Factors) ->
+            let name (sym, factors, dim, toSI, offset) =
+                UnitDisplay.unitTextErasedWith Unicode UnitRegistry.si Prefix.none sym factors dim toSI offset
+
+            invalidArg
+                "unit"
+                (sprintf
+                    "Marey: %s in %s cannot apply to a colour channel in %s. Two physical dimensions cannot share an axis."
+                    what
+                    (name (u.Symbol, u.Factors, u.Dim, u.ToSI, u.OffsetSI))
+                    (name (scale.Symbol, scale.Factors, scale.Dim, scale.ToSI, scale.OffsetSI)))
+        | _ -> ()
+
+    let internal withColorTickSpec (ticks: TickSpec) (unit: U<1>) (fig: Figure) =
+        checkColourUnit "colour ticks" (unit :> IUnit) fig
+        mapLast (fun p -> { p with ColorAxis = { p.ColorAxis with Ticks = ticks; TickUnit = unit } }) fig
+
+    /// A tick at every multiple of `step` on the last panel's colorbar, in the channel's own
+    /// numbers. `Marey.UnitsOfMeasure` has the spelling that takes a witness and checks it.
+    let withColorTicksEvery (step: float) (fig: Figure) = withColorTickSpec (TicksEvery step) U.unspecified fig
+
+    /// Ticks at these values on the colorbar, labelled as chosen ticks would be.
+    let withColorTicksAt (values: seq<float>) (fig: Figure) = withColorTickSpec (TicksAt(Array.ofSeq values)) U.unspecified fig
+
+    /// Ticks at these values on the colorbar, each with its own label: `-π`, `0`, `π` on a
+    /// phase. The title keeps its unit.
+    let withColorTicksNamed (ticks: seq<float * string>) (fig: Figure) =
+        withColorTickSpec (TicksNamed(Array.ofSeq ticks)) U.unspecified fig
+
+    /// How the colorbar's tick numbers are written. See `withXTickFormat`.
+    let withColorTickFormat (format: TickFormat) (fig: Figure) =
+        mapLast (fun p -> { p with ColorAxis = { p.ColorAxis with Format = format } }) fig
+
+    /// Write the colorbar in `prefix` rather than the one its domain selects.
+    let withColorPrefix (prefix: Prefix) (fig: Figure) =
+        mapLast (fun p -> { p with ColorAxis = { p.ColorAxis with Prefix = Some prefix } }) fig
+
+    /// The colorbar's minor ticks: `MinorEvery step` in the channel's numbers or `MinorCount n`
+    /// draws them; `MinorAuto` and `MinorOff` draw none on a bar.
+    let withColorMinorTicks (minor: MinorSpec) (fig: Figure) =
+        mapLast (fun p -> { p with ColorAxis = { p.ColorAxis with Minor = minor } }) fig
+
+    /// How much of the colorbar's axis is drawn. `AxisHidden` draws no bar at all, and the
+    /// panel takes no column for one; the marks keep their colours.
+    let withColorLook (look: AxisLook) (fig: Figure) =
+        mapLast (fun p -> { p with ColorAxis = Figure.withLook look p.ColorAxis }) fig
 
     let internal heatmap
         (ux: U<'ux>)
@@ -2267,6 +2369,21 @@ type Chart =
         (lo: float, hi: float, [<Optional; DefaultParameterValue(null: IUnit)>] unit: IUnit)
         : Figure -> Figure =
         Chart.withColorDomain (U.erase unit) lo hi
+
+    /// Ticks every `step` on the colorbar. With a unit, the step is converted into the
+    /// channel's; one of another dimension is refused.
+    static member WithColorTicksEvery(step: float, [<Optional; DefaultParameterValue(null: IUnit)>] unit: IUnit) : Figure -> Figure =
+        Chart.withColorTickSpec (TicksEvery step) (U.erase unit)
+
+    /// Ticks at these values on the colorbar, in `unit` when one is given.
+    static member WithColorTicksAt(values: seq<float>, [<Optional; DefaultParameterValue(null: IUnit)>] unit: IUnit) : Figure -> Figure =
+        Chart.withColorTickSpec (TicksAt(Array.ofSeq values)) (U.erase unit)
+
+    /// Ticks at these values on the colorbar, each with its own label, in `unit` when one is given.
+    static member WithColorTicksNamed
+        (ticks: seq<float * string>, [<Optional; DefaultParameterValue(null: IUnit)>] unit: IUnit)
+        : Figure -> Figure =
+        Chart.withColorTickSpec (TicksNamed(Array.ofSeq ticks)) (U.erase unit)
 
     static member SizeBy(values: seq<float>, [<Optional; DefaultParameterValue(null: IUnit)>] unit: IUnit) : Figure -> Figure =
         Chart.sizeBy (U.erase unit) (Array.ofSeq values)

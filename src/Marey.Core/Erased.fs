@@ -208,6 +208,7 @@ module Erase =
                         // and a wide axis is written in powers of ten.
                         let lo, hi = s.Domain
                         Ticks.logLabels (float lo, float hi) (vs |> Array.map float)
+                    | ScaleKind.Symlog _ -> Ticks.symlogLabels (vs |> Array.map float)
                     | _ ->
                         let label = Ticks.format (Ticks.decimalsFor (Ticks.linearStep n s.Domain))
                         vs |> Array.map (fun v -> label (float v))

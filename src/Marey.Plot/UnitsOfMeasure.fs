@@ -612,6 +612,20 @@ module Chart =
     let withYTicksNamed (u: U<'u>) (ticks: seq<float<'u> * string>) (fig: Figure) : Figure =
         Marey.Chart.withYTickSpec (TicksNamed(Array.ofSeq ticks |> Array.map (fun (v, n) -> float v, n))) (erased u) fig
 
+    /// A tick at every multiple of `step` on the last panel's colorbar, checked against the
+    /// colour channel's unit at the call and converted when it is another unit of its dimension:
+    /// `withColorTicksEvery U.degreeCelsius 5.0<degC>` on a kelvin channel.
+    let withColorTicksEvery (u: U<'u>) (step: float<'u>) (fig: Figure) : Figure =
+        Marey.Chart.withColorTickSpec (TicksEvery(float step)) (erased u) fig
+
+    /// Ticks at these values on the colorbar, checked against the channel's unit.
+    let withColorTicksAt (u: U<'u>) (values: seq<float<'u>>) (fig: Figure) : Figure =
+        Marey.Chart.withColorTickSpec (TicksAt(Array.ofSeq values |> Array.map float)) (erased u) fig
+
+    /// Ticks at these values on the colorbar, each with its own label: `-π`, `0`, `π`.
+    let withColorTicksNamed (u: U<'u>) (ticks: seq<float<'u> * string>) (fig: Figure) : Figure =
+        Marey.Chart.withColorTickSpec (TicksNamed(Array.ofSeq ticks |> Array.map (fun (v, n) -> float v, n))) (erased u) fig
+
     // ---- The shadows -------------------------------------------------------------------------
 
     [<Obsolete("Marey.UnitsOfMeasure is open, so an annotation takes a witness per axis: Chart.annotate or Chart.annotation. Chart.Annotation(…) is the unit-optional spelling, for code that does not open this namespace.", true)>]
@@ -709,6 +723,15 @@ module Chart =
 
     [<Obsolete("Marey.UnitsOfMeasure is open, so a chart takes a witness per axis: Chart.withColorDomain. Chart.WithColorDomain(…) is the unit-optional spelling, for code that does not open this namespace.", true)>]
     let WithColorDomain (_: obj) : Figure = invalidOp "Marey: unreachable — an error-obsolete shadow."
+
+    [<Obsolete("Marey.UnitsOfMeasure is open, so the colour ticks take a witness: Chart.withColorTicksEvery. Chart.WithColorTicksEvery(…) is the unit-optional spelling, for code that does not open this namespace.", true)>]
+    let WithColorTicksEvery (_: obj) : Figure = invalidOp "Marey: unreachable — an error-obsolete shadow."
+
+    [<Obsolete("Marey.UnitsOfMeasure is open, so the colour ticks take a witness: Chart.withColorTicksAt. Chart.WithColorTicksAt(…) is the unit-optional spelling, for code that does not open this namespace.", true)>]
+    let WithColorTicksAt (_: obj) : Figure = invalidOp "Marey: unreachable — an error-obsolete shadow."
+
+    [<Obsolete("Marey.UnitsOfMeasure is open, so the colour ticks take a witness: Chart.withColorTicksNamed. Chart.WithColorTicksNamed(…) is the unit-optional spelling, for code that does not open this namespace.", true)>]
+    let WithColorTicksNamed (_: obj) : Figure = invalidOp "Marey: unreachable — an error-obsolete shadow."
 
     [<Obsolete("Marey.UnitsOfMeasure is open, so a chart takes a witness per axis: Chart.sizeBy. Chart.SizeBy(…) is the unit-optional spelling, for code that does not open this namespace.", true)>]
     let SizeBy (_: obj) : Figure = invalidOp "Marey: unreachable — an error-obsolete shadow."

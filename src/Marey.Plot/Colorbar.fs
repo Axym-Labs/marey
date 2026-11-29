@@ -30,13 +30,29 @@ namespace Marey
 [<RequireQualifiedAccess>]
 module internal Colorbar =
 
+    /// What of the bar's axis is drawn: what the colour axis's look and minor ticks say.
+    type Shown =
+        { Ticks: bool
+          Labels: bool
+          Title: bool
+          Minor: bool }
+
+    /// Everything drawn, minor ticks aside: the bar with nothing configured.
+    let shownAll =
+        { Ticks = true
+          Labels = true
+          Title = true
+          Minor = false }
+
     /// The strip, the gap, the tick labels and the title — measured with the axis compiler's
-    /// own helpers, so a colorbar's labels are budgeted by the code that budgets an axis's.
-    let measure (m: ITextMeasurer) (theme: Theme) (spec: AxisSpec) (plan: TickPlan) : float<px> =
+    /// own helpers, so a colorbar's labels are budgeted by the code that budgets an axis's. What
+    /// is not drawn takes no room.
+    let measure (m: ITextMeasurer) (theme: Theme) (shown: Shown) (spec: AxisSpec) (plan: TickPlan) : float<px> =
         theme.ColorbarWidth
-        + theme.LabelGap
-        + Axes.tickExtentWith TickOut m theme AxisRight spec plan
-        + Axes.titleExtent m theme spec.Title
+        + (if shown.Labels then theme.LabelGap + Axes.tickExtentWith TickOut m theme AxisRight spec plan
+           elif shown.Ticks then theme.TickLength
+           else 0.0<px>)
+        + (if shown.Title then Axes.titleExtent m theme spec.Title else 0.0<px>)
 
     /// The quantity name a colour channel puts in front of its unit.
     ///
@@ -51,11 +67,23 @@ module internal Colorbar =
             | "y" -> ""
             | l -> l
 
-    /// The axis spec for a continuous colour channel, or `None` for any other channel.
-    let specOf (style: UnitStyle) (tickCount: int) (ch: Channel) : (AxisSpec * Ramp) option =
+    /// The axis spec for a continuous colour channel, or `None` for any other channel: its
+    /// ticks, minor ticks, format and prefix as the colour axis states them, and its title the
+    /// colour axis's label, else the channel's, else the conventional name of its dimension.
+    let specOf
+        (ticks: TickSpec)
+        (minor: MinorSpec)
+        (format: TickFormat)
+        (pin: Prefix option)
+        (style: UnitStyle)
+        (tickCount: int)
+        (label: string option)
+        (ch: Channel)
+        : (AxisSpec * Ramp) option =
         match ch.Map with
         | ColorByValue(scale, ramp) ->
-            Some(Axis.ofPackedWith style UnitRegistry.si tickCount (labelOf ch.Label scale) scale, ramp)
+            let name = match label with Some l -> l | None -> labelOf ch.Label scale
+            Some(Axes.specTicked ticks minor format pin style tickCount (Some name) AxisRight scale, ramp)
         | ColorByLevel _
         | ShapeByLevel _
         | SizeByValue _ -> None
@@ -83,6 +111,7 @@ module internal Colorbar =
         (theme: Theme)
         (extent: Extent<px>)
         (column: Rect<px>)
+        (shown: Shown)
         (spec: AxisSpec)
         (plan: TickPlan)
         (ramp: Ramp)
@@ -135,15 +164,19 @@ module internal Colorbar =
                       // The strip's own frame is the spine; a second rule beside it is one
                       // line too many.
                       ShowSpine = false
-                      ShowTicks = true
-                      ShowLabels = true
-                      ShowTitle = true
-                      TitleOffset = Axes.tickExtentWith TickOut m theme AxisRight spec plan + theme.TitleGap
+                      ShowTicks = shown.Ticks
+                      ShowLabels = shown.Labels
+                      ShowTitle = shown.Title
+                      TitleOffset =
+                        (if shown.Labels then Axes.tickExtentWith TickOut m theme AxisRight spec plan
+                         elif shown.Ticks then theme.TickLength
+                         else 0.0<px>)
+                        + theme.TitleGap
                       // A colorbar's ticks point out of the strip whatever the panels do: an inward
                       // tick would draw over the colours it labels.
                       Direction = TickOut
                       Mirror = false
-                      ShowMinor = false }
+                      ShowMinor = shown.Minor }
 
             Annotated(
                 { Role = RoleOther "colorbar"
