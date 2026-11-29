@@ -626,6 +626,11 @@ module Chart =
     let withColorTicksNamed (u: U<'u>) (ticks: seq<float<'u> * string>) (fig: Figure) : Figure =
         Marey.Chart.withColorTickSpec (TicksNamed(Array.ofSeq ticks |> Array.map (fun (v, n) -> float v, n))) (erased u) fig
 
+    /// The value the last layer's colour ramp puts its middle at, checked against the channel's
+    /// unit and converted into it: `withColorCentre U.degreeCelsius 0.0<degC>` on a kelvin channel.
+    let withColorCentre (u: U<'u>) (at: float<'u>) (fig: Figure) : Figure =
+        Marey.Chart.withColorCentreIn (u :> IUnit) (float at) fig
+
     // ---- The shadows -------------------------------------------------------------------------
 
     [<Obsolete("Marey.UnitsOfMeasure is open, so an annotation takes a witness per axis: Chart.annotate or Chart.annotation. Chart.Annotation(…) is the unit-optional spelling, for code that does not open this namespace.", true)>]
@@ -723,6 +728,9 @@ module Chart =
 
     [<Obsolete("Marey.UnitsOfMeasure is open, so a chart takes a witness per axis: Chart.withColorDomain. Chart.WithColorDomain(…) is the unit-optional spelling, for code that does not open this namespace.", true)>]
     let WithColorDomain (_: obj) : Figure = invalidOp "Marey: unreachable — an error-obsolete shadow."
+
+    [<Obsolete("Marey.UnitsOfMeasure is open, so a colour centre takes a witness: Chart.withColorCentre. Chart.WithColorCentre(…) is the unit-optional spelling, for code that does not open this namespace.", true)>]
+    let WithColorCentre (_: obj) : Figure = invalidOp "Marey: unreachable — an error-obsolete shadow."
 
     [<Obsolete("Marey.UnitsOfMeasure is open, so the colour ticks take a witness: Chart.withColorTicksEvery. Chart.WithColorTicksEvery(…) is the unit-optional spelling, for code that does not open this namespace.", true)>]
     let WithColorTicksEvery (_: obj) : Figure = invalidOp "Marey: unreachable — an error-obsolete shadow."

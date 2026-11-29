@@ -150,6 +150,30 @@ type Aspect =
     /// The plot's height over its width (matplotlib's `set_box_aspect`).
     | Box of heightOverWidth: float
 
+/// **Whether a colorbar draws a triangle at an end**, saying that the colour there is a floor or
+/// a ceiling: marks beyond the domain are drawn in the end colour.
+[<RequireQualifiedAccess>]
+type ColorExtend =
+    /// A triangle at an end whose bound clips data that is drawn in the end colour, and none
+    /// where nothing is clipped or a clipped value is dropped. Over a shot, at an end any of its
+    /// states clips, so a triangle does not blink. The default.
+    | Auto
+    /// No triangle, whatever the data.
+    | Neither
+    /// A triangle at the low end.
+    | Min
+    /// A triangle at the high end.
+    | Max
+    /// A triangle at each end.
+    | Both
+
+/// **The colorbar's own settings**: where it stands and how it is drawn. Its ticks, title
+/// and look are the colour axis's (`Panel.ColorAxis`).
+[<NoComparison>]
+type ColorbarConfig =
+    { /// Whether the bar draws a triangle at an end. `ColorExtend.Auto` derives it from the data.
+      Extend: ColorExtend }
+
 /// One panel: its layers, axes, coordinate system, legend, and place on the figure's grid.
 [<NoComparison>]
 type Panel =
@@ -192,7 +216,9 @@ type Panel =
       /// and look are the bar's, as `XAxis`'s are the x axis's. The default draws a bar with
       /// chosen ticks on a linear scale. `Reversed`, `Grid`, `Secondary` and `TickCount` mean
       /// nothing on it.
-      ColorAxis: AxisConfig }
+      ColorAxis: AxisConfig
+      /// The colorbar's settings: its end triangles.
+      Colorbar: ColorbarConfig }
 
 /// **A panel drawn over another's plot** (matplotlib's `inset_axes`), at a rectangle in
 /// fractions of the host's plot, y up. The rectangle is the inset's own plot; its tick labels and
@@ -474,7 +500,11 @@ type Shot =
       /// Every quiver layer's key, the one with the largest magnitude among the sampled
       /// states, keyed `panel-0-0/layer`. The arrows are scaled against it in every frame, for
       /// the colour domain's reason. Empty for a still.
-      QuiverKeys: (string * QuiverKey)[] }
+      QuiverKeys: (string * QuiverKey)[]
+      /// Per panel key, whether any sampled state clips its colour data at the low end and at
+      /// the high end, so the colorbar's triangles (`ColorExtend.Auto`) are drawn in every frame
+      /// or in none. Empty for a still.
+      ColourClips: (string * (bool * bool))[] }
 
 /// **One panel as a pointer meets it**: where its plot area is on the surface, and the
 /// coord and the two scales that turn a point in it back into data.
@@ -892,6 +922,9 @@ module Figure =
         | AxisBare -> shown true false false false
         | AxisHidden -> shown false false false false
 
+    /// The colorbar with nothing configured: triangles where the data is clipped.
+    let internal colorbarConfig: ColorbarConfig = { Extend = ColorExtend.Auto }
+
     let internal panelOf (layers: Layer[]) : Panel =
         { Title = ""
           Row = 0
@@ -910,7 +943,8 @@ module Figure =
           Legend = LegendTopRight
           LegendColumns = 1
           LegendFrame = None
-          ColorAxis = axisConfig }
+          ColorAxis = axisConfig
+          Colorbar = colorbarConfig }
 
     let create (panels: Panel[]) : Figure =
         { Title = ""
@@ -1275,9 +1309,75 @@ module Figure =
                         let yReversed = if onSecond p l then y2Reversed else p.YAxis.Reversed
                         { l with Data = withDomains (flip p.XAxis.Reversed sx.Domain) (flip yReversed sy.Domain) l.Data }) }
 
+    /// The colour data a panel's continuous colour channels clip, at the low end and at the high
+    /// end: a finite value its scale places below 0 or above 1, on a channel that clamps it to the
+    /// end colour. A dropped value is not drawn, and a value no kind can place has no end.
+    let internal colourClips (p: Panel) : bool * bool =
+        let finite (v: float) = not (System.Double.IsNaN v || System.Double.IsInfinity v)
+        let mutable low = false
+        let mutable high = false
+
+        for l in p.Layers do
+            for c in l.Channels do
+                match c.Map with
+                | ColorByValue(scale, _) when c.Outside = Clamp ->
+                    let erased = Channel.erasedScale scale
+
+                    for v in c.Values do
+                        if finite v then
+                            let t = float (erased.Project v)
+
+                            if finite t then
+                                if t < -1e-9 then low <- true
+                                if t > 1.0 + 1e-9 then high <- true
+                | _ -> ()
+
+        low, high
+
+    /// The triangles a resolved extent draws.
+    let internal extentEnds (extend: ColorExtend) (clips: unit -> bool * bool) : bool * bool =
+        match extend with
+        | ColorExtend.Neither -> false, false
+        | ColorExtend.Min -> true, false
+        | ColorExtend.Max -> false, true
+        | ColorExtend.Both -> true, true
+        | _ -> clips ()
+
+    /// **Move each centred colour channel's ramp to its centre**, once its domain is final: a
+    /// shot's union has been pinned and the panel's own channels taken together. Applied here
+    /// rather than at the call, where the domain is still the one its own values give, so a
+    /// neutral colour stays on 0 K in every frame of a film whose range grows. The channel keeps
+    /// no centre after, which makes this safe to run again. A centre outside the domain is refused,
+    /// with the domain named.
+    let private centred (p: Panel) : Panel =
+        let centre (c: Channel) =
+            match c.Map, c.Centre with
+            | ColorByValue(scale, ramp), Some at ->
+                let erased = Channel.erasedScale scale
+                let lo, hi = erased.Domain
+
+                if at < min lo hi || at > max lo hi then
+                    failwithf
+                        "Marey: the colour centre %s is outside the colour domain %s … %s%s. A centre is a value the colours are read about, and it has to be one the bar shows."
+                        (Num.shortest at)
+                        (Num.shortest lo)
+                        (Num.shortest hi)
+                        (let u = UnitDisplay.unitTextErasedWith Unicode UnitRegistry.si Prefix.none erased.Symbol erased.Factors erased.Dim erased.ToSI erased.OffsetSI
+                         if System.String.IsNullOrEmpty u then "" else " " + u)
+
+                { c with
+                    Map = ColorByValue(scale, Channel.centreRamp (float (erased.Project at)) ramp)
+                    Centre = None }
+            | _ -> c
+
+        if p.Layers |> Array.forall (fun l -> l.Channels |> Array.forall (fun c -> c.Centre.IsNone)) then
+            p
+        else
+            { p with Layers = p.Layers |> Array.map (fun l -> { l with Channels = l.Channels |> Array.map centre }) }
+
     /// Give every layer on a panel the same x and y domains, and run a reversed axis backwards.
     /// See `share`; every reader of a panel's axes goes through here.
-    let internal unify (p: Panel) : Panel = p |> adoptKinds |> fromCoord |> share |> orient
+    let internal unify (p: Panel) : Panel = p |> adoptKinds |> fromCoord |> share |> orient |> centred
 
     /// **The plot's height over its width that a panel asks for**, over the states of it a
     /// shot holds (one for a still figure), unified. Equal aspect takes the union of their domains,
@@ -2503,7 +2603,7 @@ module Figure =
                                                 | _ -> false)
                                         with
                                         | Some c ->
-                                            let bucket = Channel.bucketer c.Map
+                                            let bucket = Channel.bucketerOf c
 
                                             fun (v: float) ->
                                                 match bucket v with
@@ -2709,7 +2809,16 @@ module Figure =
                 let colorbarNode =
                     match colorbar, barPlan with
                     | Some(spec, ramp), Some plan ->
-                        Colorbar.compile m theme extent (Layout.findPx "colorbar" arrangement) colorShown spec plan ramp
+                        Colorbar.compile
+                            m
+                            theme
+                            extent
+                            (Layout.findPx "colorbar" arrangement)
+                            colorShown
+                            (extentEnds p.Colorbar.Extend (fun () -> colourClips p))
+                            spec
+                            plan
+                            ramp
                     | _ -> Scene.empty
 
                 Keyed(
@@ -3417,14 +3526,34 @@ module Figure =
                         Scale.ofKind s.Kind s.Unit (LanguagePrimitives.FloatWithMeasure<'u> lo, LanguagePrimitives.FloatWithMeasure<'u> hi)
                     ) }
 
-    /// A panel with the shot's colour domains and quiver keys put into its layers.
-    let private pinned (domains: (string * (float * float))[]) (keys: (string * QuiverKey)[]) (p: Panel) : Panel =
+    let private stated (low: bool, high: bool) =
+        match low, high with
+        | true, true -> ColorExtend.Both
+        | true, false -> ColorExtend.Min
+        | false, true -> ColorExtend.Max
+        | false, false -> ColorExtend.Neither
+
+    let private colourClipsOf (states: Figure[]) : (string * (bool * bool))[] =
+        states
+        |> Array.collect (fun fig -> fig.Panels |> Array.map (fun p -> panelKey p, colourClips p))
+        |> Array.groupBy fst
+        |> Array.map (fun (key, entries) ->
+            key, (entries |> Array.exists (fun (_, (l, _)) -> l), entries |> Array.exists (fun (_, (_, h)) -> h)))
+
+    /// A panel with the shot's colour domains and quiver keys put into its layers, and a derived
+    /// colorbar extent replaced by the one the shot's states give.
+    let private pinned (domains: (string * (float * float))[]) (keys: (string * QuiverKey)[]) (clips: (string * (bool * bool))[]) (p: Panel) : Panel =
+        let pk = panelKey p
+        let find (k: string) (table: (string * 'a)[]) = table |> Array.tryPick (fun (k', v) -> if k' = k then Some v else None)
+
+        let p =
+            match p.Colorbar.Extend, find pk clips with
+            | ColorExtend.Auto, Some c -> { p with Colorbar = { p.Colorbar with Extend = stated c } }
+            | _ -> p
+
         if domains.Length = 0 && keys.Length = 0 then
             p
         else
-            let pk = panelKey p
-            let find (k: string) (table: (string * 'a)[]) = table |> Array.tryPick (fun (k', v) -> if k' = k then Some v else None)
-
             { p with
                 Layers =
                     p.Layers
@@ -3486,7 +3615,8 @@ module Figure =
           Panels = panels
           Samples = 1
           ColourDomains = [||]
-          QuiverKeys = [||] }
+          QuiverKeys = [||]
+          ColourClips = [||] }
 
     /// The head row's height: the title and the subtitle, each with its gap, or nothing.
     let private headHeight (m: ITextMeasurer) (fig: Figure) =
@@ -3519,8 +3649,15 @@ module Figure =
         let colourDomains = colourDomainsOf raw
         let quiverKeys = quiverKeysOf raw
 
+        // Clipping is asked of the states once their colour domains are the shot's: a stated
+        // bound clips in the frame whose data passes it, and the triangle is then drawn in all.
+        let colourClips =
+            raw
+            |> Array.map (fun f -> { f with Panels = f.Panels |> Array.map (pinned colourDomains quiverKeys [||]) })
+            |> colourClipsOf
+
         let states =
-            raw |> Array.map (fun f -> { f with Panels = f.Panels |> Array.map (pinned colourDomains quiverKeys) })
+            raw |> Array.map (fun f -> { f with Panels = f.Panels |> Array.map (pinned colourDomains quiverKeys colourClips) })
 
         // The outer grid first, because a panel cannot be measured until it knows its region and
         // the region depends on how tall the head row is.
@@ -3661,7 +3798,8 @@ module Figure =
           Panels = panels
           Samples = raw.Length
           ColourDomains = colourDomains
-          QuiverKeys = quiverKeys }
+          QuiverKeys = quiverKeys
+          ColourClips = colourClips }
 
     /// **One arrangement for the whole shot.** Sample the animation, arrange each state,
     /// and take the union: the arrangement no frame can overflow.
@@ -3732,7 +3870,7 @@ module Figure =
                 match Layout.tryFindPx key shot.Outer, frozen with
                 | Some region, Some f ->
                     let _, needed, _ =
-                        compilePanel m fig.Theme extent region (Some f) (None, None, None, None) (letterHeight m fig) (fitAspect f (unify (pinned shot.ColourDomains shot.QuiverKeys (ownLegend fig p))))
+                        compilePanel m fig.Theme extent region (Some f) (None, None, None, None) (letterHeight m fig) (fitAspect f (unify (pinned shot.ColourDomains shot.QuiverKeys shot.ColourClips (ownLegend fig p))))
 
                     let n = needed ()
 
@@ -3947,7 +4085,7 @@ module Figure =
                 | None -> Scene.empty
                 | Some region ->
                     let frozen = shot.Panels |> Array.tryPick (fun (k, l) -> if k = key then Some l else None)
-                    let unified = unify (pinned shot.ColourDomains shot.QuiverKeys (ownLegend fig p))
+                    let unified = unify (pinned shot.ColourDomains shot.QuiverKeys shot.ColourClips (ownLegend fig p))
                     let unified = match frozen with Some f -> fitAspect f unified | None -> unified
                     let _, _, draw = compilePanel m theme extent region frozen (None, None, None, None) (letterHeight m fig) unified
 

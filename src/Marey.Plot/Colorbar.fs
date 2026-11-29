@@ -93,6 +93,10 @@ module internal Colorbar =
     let planTicks (m: ITextMeasurer) (theme: Theme) (height: float<px>) (spec: AxisSpec) : TickPlan =
         Axes.planTicks m theme.TickFont theme.LabelGap height AxisRight spec.Ticks
 
+    /// An end triangle's height over the strip's width: as tall as the strip is wide.
+    [<Literal>]
+    let TriangleFraction = 1.0
+
     /// **`min(256, ⌈height in px⌉)`**.
     ///
     /// The same argument as for the marks: do not encode below the resolution of the
@@ -112,6 +116,7 @@ module internal Colorbar =
         (extent: Extent<px>)
         (column: Rect<px>)
         (shown: Shown)
+        (ends: bool * bool)
         (spec: AxisSpec)
         (plan: TickPlan)
         (ramp: Ramp)
@@ -153,6 +158,29 @@ module internal Colorbar =
             let frame =
                 Scene.rect (Some(Stroke.solid theme.AxisColor theme.AxisWidth)) None strip
 
+            // The triangles that say an end's colour is a floor or a ceiling: outside the strip,
+            // so the strip keeps its length and its ticks their places, as tall as the strip is
+            // wide, and in the colour the marks beyond the domain are drawn in, the end bucket's.
+            let low, high = ends
+            let tip = theme.ColorbarWidth * TriangleFraction
+
+            let triangle (atTop: bool) =
+                let baseY = if atTop then column.Y0 else column.Y1
+                let apexY = if atTop then column.Y0 - tip else column.Y1 + tip
+                let bucket = if atTop then Channel.ColorSteps - 1 else 0
+                let colour = Ramp.at ramp (Channel.stepMidpoint Channel.ColorSteps bucket)
+
+                Scene.polygon
+                    (Some(Stroke.solid theme.AxisColor theme.AxisWidth))
+                    (Some(Solid colour))
+                    [| Layout.ndPoint extent { X = stripPx.X0; Y = baseY }
+                       Layout.ndPoint extent { X = stripPx.X1; Y = baseY }
+                       Layout.ndPoint extent { X = (stripPx.X0 + stripPx.X1) / 2.0; Y = apexY } |]
+
+            let triangles =
+                [| if low then triangle false
+                   if high then triangle true |]
+
             let axis =
                 Axes.compile
                     { Spec = spec
@@ -184,6 +212,18 @@ module internal Colorbar =
                   Data =
                     [| "title", spec.Title
                        "unit", spec.UnitText
-                       "steps", string n |] },
-                Group [| Group bands; frame; axis |]
+                       "steps", string n
+                       // Only when there is one, so a bar without triangles is what it was.
+                       if triangles.Length > 0 then
+                           "extend",
+                           (match low, high with
+                            | true, true -> "both"
+                            | true, false -> "min"
+                            | _ -> "max") |] },
+                Group
+                    [| yield Group bands
+                       if triangles.Length > 0 then
+                           yield Group triangles
+                       yield frame
+                       yield axis |]
             )

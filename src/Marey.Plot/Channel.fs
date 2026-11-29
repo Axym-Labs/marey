@@ -29,6 +29,19 @@ type ChannelMap =
     /// Marker diameter interpolated between two device sizes over a dimensioned scale.
     | SizeByValue of scale: PackedScale * smallest: float<px> * largest: float<px>
 
+/// **What a continuous channel does with a finite value beyond its domain.**
+///
+/// The two answers a colorbar can give honestly. `Clamp` draws the value in the end colour,
+/// which is what matplotlib does and what a stated domain that trims outliers wants; the bar
+/// then grows a triangle at that end, so the page says the colour is a floor or a ceiling.
+/// `Drop` leaves the value out, as a NaN is left out, and counts it: an image whose clipped
+/// pixels should be absent rather than saturated.
+type Outside =
+    /// Drawn in the colour of the domain's nearer end. The default.
+    | Clamp
+    /// Not drawn, and counted as unmapped.
+    | Drop
+
 /// **One non-positional channel**: a value per point, a mapping, and the quantity's name.
 ///
 /// A record rather than a tuple because the name is load-bearing on the continuous arms: it is
@@ -43,7 +56,15 @@ type Channel =
       /// One value per point of the layer this channel belongs to: a **level number** under a
       /// categorical map, a raw data value in the scale's unit under a continuous one.
       Values: float[]
-      Map: ChannelMap }
+      Map: ChannelMap
+      /// A finite value beyond a continuous channel's domain: clamped to the end colour, or
+      /// dropped. Read by the continuous arms only.
+      Outside: Outside
+      /// The value a continuous colour channel's ramp puts its middle at, in the scale's unit:
+      /// a diverging ramp's neutral colour at 0 K on a domain of −1 … 3 K. The ramp is moved,
+      /// not the bar: equal lengths of bar stay equal amounts of the quantity. `None` leaves the
+      /// ramp's middle at the domain's.
+      Centre: float option }
 
 /// **The quantiser, and the grouping it makes possible.**
 ///
@@ -148,10 +169,27 @@ module internal Channel =
     /// measurement, and giving it the foreground colour invents a category. So it is dropped
     /// from every batch, which is what a masked value does elsewhere in the field and the only
     /// option that does not put a wrong mark on the page. `split` reports how many.
-    let bucketer (map: ChannelMap) : float -> int =
+    ///
+    /// A value the scale **cannot place** is the same case. A log norm gives zero and a negative
+    /// value no position, and painting them in the low end colour put a measurement on the page
+    /// that was never made (with a domain derived from such data, every mark took the low end).
+    /// So the test is on the *projection*, not the value, and it holds for every kind, a kind
+    /// added later included. Beyond the domain, `outside` says: `Clamp` takes the end bucket,
+    /// `Drop` gives none.
+    let bucketerWith (outside: Outside) (map: ChannelMap) : float -> int =
         let level (n: int) (value: float) =
             let i = int (Num.roundEven value)
             if i < 0 || i >= n then -1 else i
+
+        let projected (erased: IScaleErased) (v: float) =
+            if not (finite v) then
+                None
+            else
+                let t = float (erased.Project v)
+
+                if not (finite t) then None
+                elif outside = Drop && (t < 0.0 || t > 1.0) then None
+                else Some t
 
         match map with
         | ColorByLevel(_, colors) -> fun v -> if finite v then level colors.Length v else -1
@@ -160,20 +198,22 @@ module internal Channel =
             let erased = erasedScale scale
 
             fun v ->
-                if not (finite v) then
-                    -1
-                else
-                    let t = clamp01 (float (erased.Project v))
-                    min (ColorSteps - 1) (int (t * float ColorSteps))
+                match projected erased v with
+                | None -> -1
+                | Some t -> min (ColorSteps - 1) (int (clamp01 t * float ColorSteps))
         | SizeByValue(scale, smallest, largest) ->
             let erased = erasedScale scale
 
             fun v ->
-                if not (finite v) then
-                    -1
-                else
-                    let t = float (erased.Project v)
-                    int (quantiseSize (sizeAt smallest largest t) / SizeStep)
+                match projected erased v with
+                | None -> -1
+                | Some t -> int (quantiseSize (sizeAt smallest largest t) / SizeStep)
+
+    /// `bucketerWith Clamp`: the mapping alone, for a caller with no channel in hand.
+    let bucketer (map: ChannelMap) : float -> int = bucketerWith Clamp map
+
+    /// The bucketing function for a channel, its `Outside` applied.
+    let bucketerOf (c: Channel) : float -> int = bucketerWith c.Outside c.Map
 
     /// One value's bucket. The convenient form; `bucketer` is the one a loop should use.
     let bucketOf (map: ChannelMap) (value: float) : int = bucketer map value
@@ -200,6 +240,25 @@ module internal Channel =
             | SizeByValue _ ->
                 { st with
                     MarkerSize = float bucket * SizeStep }
+
+    /// **The ramp with its middle moved to `tc`**, a position in [0, 1]: each half of the ramp
+    /// stretched over its side of the centre, so `t = tc` takes the colour `t = 0.5` had and the
+    /// ends keep theirs. A diverging ramp's neutral lands on the centre whatever the domain.
+    let centreRamp (tc: float) (ramp: Ramp) : Ramp =
+        let tc = clamp01 tc
+
+        let moved (p: float) =
+            if p <= 0.5 then p * 2.0 * tc else tc + (p - 0.5) * 2.0 * (1.0 - tc)
+
+        // A stop at exactly 0.5 is the neutral; a ramp without one gets it, sampled, so the
+        // neutral moves with the centre rather than being interpolated across it.
+        let stops =
+            if ramp.Stops |> Array.exists (fun (p, _) -> p = 0.5) then
+                ramp.Stops
+            else
+                Array.append ramp.Stops [| 0.5, Ramp.at ramp 0.5 |] |> Array.sortBy fst
+
+        { ramp with Stops = stops |> Array.map (fun (p, c) -> moved p, c) }
 
     /// The levels a categorical mapping enumerates, for the legend.
     let levelsOf (ch: Channel) =
@@ -234,7 +293,7 @@ module internal Channel =
         else
             let maps = channels |> Array.map (fun c -> c.Map)
             let counts = maps |> Array.map bucketCount
-            let bucketers = maps |> Array.map bucketer
+            let bucketers = channels |> Array.map bucketerOf
 
             // Strides, right to left: bucket 3 of channel 1 and bucket 3 of channel 0 must not
             // collide, and the key must stay inside an int64 for any bucket count this module
@@ -319,7 +378,9 @@ module internal Channel =
     let colorByLevel (theme: Theme) (levels: string[]) (values: float[]) : Channel =
         { Label = ""
           Values = values
-          Map = ColorByLevel(levels, levelColors theme levels.Length) }
+          Map = ColorByLevel(levels, levelColors theme levels.Length)
+          Outside = Clamp
+          Centre = None }
 
     /// A categorical shape channel over the theme's shape cycle. Paired with `colorByLevel` on
     /// the same levels it is the redundant encoding, and the two produce one batch per level
@@ -327,13 +388,17 @@ module internal Channel =
     let shapeByLevel (theme: Theme) (levels: string[]) (values: float[]) : Channel =
         { Label = ""
           Values = values
-          Map = ShapeByLevel(levels, levelShapes theme levels.Length) }
+          Map = ShapeByLevel(levels, levelShapes theme levels.Length)
+          Outside = Clamp
+          Centre = None }
 
     /// A continuous colour channel. The scale carries the unit, so the colorbar labels itself.
     let colorByValue (label: string) (ramp: Ramp) (scale: Scale<'u>) (values: float<'u>[]) : Channel =
         { Label = label
           Values = values |> Array.map float
-          Map = ColorByValue(Erase.packScale scale, ramp) }
+          Map = ColorByValue(Erase.packScale scale, ramp)
+          Outside = Clamp
+          Centre = None }
 
     /// A continuous size channel, between two device diameters.
     let sizeByValue
@@ -345,4 +410,6 @@ module internal Channel =
         : Channel =
         { Label = label
           Values = values |> Array.map float
-          Map = SizeByValue(Erase.packScale scale, smallest, largest) }
+          Map = SizeByValue(Erase.packScale scale, smallest, largest)
+          Outside = Clamp
+          Centre = None }

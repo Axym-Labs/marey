@@ -256,6 +256,22 @@ type FigureExtensions =
     static member WithColorAxis(fig: Figure, axis: AxisConfig) = Chart.withColorAxis axis fig
 
     [<Extension>]
+    static member WithColorCentre(fig: Figure, value: float, [<Optional; DefaultParameterValue(null: IUnit)>] unit: IUnit) =
+        Chart.WithColorCentre(value, unit) fig
+
+    [<Extension>]
+    static member WithColorSymmetric(fig: Figure) = Chart.withColorSymmetric fig
+
+    [<Extension>]
+    static member WithColorOutside(fig: Figure, outside: Outside) = Chart.withColorOutside outside fig
+
+    [<Extension>]
+    static member WithColorExtend(fig: Figure, extend: ColorExtend) = Chart.withColorExtend extend fig
+
+    [<Extension>]
+    static member WithColorbar(fig: Figure, f: Func<ColorbarConfig, ColorbarConfig>) = Chart.withColorbar (fun c -> f.Invoke c) fig
+
+    [<Extension>]
     static member SizeBy(fig: Figure, values: seq<float>, [<Optional; DefaultParameterValue(null: IUnit)>] unit: IUnit) =
         Chart.SizeBy(values, unit) fig
 

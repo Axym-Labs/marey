@@ -1145,6 +1145,23 @@ module Chart =
                         let into (v: float<'u>) =
                             if both then U.ofSI s.Unit (U.toSI u v) else LanguagePrimitives.FloatWithMeasure<'c>(float v)
 
+                        // An end the norm cannot place would give every mark no colour.
+                        let mappable = Figure.mappableBy s.Kind
+
+                        if not (mappable (float (into lo)) && mappable (float (into hi))) then
+                            invalidArg
+                                "lo"
+                                (sprintf
+                                    "Marey: a colour domain of %s … %s has an end a %s colour scale cannot place. A log scale needs both ends positive."
+                                    (Num.shortest (float lo))
+                                    (Num.shortest (float hi))
+                                    (match s.Kind with
+                                     | ScaleKind.Log _ -> "log"
+                                     | ScaleKind.Symlog _ -> "symlog"
+                                     | ScaleKind.Power _ -> "power"
+                                     | ScaleKind.Reciprocal -> "reciprocal"
+                                     | _ -> "linear"))
+
                         Erase.packScale (Scale.ofKind s.Kind s.Unit (into lo, into hi)) }
 
         mapLastLayer
@@ -1255,6 +1272,84 @@ module Chart =
     /// panel takes no column for one; the marks keep their colours.
     let withColorLook (look: AxisLook) (fig: Figure) =
         mapLast (fun p -> { p with ColorAxis = Figure.withLook look p.ColorAxis }) fig
+
+    /// What the last layer's continuous colour channel does with a finite value beyond its
+    /// domain: `Clamp` draws it in the end colour (the default, and the bar then has a triangle
+    /// at that end), `Drop` leaves it out and counts it, as a NaN is.
+    let withColorOutside (outside: Outside) (fig: Figure) : Figure =
+        mapLastLayer
+            (fun l ->
+                { l with
+                    Channels =
+                        l.Channels
+                        |> Array.map (fun c ->
+                            match c.Map with
+                            | ColorByValue _ -> { c with Outside = outside }
+                            | _ -> c) })
+            fig
+
+    /// The last layer's colour centre, in raw numbers of the channel's own unit, or converted
+    /// from `u` when both state one.
+    let internal withColorCentreIn (u: IUnit) (at: float) (fig: Figure) : Figure =
+        checkColourUnit "a colour centre" u fig
+
+        mapLastLayer
+            (fun l ->
+                { l with
+                    Channels =
+                        l.Channels
+                        |> Array.map (fun c ->
+                            match c.Map with
+                            | ColorByValue(scale, _) ->
+                                let s = Channel.erasedScale scale
+
+                                let value =
+                                    if u.Stated && s.Stated then (at * u.ToSI + u.OffsetSI - s.OffsetSI) / s.ToSI else at
+
+                                { c with Centre = Some value }
+                            | _ -> c) })
+            fig
+
+    /// **A colour scale symmetric about its centre** (matplotlib's `CenteredNorm`): the last
+    /// layer's colour domain widened to the same distance on both sides of the centre (`0` unless
+    /// `withColorCentre` stated another), so a diverging ramp's neutral is at the centre without
+    /// moving. The domain is the one the channel has at the call; state a domain first to start
+    /// from it.
+    let withColorSymmetric (fig: Figure) : Figure =
+        mapLastLayer
+            (fun l ->
+                { l with
+                    Channels =
+                        l.Channels
+                        |> Array.map (fun c ->
+                            match c.Map with
+                            | ColorByValue(scale, ramp) ->
+                                let centre = defaultArg c.Centre 0.0
+                                let lo, hi = Axis.domainOfPacked scale
+                                let half = max (abs (lo - centre)) (abs (hi - centre))
+                                let a, b = centre - half, centre + half
+                                let domain = if lo <= hi then a, b else b, a
+
+                                let widened =
+                                    scale.Accept
+                                        { new IScaleConsumer<PackedScale> with
+                                            member _.Apply<[<Measure>] 'c>(s: Scale<'c>) =
+                                                Erase.packScale (
+                                                    Scale.ofKind s.Kind s.Unit (tag<'c> (fst domain), tag<'c> (snd domain))
+                                                ) }
+
+                                { c with Map = ColorByValue(widened, ramp) }
+                            | _ -> c) })
+            fig
+
+    /// Whether the last panel's colorbar draws a triangle at an end: `ColorExtend.Auto` (where
+    /// the data is clipped, the default), `Neither`, `Min`, `Max` or `Both`.
+    let withColorExtend (extend: ColorExtend) (fig: Figure) : Figure =
+        mapLast (fun p -> { p with Colorbar = { p.Colorbar with Extend = extend } }) fig
+
+    /// The last panel's colorbar settings, changed by `f`.
+    let withColorbar (f: ColorbarConfig -> ColorbarConfig) (fig: Figure) : Figure =
+        mapLast (fun p -> { p with Colorbar = f p.Colorbar }) fig
 
     let internal heatmap
         (ux: U<'ux>)
@@ -2384,6 +2479,12 @@ type Chart =
         (ticks: seq<float * string>, [<Optional; DefaultParameterValue(null: IUnit)>] unit: IUnit)
         : Figure -> Figure =
         Chart.withColorTickSpec (TicksNamed(Array.ofSeq ticks)) (U.erase unit)
+
+    /// The value the last layer's colour ramp puts its middle at: a diverging ramp's neutral at
+    /// 0 K on a domain of −1 … 3 K. With a unit, converted into the channel's; one of another
+    /// dimension is refused.
+    static member WithColorCentre(value: float, [<Optional; DefaultParameterValue(null: IUnit)>] unit: IUnit) : Figure -> Figure =
+        Chart.withColorCentreIn (U.erase unit :> IUnit) value
 
     static member SizeBy(values: seq<float>, [<Optional; DefaultParameterValue(null: IUnit)>] unit: IUnit) : Figure -> Figure =
         Chart.sizeBy (U.erase unit) (Array.ofSeq values)

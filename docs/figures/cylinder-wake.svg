@@ -53,7 +53,7 @@
           </g>
         </g>
         <g id="figure_panel-0-0_colorbar">
-          <g role="graphics-object" data-marey-role="other:colorbar" aria-label="ω [s⁻¹]" data-title="ω [s⁻¹]" data-unit="s⁻¹" data-steps="182">
+          <g role="graphics-object" data-marey-role="other:colorbar" aria-label="ω [s⁻¹]" data-title="ω [s⁻¹]" data-unit="s⁻¹" data-steps="182" data-extend="both">
             <path d="M826.327 261.321L838.327 261.321L838.327 259.975L826.327 259.975Z" fill="#035da3"/>
             <path d="M826.327 260.324L838.327 260.324L838.327 258.978L826.327 258.978Z" fill="#085fa4"/>
             <path d="M826.327 259.327L838.327 259.327L838.327 257.981L826.327 257.981Z" fill="#0d61a5"/>
@@ -236,6 +236,8 @@
             <path d="M826.327 82.82L838.327 82.82L838.327 81.474L826.327 81.474Z" fill="#9b3a33"/>
             <path d="M826.327 81.823L838.327 81.823L838.327 80.477L826.327 80.477Z" fill="#9a3831"/>
             <path d="M826.327 80.826L838.327 80.826L838.327 79.829L826.327 79.829Z" fill="#99352f"/>
+            <path d="M826.327 261.321L838.327 261.321L832.327 273.321Z" fill="#025da3" stroke="#39414d" stroke-width="0.9"/>
+            <path d="M826.327 79.829L838.327 79.829L832.327 67.829Z" fill="#99352f" stroke="#39414d" stroke-width="0.9"/>
             <path d="M826.327 261.321L838.327 261.321L838.327 79.829L826.327 79.829Z" fill="none" stroke="#39414d" stroke-width="0.9"/>
             <g role="graphics-object" data-marey-role="axis" aria-label="ω [s⁻¹]" data-side="right" data-unit="s⁻¹" data-prefix="" data-ticks="5" data-tick-rule="all">
               <path d="M838.327 261.321L841.327 261.321M838.327 215.948L841.327 215.948M838.327 170.575L841.327 170.575M838.327 125.202L841.327 125.202M838.327 79.829L841.327 79.829" fill="none" stroke="#39414d" stroke-width="0.9"/>

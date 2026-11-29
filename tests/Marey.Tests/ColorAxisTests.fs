@@ -118,7 +118,7 @@ module Norms =
         let e = Assert.Throws<System.ArgumentException>(fun () -> Chart.withColorScaleKind (ScaleKind.Ordinal [| "a" |]) fig |> ignore)
         Assert.Contains("categorical", e.Message)
 
-    /// **D252.** A symlog bar over ±1000 is ticked at zero and the decades on both sides, and
+    /// A symlog bar over ±1000 is ticked at zero and the decades on both sides, and
     /// written as signed powers of ten with no prefix.
     ///
     /// **Break:** restore `Ticks.linear` as symlog's tick hint; the bar reads `-1000 -500 0 500 1000`.
@@ -237,3 +237,210 @@ module Ticking =
             (Chart.panelsIn m (Chart.arrangeFor m extent fig) fig).[0].Plot |> fun r -> r.X1 - r.X0
 
         Assert.True(plotWidth (phaseFigure () |> Chart.withColorLook AxisHidden) > plotWidth (phaseFigure ()) + 20.0<px>)
+
+// ---- Gate 2: the centre, and the values a norm cannot map ----------------------------------------
+
+/// Every node `pick` accepts, in drawing order.
+let rec private collect (pick: Node -> 'a option) (n: Node) : 'a list =
+    let here = match pick n with Some a -> [ a ] | None -> []
+
+    let below =
+        match n with
+        | Group children -> children |> Array.toList |> List.collect (collect pick)
+        | Transform(_, c)
+        | Clip(_, c)
+        | Opacity(_, c)
+        | Keyed(_, c)
+        | Annotated(_, c) -> collect pick c
+        | _ -> []
+
+    here @ below
+
+let private batchColours (node: Node) =
+    collect (function Markers b -> (match b.Fill with Some(Solid c) -> Some c | _ -> None) | _ -> None) node
+
+let private oklabDistance (a: Color) (b: Color) =
+    let p, q = Color.toOklab a, Color.toOklab b
+    sqrt ((p.L - q.L) ** 2.0 + (p.A - q.A) ** 2.0 + (p.B - q.B) ** 2.0)
+
+/// The `unmapped` counts the layers report, in order.
+let private unmappedCounts (node: Node) =
+    collect
+        (function
+        | Annotated(sem, _) -> sem.Data |> Array.tryPick (fun (k, v) -> if k = "unmapped" then Some(int v) else None)
+        | _ -> None)
+        node
+
+module Centre =
+
+    let private ramp = Palette.diverging
+    let private step = oklabDistance (Ramp.at ramp 0.5) (Ramp.at ramp (0.5 + 1.0 / float 256))
+
+    /// Three points at −1, 0 and 3 K: one batch each, in bucket order.
+    let private three (values: float<K>[]) =
+        let t = Array.init values.Length (fun i -> float i * 1.0<s>)
+
+        Chart.scatterIn U.second U.kelvin t values
+        |> Chart.colorByWithIn ramp U.kelvin values
+        |> Chart.withColorCentre U.kelvin 0.0<K>
+
+    /// Q1: a diverging ramp over −1 … 3 K puts its neutral colour on 0 K, to one quantiser step,
+    /// and the bar stays linear: equal lengths are equal kelvin.
+    [<Fact>]
+    let ``a centred ramp puts its neutral colour on the centre`` () =
+        let s = scene (three [| -1.0<K>; 0.0<K>; 3.0<K> |])
+        let colours = batchColours s
+        Assert.Equal(3, colours.Length)
+        Assert.True(oklabDistance colours.[1] (Ramp.at ramp 0.5) <= 1.5 * step, sprintf "%A" colours.[1])
+        Assert.Equal<string[]>([| "-1"; "0"; "1"; "2"; "3" |], barTicks s)
+
+    /// The centre is applied once the domain is final, so in a shot whose later frame widens the
+    /// domain the neutral is still on 0 K in the first frame.
+    ///
+    /// **Break:** apply the centre at the call, against the frame's own domain; the first frame's
+    /// zero is then a quarter of the way up the ramp.
+    [<Fact>]
+    let ``the centre holds across a shot whose domain grows`` () =
+        let first = three [| -1.0<K>; 0.0<K>; 1.0<K> |]
+        let last = three [| -1.0<K>; 0.0<K>; 3.0<K> |]
+        let m = TextMeasure.approx
+        let shot = Chart.arrangeOver m extent [ first; last ]
+        let colours = batchColours (Chart.toSceneIn m shot first)
+        Assert.True(oklabDistance colours.[1] (Ramp.at ramp 0.5) <= 1.5 * step, sprintf "%A" colours.[1])
+
+    /// A centre stated in another unit of the channel's dimension is converted.
+    [<Fact>]
+    let ``a centre in degrees Celsius is converted into kelvin`` () =
+        let values = [| 263.15<K>; 273.15<K>; 303.15<K> |]
+        let t = Array.init values.Length (fun i -> float i * 1.0<s>)
+
+        let fig =
+            Chart.scatterIn U.second U.kelvin t values
+            |> Chart.colorByWithIn ramp U.kelvin values
+            |> Chart.withColorCentre U.degreeCelsius 0.0<degC>
+
+        let colours = batchColours (scene fig)
+        Assert.True(oklabDistance colours.[1] (Ramp.at ramp 0.5) <= 1.5 * step)
+
+    /// A centre outside the domain is refused, with the domain named.
+    [<Fact>]
+    let ``a centre outside the domain is refused`` () =
+        let fig = three [| 1.0<K>; 2.0<K>; 3.0<K> |]
+        let e = Assert.ThrowsAny<exn>(fun () -> scene fig |> ignore)
+        Assert.Contains("outside the colour domain 1 … 3 K", e.Message)
+
+    /// `withColorSymmetric` widens the domain about 0 instead of moving the ramp.
+    [<Fact>]
+    let ``a symmetric colour scale widens its domain about zero`` () =
+        let values = [| -1.0<K>; 0.0<K>; 3.0<K> |]
+        let t = Array.init values.Length (fun i -> float i * 1.0<s>)
+
+        let fig =
+            Chart.scatterIn U.second U.kelvin t values
+            |> Chart.colorByWithIn ramp U.kelvin values
+            |> Chart.withColorSymmetric
+
+        let s = scene fig
+        Assert.Equal<string[]>([| "-3"; "-2"; "-1"; "0"; "1"; "2"; "3" |], barTicks s)
+        Assert.True(oklabDistance (batchColours s).[1] (Ramp.at ramp 0.5) <= 1.5 * step)
+
+module Unmappable =
+
+    /// K7: under a log norm, 0 and −1 K are not drawn and counted, whether the domain is derived
+    /// (1 … 100) or stated.
+    ///
+    /// **Break:** test the value instead of its projection in the bucketer; 0 and −1 K are then
+    /// drawn in the low end colour and nothing is counted.
+    [<Fact>]
+    let ``a value a log norm cannot place is not drawn and is counted`` () =
+        let values = [| -1.0<K>; 0.0<K>; 1.0<K>; 10.0<K>; 100.0<K> |]
+        let t = Array.init values.Length (fun i -> float i * 1.0<s>)
+        let derived = Chart.scatterIn U.second U.kelvin t values |> Chart.colorByIn U.kelvin values |> Chart.withColorLog
+        Assert.Equal<int list>([ 2 ], unmappedCounts (scene derived))
+        Assert.Equal(3, (batchColours (scene derived)).Length)
+
+        let stated = derived |> Chart.withColorDomain U.kelvin 1.0<K> 1000.0<K>
+        Assert.Equal<int list>([ 2 ], unmappedCounts (scene stated))
+
+    /// A stated domain with an end the norm cannot place is refused at the call, naming the kind.
+    [<Fact>]
+    let ``a log colour domain from zero is refused`` () =
+        let values = [| 1.0<K>; 10.0<K> |]
+        let fig = Chart.scatterIn U.second U.kelvin [| 0.0<s>; 1.0<s> |] values |> Chart.colorByIn U.kelvin values |> Chart.withColorLog
+        let e = Assert.Throws<System.ArgumentException>(fun () -> Chart.withColorDomain U.kelvin 0.0<K> 10.0<K> fig |> ignore)
+        Assert.Contains("log", e.Message)
+
+    /// K8: under `Drop`, the pixels beyond a stated domain are transparent, and under `Clamp`
+    /// they take the end colour.
+    [<Fact>]
+    let ``dropped pixels are transparent`` () =
+        let xs = Grid.linear 0.0<m> 1.0<m> 4
+        let g = ScalarGrid.sample xs xs (fun x _ -> float x * 1.0<K>)
+        let heat (outside: Outside) =
+            Field.heatmap U.metre U.metre U.kelvin g
+            |> Chart.withColorDomain U.kelvin 0.0<K> 0.5<K>
+            |> Chart.withColorOutside outside
+
+        let alphas (fig: Figure) =
+            let r = collect (function Raster r -> Some r.Image | _ -> None) (scene fig) |> List.exactlyOne
+            Array.init (r.Width * r.Height) (fun i -> r.Rgba.[i * 4 + 3])
+
+        let clamped = alphas (heat Clamp)
+        let dropped = alphas (heat Drop)
+        Assert.True(clamped |> Array.forall (fun a -> a > 0uy))
+        // Columns at 0.667 m and 1 m are beyond 0.5 K: half the pixels.
+        Assert.Equal(dropped.Length / 2, dropped |> Array.filter (fun a -> a = 0uy) |> Array.length)
+
+// ---- Gate 4: extend ---------------------------------------------------------------------------
+
+module Extend =
+
+    let private extendOf (node: Node) =
+        colorbarSemantics node
+        |> Option.bind (fun sem -> sem.Data |> Array.tryPick (fun (k, v) -> if k = "extend" then Some v else None))
+
+    let private ranged (lo: float) (hi: float) =
+        let values = Array.init 21 (fun i -> (lo + (hi - lo) * float i / 20.0) * 1.0<K>)
+        let t = Array.init values.Length (fun i -> float i * 1.0<s>)
+        Chart.scatterIn U.second U.kelvin t values |> Chart.colorByIn U.kelvin values |> Chart.withColorDomain U.kelvin 0.0<K> 1.0<K>
+
+    /// A stated 0 … 1 K over data in −5 … 9 K draws both triangles; over 0.2 … 0.8 K, none.
+    [<Fact>]
+    let ``a stated domain that clips data draws triangles at the clipped ends`` () =
+        Assert.Equal(Some "both", extendOf (scene (ranged -5.0 9.0)))
+        Assert.Equal(Some "max", extendOf (scene (ranged 0.5 9.0)))
+        Assert.Equal(None, extendOf (scene (ranged 0.2 0.8)))
+
+    /// A derived domain clips nothing, so a figure that states none draws no triangle.
+    [<Fact>]
+    let ``a derived domain draws no triangle`` () =
+        let values = [| -5.0<K>; 9.0<K> |]
+        let fig = Chart.scatterIn U.second U.kelvin [| 0.0<s>; 1.0<s> |] values |> Chart.colorByIn U.kelvin values
+        Assert.Equal(None, extendOf (scene fig))
+
+    /// A stated extent wins over the data.
+    [<Fact>]
+    let ``a stated extent is drawn whatever the data`` () =
+        Assert.Equal(Some "min", extendOf (scene (ranged 0.2 0.8 |> Chart.withColorExtend ColorExtend.Min)))
+        Assert.Equal(None, extendOf (scene (ranged -5.0 9.0 |> Chart.withColorExtend ColorExtend.Neither)))
+
+    /// A shot whose third frame alone passes the bound draws the triangle in every frame.
+    ///
+    /// **Break:** evaluate per frame; the first frame draws none.
+    [<Fact>]
+    let ``a triangle is drawn in every frame of a shot if any frame clips`` () =
+        let frames = [ ranged 0.2 0.8; ranged 0.1 0.9; ranged 0.0 1.5 ]
+        let m = TextMeasure.approx
+        let shot = Chart.arrangeOver m extent frames
+
+        for f in frames do
+            Assert.Equal(Some "max", extendOf (Chart.toSceneIn m shot f))
+
+    /// A dropped channel draws no triangle, since nothing on the page has the end colour, and
+    /// counts what it dropped.
+    [<Fact>]
+    let ``a dropping channel draws no triangle and counts what it dropped`` () =
+        let s = scene (ranged -5.0 9.0 |> Chart.withColorOutside Drop)
+        Assert.Equal(None, extendOf s)
+        // 21 points from −5 to 9 K in steps of 0.7 K: only 0.6 K is inside 0 … 1 K.
+        Assert.Equal<int list>([ 20 ], unmappedCounts s)
