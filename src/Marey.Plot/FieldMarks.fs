@@ -741,6 +741,9 @@ module internal FieldMarks =
                        // Along the line, kept upright: a label never reads upside down.
                        let a = atan2 -l.Uy l.Ux
                        let a = if a > System.Math.PI / 2.0 then a - System.Math.PI elif a < -System.Math.PI / 2.0 then a + System.Math.PI else a
+                       // To a nanoradian: `atan2` is rounded in its last bit differently by .NET and
+                       // by JavaScript, and a figure should be the same bytes from both.
+                       let a = System.Math.Round(a * 1e9) / 1e9
 
                        yield
                            Text

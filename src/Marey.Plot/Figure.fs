@@ -167,8 +167,6 @@ type ColorExtend =
     /// A triangle at each end.
     | Both
 
-/// **The colorbar's own settings**: where it stands and how it is drawn. Its ticks, title
-/// and look are the colour axis's (`Panel.ColorAxis`).
 /// **How a binned colour channel's bins share the bar.**
 [<RequireQualifiedAccess>]
 type ColorbarSpacing =
@@ -190,6 +188,8 @@ type ColorbarPlacement =
     /// No bar. The marks keep their colours.
     | ColorbarNone
 
+/// **A colorbar's own settings**: where it stands, its length and thickness, its end triangles
+/// and how bins share it. Its ticks, title and look are the colour axis's (`Panel.ColorAxis`).
 [<NoComparison>]
 type ColorbarConfig =
     { /// Where the bar stands.

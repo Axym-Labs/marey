@@ -55,16 +55,20 @@ type Hatch =
       Width: float<px>
       Color: Color option }
 
+    /// A pattern at 6 px between lines 0.75 px wide, in the mark's own colours: `Hatch.Of`
+    /// from C#, `Hatch.ofPattern` from F#.
+    static member Of(pattern: HatchPattern) : Hatch =
+        { Pattern = pattern
+          Spacing = 6.0<px>
+          Width = 0.75<px>
+          Color = None }
+
 /// Hatches.
 [<RequireQualifiedAccess>]
 module Hatch =
 
     /// A pattern at 6 px between lines 0.75 px wide, in the mark's own colours.
-    let ofPattern (pattern: HatchPattern) : Hatch =
-        { Pattern = pattern
-          Spacing = 6.0<px>
-          Width = 0.75<px>
-          Color = None }
+    let ofPattern (pattern: HatchPattern) : Hatch = Hatch.Of pattern
 
     /// The cycle `hatchByKey` takes when the theme names none: each pattern once.
     let cycle: Hatch[] =

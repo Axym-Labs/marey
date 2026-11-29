@@ -1,0 +1,355 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="560" height="340" viewBox="0 0 560 340">
+  <defs>
+    <clipPath id="qc" clipPathUnits="userSpaceOnUse"><path d="M61.009 288.567L539.328 288.567L539.328 49.55L61.009 49.55Z"/></clipPath>
+    <circle id="qm" r="6"/>
+    <rect id="qm-2" x="-6" y="-6" width="12" height="12"/>
+    <path id="qm-3" d="M0 -6L6 0L0 6L-6 0Z"/>
+    <path id="qm-4" d="M0 -6L5.196 3L-5.196 3Z"/>
+    <path id="qm-5" d="M0 6L-5.196 -3L5.196 -3Z"/>
+    <path id="qm-6" d="M2.828 -5.657L5.657 -2.828L2.828 0L5.657 2.828L2.828 5.657L0 2.828L-2.828 5.657L-5.657 2.828L-2.828 0L-5.657 -2.828L-2.828 -5.657L0 -2.828Z"/>
+    <path id="qm-7" d="M-2 -6L2 -6L2 -2L6 -2L6 2L2 2L2 6L-2 6L-2 2L-6 2L-6 -2L-2 -2Z"/>
+    <path id="qm-8" d="M0 -6L1.347 -1.854L5.706 -1.854L2.18 0.708L3.527 4.854L0 2.292L-3.527 4.854L-2.18 0.708L-5.706 -1.854L-1.347 -1.854Z"/>
+    <path id="qm-9" d="M0 -6L5.706 -1.854L3.527 4.854L-3.527 4.854L-5.706 -1.854Z"/>
+    <path id="qm-10" d="M0 -6L5.196 -3L5.196 3L0 6L-5.196 3L-5.196 -3Z"/>
+    <path id="qm-11" d="M-6 0L3 -5.196L3 5.196Z"/>
+    <path id="qm-12" d="M6 0L-3 5.196L-3 -5.196Z"/>
+    <path id="qm-13" d="M-2 -6L2 -6L2 6L-2 6Z"/>
+    <path id="qm-14" d="M-6 -2L6 -2L6 2L-6 2Z"/>
+  </defs>
+  <g id="figure">
+    <path d="M0 340L560 340L560 0L0 0Z" fill="#ffffff"/>
+    <g id="figure_panel-0-0">
+      <g role="graphics-object" data-marey-role="other:panel" aria-label="panel" data-row="0" data-col="0" data-layers="42" data-x-tick-rule="all" data-y-tick-rule="all">
+        <g id="figure_panel-0-0_grid">
+          <g role="presentation" data-marey-role="decoration" aria-hidden="true" data-lines="7">
+            <path d="M61.009 281.097L539.328 281.097M61.009 243.751L539.328 243.751M61.009 206.405L539.328 206.405M61.009 169.058L539.328 169.058M61.009 131.712L539.328 131.712M61.009 94.366L539.328 94.366M61.009 57.019L539.328 57.019" fill="none" stroke="#e7e9ed" stroke-width="1"/>
+          </g>
+        </g>
+        <g clip-path="url(#qc)">
+          <g id="figure_panel-0-0_layer-0">
+            <g role="graphics-object" data-marey-role="series" aria-label="series" data-series="" data-points="1">
+              <g fill="#0072b2">
+                <use xlink:href="#qm" x="82.751" y="94.366"/>
+              </g>
+            </g>
+          </g>
+          <g id="figure_panel-0-0_layer-1">
+            <g role="graphics-object" data-marey-role="series" aria-label="series" data-series="" data-points="1">
+              <g fill="#d55e00">
+                <use xlink:href="#qm-2" x="116.2" y="94.366"/>
+              </g>
+            </g>
+          </g>
+          <g id="figure_panel-0-0_layer-2">
+            <g role="graphics-object" data-marey-role="series" aria-label="series" data-series="" data-points="1">
+              <g fill="#009e73">
+                <use xlink:href="#qm-3" x="149.649" y="94.366"/>
+              </g>
+            </g>
+          </g>
+          <g id="figure_panel-0-0_layer-3">
+            <g role="graphics-object" data-marey-role="series" aria-label="series" data-series="" data-points="1">
+              <g fill="#e69f00">
+                <use xlink:href="#qm-4" x="183.098" y="94.366"/>
+              </g>
+            </g>
+          </g>
+          <g id="figure_panel-0-0_layer-4">
+            <g role="graphics-object" data-marey-role="series" aria-label="series" data-series="" data-points="1">
+              <g fill="#56b4e9">
+                <use xlink:href="#qm-5" x="216.547" y="94.366"/>
+              </g>
+            </g>
+          </g>
+          <g id="figure_panel-0-0_layer-5">
+            <g role="graphics-object" data-marey-role="series" aria-label="series" data-series="" data-points="1">
+              <g fill="#cc79a7">
+                <use xlink:href="#qm-6" x="249.995" y="94.366"/>
+              </g>
+            </g>
+          </g>
+          <g id="figure_panel-0-0_layer-6">
+            <g role="graphics-object" data-marey-role="series" aria-label="series" data-series="" data-points="1">
+              <g fill="#f0e442">
+                <use xlink:href="#qm-7" x="283.444" y="94.366"/>
+              </g>
+            </g>
+          </g>
+          <g id="figure_panel-0-0_layer-7">
+            <g role="graphics-object" data-marey-role="series" aria-label="series" data-series="" data-points="1">
+              <g fill="#000000">
+                <use xlink:href="#qm-8" x="316.893" y="94.366"/>
+              </g>
+            </g>
+          </g>
+          <g id="figure_panel-0-0_layer-8">
+            <g role="graphics-object" data-marey-role="series" aria-label="series" data-series="" data-points="1">
+              <g fill="#0072b2">
+                <use xlink:href="#qm-9" x="350.342" y="94.366"/>
+              </g>
+            </g>
+          </g>
+          <g id="figure_panel-0-0_layer-9">
+            <g role="graphics-object" data-marey-role="series" aria-label="series" data-series="" data-points="1">
+              <g fill="#d55e00">
+                <use xlink:href="#qm-10" x="383.791" y="94.366"/>
+              </g>
+            </g>
+          </g>
+          <g id="figure_panel-0-0_layer-10">
+            <g role="graphics-object" data-marey-role="series" aria-label="series" data-series="" data-points="1">
+              <g fill="#009e73">
+                <use xlink:href="#qm-11" x="417.24" y="94.366"/>
+              </g>
+            </g>
+          </g>
+          <g id="figure_panel-0-0_layer-11">
+            <g role="graphics-object" data-marey-role="series" aria-label="series" data-series="" data-points="1">
+              <g fill="#e69f00">
+                <use xlink:href="#qm-12" x="450.689" y="94.366"/>
+              </g>
+            </g>
+          </g>
+          <g id="figure_panel-0-0_layer-12">
+            <g role="graphics-object" data-marey-role="series" aria-label="series" data-series="" data-points="1">
+              <g fill="#56b4e9">
+                <use xlink:href="#qm-13" x="484.137" y="94.366"/>
+              </g>
+            </g>
+          </g>
+          <g id="figure_panel-0-0_layer-13">
+            <g role="graphics-object" data-marey-role="series" aria-label="series" data-series="" data-points="1">
+              <g fill="#cc79a7">
+                <use xlink:href="#qm-14" x="517.586" y="94.366"/>
+              </g>
+            </g>
+          </g>
+          <g id="figure_panel-0-0_layer-14">
+            <g role="graphics-object" data-marey-role="series" aria-label="series" data-series="" data-points="1">
+              <g fill="none" stroke="#f0e442" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <use xlink:href="#qm" x="82.751" y="169.058"/>
+              </g>
+            </g>
+          </g>
+          <g id="figure_panel-0-0_layer-15">
+            <g role="graphics-object" data-marey-role="series" aria-label="series" data-series="" data-points="1">
+              <g fill="none" stroke="#000000" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <use xlink:href="#qm-2" x="116.2" y="169.058"/>
+              </g>
+            </g>
+          </g>
+          <g id="figure_panel-0-0_layer-16">
+            <g role="graphics-object" data-marey-role="series" aria-label="series" data-series="" data-points="1">
+              <g fill="none" stroke="#0072b2" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <use xlink:href="#qm-3" x="149.649" y="169.058"/>
+              </g>
+            </g>
+          </g>
+          <g id="figure_panel-0-0_layer-17">
+            <g role="graphics-object" data-marey-role="series" aria-label="series" data-series="" data-points="1">
+              <g fill="none" stroke="#d55e00" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <use xlink:href="#qm-4" x="183.098" y="169.058"/>
+              </g>
+            </g>
+          </g>
+          <g id="figure_panel-0-0_layer-18">
+            <g role="graphics-object" data-marey-role="series" aria-label="series" data-series="" data-points="1">
+              <g fill="none" stroke="#009e73" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <use xlink:href="#qm-5" x="216.547" y="169.058"/>
+              </g>
+            </g>
+          </g>
+          <g id="figure_panel-0-0_layer-19">
+            <g role="graphics-object" data-marey-role="series" aria-label="series" data-series="" data-points="1">
+              <g fill="none" stroke="#e69f00" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <use xlink:href="#qm-6" x="249.995" y="169.058"/>
+              </g>
+            </g>
+          </g>
+          <g id="figure_panel-0-0_layer-20">
+            <g role="graphics-object" data-marey-role="series" aria-label="series" data-series="" data-points="1">
+              <g fill="none" stroke="#56b4e9" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <use xlink:href="#qm-7" x="283.444" y="169.058"/>
+              </g>
+            </g>
+          </g>
+          <g id="figure_panel-0-0_layer-21">
+            <g role="graphics-object" data-marey-role="series" aria-label="series" data-series="" data-points="1">
+              <g fill="none" stroke="#cc79a7" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <use xlink:href="#qm-8" x="316.893" y="169.058"/>
+              </g>
+            </g>
+          </g>
+          <g id="figure_panel-0-0_layer-22">
+            <g role="graphics-object" data-marey-role="series" aria-label="series" data-series="" data-points="1">
+              <g fill="none" stroke="#f0e442" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <use xlink:href="#qm-9" x="350.342" y="169.058"/>
+              </g>
+            </g>
+          </g>
+          <g id="figure_panel-0-0_layer-23">
+            <g role="graphics-object" data-marey-role="series" aria-label="series" data-series="" data-points="1">
+              <g fill="none" stroke="#000000" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <use xlink:href="#qm-10" x="383.791" y="169.058"/>
+              </g>
+            </g>
+          </g>
+          <g id="figure_panel-0-0_layer-24">
+            <g role="graphics-object" data-marey-role="series" aria-label="series" data-series="" data-points="1">
+              <g fill="none" stroke="#0072b2" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <use xlink:href="#qm-11" x="417.24" y="169.058"/>
+              </g>
+            </g>
+          </g>
+          <g id="figure_panel-0-0_layer-25">
+            <g role="graphics-object" data-marey-role="series" aria-label="series" data-series="" data-points="1">
+              <g fill="none" stroke="#d55e00" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <use xlink:href="#qm-12" x="450.689" y="169.058"/>
+              </g>
+            </g>
+          </g>
+          <g id="figure_panel-0-0_layer-26">
+            <g role="graphics-object" data-marey-role="series" aria-label="series" data-series="" data-points="1">
+              <g fill="none" stroke="#009e73" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <use xlink:href="#qm-13" x="484.137" y="169.058"/>
+              </g>
+            </g>
+          </g>
+          <g id="figure_panel-0-0_layer-27">
+            <g role="graphics-object" data-marey-role="series" aria-label="series" data-series="" data-points="1">
+              <g fill="none" stroke="#e69f00" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <use xlink:href="#qm-14" x="517.586" y="169.058"/>
+              </g>
+            </g>
+          </g>
+          <g id="figure_panel-0-0_layer-28">
+            <g role="graphics-object" data-marey-role="series" aria-label="series" data-series="" data-points="1">
+              <g fill="#56b4e9" stroke="#000000" stroke-width="1" stroke-linecap="round" stroke-linejoin="round">
+                <use xlink:href="#qm" x="82.751" y="243.751"/>
+              </g>
+            </g>
+          </g>
+          <g id="figure_panel-0-0_layer-29">
+            <g role="graphics-object" data-marey-role="series" aria-label="series" data-series="" data-points="1">
+              <g fill="#cc79a7" stroke="#000000" stroke-width="1" stroke-linecap="round" stroke-linejoin="round">
+                <use xlink:href="#qm-2" x="116.2" y="243.751"/>
+              </g>
+            </g>
+          </g>
+          <g id="figure_panel-0-0_layer-30">
+            <g role="graphics-object" data-marey-role="series" aria-label="series" data-series="" data-points="1">
+              <g fill="#f0e442" stroke="#000000" stroke-width="1" stroke-linecap="round" stroke-linejoin="round">
+                <use xlink:href="#qm-3" x="149.649" y="243.751"/>
+              </g>
+            </g>
+          </g>
+          <g id="figure_panel-0-0_layer-31">
+            <g role="graphics-object" data-marey-role="series" aria-label="series" data-series="" data-points="1">
+              <g fill="#000000" stroke="#000000" stroke-width="1" stroke-linecap="round" stroke-linejoin="round">
+                <use xlink:href="#qm-4" x="183.098" y="243.751"/>
+              </g>
+            </g>
+          </g>
+          <g id="figure_panel-0-0_layer-32">
+            <g role="graphics-object" data-marey-role="series" aria-label="series" data-series="" data-points="1">
+              <g fill="#0072b2" stroke="#000000" stroke-width="1" stroke-linecap="round" stroke-linejoin="round">
+                <use xlink:href="#qm-5" x="216.547" y="243.751"/>
+              </g>
+            </g>
+          </g>
+          <g id="figure_panel-0-0_layer-33">
+            <g role="graphics-object" data-marey-role="series" aria-label="series" data-series="" data-points="1">
+              <g fill="#d55e00" stroke="#000000" stroke-width="1" stroke-linecap="round" stroke-linejoin="round">
+                <use xlink:href="#qm-6" x="249.995" y="243.751"/>
+              </g>
+            </g>
+          </g>
+          <g id="figure_panel-0-0_layer-34">
+            <g role="graphics-object" data-marey-role="series" aria-label="series" data-series="" data-points="1">
+              <g fill="#009e73" stroke="#000000" stroke-width="1" stroke-linecap="round" stroke-linejoin="round">
+                <use xlink:href="#qm-7" x="283.444" y="243.751"/>
+              </g>
+            </g>
+          </g>
+          <g id="figure_panel-0-0_layer-35">
+            <g role="graphics-object" data-marey-role="series" aria-label="series" data-series="" data-points="1">
+              <g fill="#e69f00" stroke="#000000" stroke-width="1" stroke-linecap="round" stroke-linejoin="round">
+                <use xlink:href="#qm-8" x="316.893" y="243.751"/>
+              </g>
+            </g>
+          </g>
+          <g id="figure_panel-0-0_layer-36">
+            <g role="graphics-object" data-marey-role="series" aria-label="series" data-series="" data-points="1">
+              <g fill="#56b4e9" stroke="#000000" stroke-width="1" stroke-linecap="round" stroke-linejoin="round">
+                <use xlink:href="#qm-9" x="350.342" y="243.751"/>
+              </g>
+            </g>
+          </g>
+          <g id="figure_panel-0-0_layer-37">
+            <g role="graphics-object" data-marey-role="series" aria-label="series" data-series="" data-points="1">
+              <g fill="#cc79a7" stroke="#000000" stroke-width="1" stroke-linecap="round" stroke-linejoin="round">
+                <use xlink:href="#qm-10" x="383.791" y="243.751"/>
+              </g>
+            </g>
+          </g>
+          <g id="figure_panel-0-0_layer-38">
+            <g role="graphics-object" data-marey-role="series" aria-label="series" data-series="" data-points="1">
+              <g fill="#f0e442" stroke="#000000" stroke-width="1" stroke-linecap="round" stroke-linejoin="round">
+                <use xlink:href="#qm-11" x="417.24" y="243.751"/>
+              </g>
+            </g>
+          </g>
+          <g id="figure_panel-0-0_layer-39">
+            <g role="graphics-object" data-marey-role="series" aria-label="series" data-series="" data-points="1">
+              <g fill="#000000" stroke="#000000" stroke-width="1" stroke-linecap="round" stroke-linejoin="round">
+                <use xlink:href="#qm-12" x="450.689" y="243.751"/>
+              </g>
+            </g>
+          </g>
+          <g id="figure_panel-0-0_layer-40">
+            <g role="graphics-object" data-marey-role="series" aria-label="series" data-series="" data-points="1">
+              <g fill="#0072b2" stroke="#000000" stroke-width="1" stroke-linecap="round" stroke-linejoin="round">
+                <use xlink:href="#qm-13" x="484.137" y="243.751"/>
+              </g>
+            </g>
+          </g>
+          <g id="figure_panel-0-0_layer-41">
+            <g role="graphics-object" data-marey-role="series" aria-label="series" data-series="" data-points="1">
+              <g fill="#d55e00" stroke="#000000" stroke-width="1" stroke-linecap="round" stroke-linejoin="round">
+                <use xlink:href="#qm-14" x="517.586" y="243.751"/>
+              </g>
+            </g>
+          </g>
+        </g>
+        <g id="figure_panel-0-0_axis-x">
+          <g role="graphics-object" data-marey-role="axis" aria-label="t [s]" data-side="bottom" data-unit="s" data-prefix="" data-ticks="7" data-tick-rule="all">
+            <path d="M61.009 288.567L539.328 288.567" fill="none" stroke="#39414d" stroke-width="0.9"/>
+            <path d="M82.751 288.567L82.751 291.567M149.649 288.567L149.649 291.567M216.547 288.567L216.547 291.567M283.444 288.567L283.444 291.567M350.342 288.567L350.342 291.567M417.24 288.567L417.24 291.567M484.137 288.567L484.137 291.567" fill="none" stroke="#39414d" stroke-width="0.9"/>
+            <text x="82.751" y="295.567" font-family="Inter, -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, Helvetica Neue, Arial, sans-serif" font-size="12" text-anchor="middle" dominant-baseline="hanging" fill="#14181f">0</text>
+            <text x="149.649" y="295.567" font-family="Inter, -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, Helvetica Neue, Arial, sans-serif" font-size="12" text-anchor="middle" dominant-baseline="hanging" fill="#14181f">2</text>
+            <text x="216.547" y="295.567" font-family="Inter, -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, Helvetica Neue, Arial, sans-serif" font-size="12" text-anchor="middle" dominant-baseline="hanging" fill="#14181f">4</text>
+            <text x="283.444" y="295.567" font-family="Inter, -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, Helvetica Neue, Arial, sans-serif" font-size="12" text-anchor="middle" dominant-baseline="hanging" fill="#14181f">6</text>
+            <text x="350.342" y="295.567" font-family="Inter, -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, Helvetica Neue, Arial, sans-serif" font-size="12" text-anchor="middle" dominant-baseline="hanging" fill="#14181f">8</text>
+            <text x="417.24" y="295.567" font-family="Inter, -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, Helvetica Neue, Arial, sans-serif" font-size="12" text-anchor="middle" dominant-baseline="hanging" fill="#14181f">10</text>
+            <text x="484.137" y="295.567" font-family="Inter, -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, Helvetica Neue, Arial, sans-serif" font-size="12" text-anchor="middle" dominant-baseline="hanging" fill="#14181f">12</text>
+            <text x="300.169" y="313.667" font-family="Inter, -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, Helvetica Neue, Arial, sans-serif" font-size="13.333" font-weight="500" text-anchor="middle" dominant-baseline="hanging" fill="#14181f">t [s]</text>
+          </g>
+        </g>
+        <g id="figure_panel-0-0_axis-y">
+          <g role="graphics-object" data-marey-role="axis" aria-label="x [m]" data-side="left" data-unit="m" data-prefix="" data-ticks="7" data-tick-rule="all">
+            <path d="M61.009 288.567L61.009 49.55" fill="none" stroke="#39414d" stroke-width="0.9"/>
+            <path d="M61.009 281.097L58.009 281.097M61.009 243.751L58.009 243.751M61.009 206.405L58.009 206.405M61.009 169.058L58.009 169.058M61.009 131.712L58.009 131.712M61.009 94.366L58.009 94.366M61.009 57.019L58.009 57.019" fill="none" stroke="#39414d" stroke-width="0.9"/>
+            <text x="54.009" y="281.097" font-family="Inter, -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, Helvetica Neue, Arial, sans-serif" font-size="12" text-anchor="end" dominant-baseline="central" fill="#14181f">-0.5</text>
+            <text x="54.009" y="243.751" font-family="Inter, -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, Helvetica Neue, Arial, sans-serif" font-size="12" text-anchor="end" dominant-baseline="central" fill="#14181f">0.0</text>
+            <text x="54.009" y="206.405" font-family="Inter, -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, Helvetica Neue, Arial, sans-serif" font-size="12" text-anchor="end" dominant-baseline="central" fill="#14181f">0.5</text>
+            <text x="54.009" y="169.058" font-family="Inter, -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, Helvetica Neue, Arial, sans-serif" font-size="12" text-anchor="end" dominant-baseline="central" fill="#14181f">1.0</text>
+            <text x="54.009" y="131.712" font-family="Inter, -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, Helvetica Neue, Arial, sans-serif" font-size="12" text-anchor="end" dominant-baseline="central" fill="#14181f">1.5</text>
+            <text x="54.009" y="94.366" font-family="Inter, -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, Helvetica Neue, Arial, sans-serif" font-size="12" text-anchor="end" dominant-baseline="central" fill="#14181f">2.0</text>
+            <text x="54.009" y="57.019" font-family="Inter, -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, Helvetica Neue, Arial, sans-serif" font-size="12" text-anchor="end" dominant-baseline="central" fill="#14181f">2.5</text>
+            <text x="26.333" y="169.058" transform="rotate(-90 26.333 169.058)" font-family="Inter, -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, Helvetica Neue, Arial, sans-serif" font-size="13.333" font-weight="500" text-anchor="middle" fill="#14181f">x [m]</text>
+          </g>
+        </g>
+      </g>
+    </g>
+  </g>
+</svg>

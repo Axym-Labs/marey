@@ -1084,6 +1084,16 @@ module Chart =
 
     let private mapLast (f: Panel -> Panel) (fig: Figure) = mapPanel (lastPanel fig) f fig
 
+    /// `f` on the last panel, or on every panel of its colour share group when it has one: the
+    /// group draws one bar, so its colour axis and its bar's settings are the group's.
+    let private mapColourGroup (f: Panel -> Panel) (fig: Figure) =
+        let group = if fig.Panels.Length = 0 then 0 else abs fig.Panels.[lastPanel fig].ColorShare
+
+        if group = 0 then
+            mapLast f fig
+        else
+            { fig with Panels = fig.Panels |> Array.map (fun p -> if abs p.ColorShare = group then f p else p) }
+
     let private mapLastLayer (f: Layer -> Layer) (fig: Figure) =
         mapLast
             (fun p ->
@@ -1375,7 +1385,7 @@ module Chart =
                             | ColorByBins _ -> { c with Label = label }
                             | _ -> c) })
             fig
-        |> mapLast (fun p -> { p with ColorAxis = { p.ColorAxis with Label = Some label } })
+        |> mapColourGroup (fun p -> { p with ColorAxis = { p.ColorAxis with Label = Some label } })
 
     let internal withColorDomain (u: U<'u>) (lo: float<'u>) (hi: float<'u>) (fig: Figure) : Figure =
         let angle = U.angleExponentOf u.Symbol u.Factors
@@ -1446,7 +1456,7 @@ module Chart =
     // format, prefix and look are the bar's.
 
     /// The last panel's colour axis, replaced. `Chart.axis "T"` names it.
-    let withColorAxis (cfg: AxisConfig) (fig: Figure) = mapLast (fun p -> { p with ColorAxis = cfg }) fig
+    let withColorAxis (cfg: AxisConfig) (fig: Figure) = mapColourGroup (fun p -> { p with ColorAxis = cfg }) fig
 
     /// **The norm**: the scale every continuous colour channel on the last panel maps through,
     /// a channel added later included. `ScaleKind.Log 10.0` is a log norm, `ScaleKind.Symlog`
@@ -1458,7 +1468,7 @@ module Chart =
             invalidArg
                 "k"
                 "Marey: a colour scale cannot be categorical. A colour channel over levels is drawn with Chart.colorByKey and keyed by a legend."
-        | _ -> mapLast (fun p -> Figure.adoptColorKind { p with ColorAxis = { p.ColorAxis with Kind = Some k } }) fig
+        | _ -> mapColourGroup (fun p -> Figure.adoptColorKind { p with ColorAxis = { p.ColorAxis with Kind = Some k } }) fig
 
     /// A log norm on the last panel's colour channels (matplotlib's `LogNorm`). The domain is
     /// taken over the positive values when the one it had holds zero or a negative end.
@@ -1506,7 +1516,7 @@ module Chart =
 
     let internal withColorTickSpec (ticks: TickSpec) (unit: U<1>) (fig: Figure) =
         checkColourUnit "colour ticks" (unit :> IUnit) fig
-        mapLast (fun p -> { p with ColorAxis = { p.ColorAxis with Ticks = ticks; TickUnit = unit } }) fig
+        mapColourGroup (fun p -> { p with ColorAxis = { p.ColorAxis with Ticks = ticks; TickUnit = unit } }) fig
 
     /// A tick at every multiple of `step` on the last panel's colorbar, in the channel's own
     /// numbers. `Marey.UnitsOfMeasure` has the spelling that takes a witness and checks it.
@@ -1522,21 +1532,21 @@ module Chart =
 
     /// How the colorbar's tick numbers are written. See `withXTickFormat`.
     let withColorTickFormat (format: TickFormat) (fig: Figure) =
-        mapLast (fun p -> { p with ColorAxis = { p.ColorAxis with Format = format } }) fig
+        mapColourGroup (fun p -> { p with ColorAxis = { p.ColorAxis with Format = format } }) fig
 
     /// Write the colorbar in `prefix` rather than the one its domain selects.
     let withColorPrefix (prefix: Prefix) (fig: Figure) =
-        mapLast (fun p -> { p with ColorAxis = { p.ColorAxis with Prefix = Some prefix } }) fig
+        mapColourGroup (fun p -> { p with ColorAxis = { p.ColorAxis with Prefix = Some prefix } }) fig
 
     /// The colorbar's minor ticks: `MinorEvery step` in the channel's numbers or `MinorCount n`
     /// draws them; `MinorAuto` and `MinorOff` draw none on a bar.
     let withColorMinorTicks (minor: MinorSpec) (fig: Figure) =
-        mapLast (fun p -> { p with ColorAxis = { p.ColorAxis with Minor = minor } }) fig
+        mapColourGroup (fun p -> { p with ColorAxis = { p.ColorAxis with Minor = minor } }) fig
 
     /// How much of the colorbar's axis is drawn. `AxisHidden` draws no bar at all, and the
     /// panel takes no column for one; the marks keep their colours.
     let withColorLook (look: AxisLook) (fig: Figure) =
-        mapLast (fun p -> { p with ColorAxis = Figure.withLook look p.ColorAxis }) fig
+        mapColourGroup (fun p -> { p with ColorAxis = Figure.withLook look p.ColorAxis }) fig
 
     /// What the last layer's continuous colour channel does with a finite value beyond its
     /// domain: `Clamp` draws it in the end colour (the default, and the bar then has a triangle
@@ -1559,22 +1569,32 @@ module Chart =
     let internal withColorCentreIn (u: IUnit) (at: float) (fig: Figure) : Figure =
         checkColourUnit "a colour centre" u fig
 
-        mapLastLayer
-            (fun l ->
-                { l with
-                    Channels =
-                        l.Channels
-                        |> Array.map (fun c ->
-                            match c.Map with
-                            | ColorByValue(scale, _) ->
-                                let s = Channel.erasedScale scale
+        let centre (l: Layer) =
+            { l with
+                Channels =
+                    l.Channels
+                    |> Array.map (fun c ->
+                        match c.Map with
+                        | ColorByValue(scale, _) ->
+                            let s = Channel.erasedScale scale
 
-                                let value =
-                                    if u.Stated && s.Stated then (at * u.ToSI + u.OffsetSI - s.OffsetSI) / s.ToSI else at
+                            let value =
+                                if u.Stated && s.Stated then (at * u.ToSI + u.OffsetSI - s.OffsetSI) / s.ToSI else at
 
-                                { c with Centre = Some value }
-                            | _ -> c) })
-            fig
+                            { c with Centre = Some value }
+                        | _ -> c) }
+
+        // A centre stated on a panel whose colour scale is shared is stated on its whole group,
+        // as a domain is.
+        let group = if fig.Panels.Length = 0 then 0 else abs fig.Panels.[lastPanel fig].ColorShare
+
+        if group = 0 then
+            mapLastLayer centre fig
+        else
+            { fig with
+                Panels =
+                    fig.Panels
+                    |> Array.map (fun p -> if abs p.ColorShare = group then { p with Layers = p.Layers |> Array.map centre } else p) }
 
     /// **A colour scale symmetric about its centre** (matplotlib's `CenteredNorm`): the last
     /// layer's colour domain widened to the same distance on both sides of the centre (`0` unless
@@ -1673,7 +1693,7 @@ module Chart =
     /// Lay the last panel's colorbar under its x axis's title, as wide as the plot and ticked
     /// below, rather than upright on its right.
     let withColorbarBelow (fig: Figure) : Figure =
-        mapLast (fun p -> { p with Colorbar = { p.Colorbar with Placement = ColorbarBelow } }) fig
+        mapColourGroup (fun p -> { p with Colorbar = { p.Colorbar with Placement = ColorbarBelow } }) fig
 
     /// The last panel's colorbar as a fraction of the plot side it runs along, centred
     /// (matplotlib's `shrink`): `withColorbarLength 0.8`.
@@ -1681,7 +1701,7 @@ module Chart =
         if not (fraction > 0.0 && fraction <= 1.0) then
             invalidArg "fraction" (sprintf "Marey: a colorbar's length is a fraction of the plot's side, above 0 and at most 1, and %g is not." fraction)
 
-        mapLast (fun p -> { p with Colorbar = { p.Colorbar with Length = fraction } }) fig
+        mapColourGroup (fun p -> { p with Colorbar = { p.Colorbar with Length = fraction } }) fig
 
     /// **One colour scale for every panel the figure has now** (matplotlib's
     /// `fig.colorbar(im, ax=[a, b])`): their continuous colour channels take the first one's
@@ -1692,7 +1712,7 @@ module Chart =
 
     /// Space a binned colorbar's bins in proportion to the scale rather than equally.
     let withColorbarProportional (fig: Figure) : Figure =
-        mapLast (fun p -> { p with Colorbar = { p.Colorbar with Spacing = ColorbarSpacing.Proportional } }) fig
+        mapColourGroup (fun p -> { p with Colorbar = { p.Colorbar with Spacing = ColorbarSpacing.Proportional } }) fig
 
     /// The texts contour levels are labelled with: each level as an axis over the levels would
     /// write it, in the prefix that axis would choose, and its unit after it (`5 mm`, `20 mm`).
@@ -1749,11 +1769,11 @@ module Chart =
     /// Whether the last panel's colorbar draws a triangle at an end: `ColorExtend.Auto` (where
     /// the data is clipped, the default), `Neither`, `Min`, `Max` or `Both`.
     let withColorExtend (extend: ColorExtend) (fig: Figure) : Figure =
-        mapLast (fun p -> { p with Colorbar = { p.Colorbar with Extend = extend } }) fig
+        mapColourGroup (fun p -> { p with Colorbar = { p.Colorbar with Extend = extend } }) fig
 
     /// The last panel's colorbar settings, changed by `f`.
     let withColorbar (f: ColorbarConfig -> ColorbarConfig) (fig: Figure) : Figure =
-        mapLast (fun p -> { p with Colorbar = f p.Colorbar }) fig
+        mapColourGroup (fun p -> { p with Colorbar = f p.Colorbar }) fig
 
     let internal heatmap
         (ux: U<'ux>)

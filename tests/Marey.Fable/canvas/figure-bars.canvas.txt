@@ -1,0 +1,651 @@
+canvas.width = 1120
+canvas.height = 680
+setTransform 2 0 0 2 0 0
+clearRect 0 0 560 340
+fillStyle = rgba(255,255,255,1)
+fillRect 0 0 560 340
+beginPath
+moveTo 0 340
+lineTo 560 340
+lineTo 560 0
+lineTo 0 0
+closePath
+fillStyle = rgba(255,255,255,1)
+fill nonzero
+beginPath
+moveTo 57.013 288.567
+lineTo 270.5 288.567
+moveTo 57.013 214.494
+lineTo 270.5 214.494
+moveTo 57.013 140.422
+lineTo 270.5 140.422
+moveTo 57.013 66.35
+lineTo 270.5 66.35
+strokeStyle = rgba(231,233,237,1)
+lineWidth = 1
+miterLimit = 4
+lineCap = butt
+lineJoin = miter
+setLineDash []
+lineDashOffset = 0
+stroke
+save
+beginPath
+moveTo 57.013 288.567
+lineTo 270.5 288.567
+lineTo 270.5 49.55
+lineTo 57.013 49.55
+closePath
+clip nonzero
+beginPath
+moveTo 64.13 288.567
+lineTo 92.594 288.567
+lineTo 92.594 122.645
+lineTo 64.13 122.645
+closePath
+moveTo 135.292 288.567
+lineTo 163.757 288.567
+lineTo 163.757 190.791
+lineTo 135.292 190.791
+closePath
+moveTo 206.454 288.567
+lineTo 234.919 288.567
+lineTo 234.919 78.201
+lineTo 206.454 78.201
+closePath
+fillStyle = rgba(0,114,178,0.1804)
+fill nonzero
+strokeStyle = rgba(0,114,178,1)
+lineWidth = 1.2
+miterLimit = 4
+lineCap = round
+lineJoin = round
+setLineDash []
+lineDashOffset = 0
+stroke
+beginPath
+moveTo 92.594 288.567
+lineTo 121.059 288.567
+lineTo 121.059 115.237
+lineTo 92.594 115.237
+closePath
+moveTo 163.757 288.567
+lineTo 192.221 288.567
+lineTo 192.221 178.94
+lineTo 163.757 178.94
+closePath
+moveTo 234.919 288.567
+lineTo 263.383 288.567
+lineTo 263.383 64.868
+lineTo 234.919 64.868
+closePath
+fillStyle = rgba(213,94,0,0.1804)
+fill nonzero
+save
+beginPath
+moveTo 92.594 288.567
+lineTo 121.059 288.567
+lineTo 121.059 115.237
+lineTo 92.594 115.237
+closePath
+moveTo 163.757 288.567
+lineTo 192.221 288.567
+lineTo 192.221 178.94
+lineTo 163.757 178.94
+closePath
+moveTo 234.919 288.567
+lineTo 263.383 288.567
+lineTo 263.383 64.868
+lineTo 234.919 64.868
+closePath
+clip nonzero
+beginPath
+moveTo 92.594 64.881
+lineTo 263.383 -105.908
+moveTo 92.594 73.366
+lineTo 263.383 -97.423
+moveTo 92.594 81.851
+lineTo 263.383 -88.938
+moveTo 92.594 90.336
+lineTo 263.383 -80.453
+moveTo 92.594 98.822
+lineTo 263.383 -71.967
+moveTo 92.594 107.307
+lineTo 263.383 -63.482
+moveTo 92.594 115.792
+lineTo 263.383 -54.997
+moveTo 92.594 124.278
+lineTo 263.383 -46.511
+moveTo 92.594 132.763
+lineTo 263.383 -38.026
+moveTo 92.594 141.248
+lineTo 263.383 -29.541
+moveTo 92.594 149.733
+lineTo 263.383 -21.056
+moveTo 92.594 158.219
+lineTo 263.383 -12.57
+moveTo 92.594 166.704
+lineTo 263.383 -4.085
+moveTo 92.594 175.189
+lineTo 263.383 4.4
+moveTo 92.594 183.675
+lineTo 263.383 12.886
+moveTo 92.594 192.16
+lineTo 263.383 21.371
+moveTo 92.594 200.645
+lineTo 263.383 29.856
+moveTo 92.594 209.13
+lineTo 263.383 38.341
+moveTo 92.594 217.616
+lineTo 263.383 46.827
+moveTo 92.594 226.101
+lineTo 263.383 55.312
+moveTo 92.594 234.586
+lineTo 263.383 63.797
+moveTo 92.594 243.072
+lineTo 263.383 72.282
+moveTo 92.594 251.557
+lineTo 263.383 80.768
+moveTo 92.594 260.042
+lineTo 263.383 89.253
+moveTo 92.594 268.527
+lineTo 263.383 97.738
+moveTo 92.594 277.013
+lineTo 263.383 106.224
+moveTo 92.594 285.498
+lineTo 263.383 114.709
+moveTo 92.594 293.983
+lineTo 263.383 123.194
+moveTo 92.594 302.469
+lineTo 263.383 131.679
+moveTo 92.594 310.954
+lineTo 263.383 140.165
+moveTo 92.594 319.439
+lineTo 263.383 148.65
+moveTo 92.594 327.924
+lineTo 263.383 157.135
+moveTo 92.594 336.41
+lineTo 263.383 165.621
+moveTo 92.594 344.895
+lineTo 263.383 174.106
+moveTo 92.594 353.38
+lineTo 263.383 182.591
+moveTo 92.594 361.865
+lineTo 263.383 191.076
+moveTo 92.594 370.351
+lineTo 263.383 199.562
+moveTo 92.594 378.836
+lineTo 263.383 208.047
+moveTo 92.594 387.321
+lineTo 263.383 216.532
+moveTo 92.594 395.807
+lineTo 263.383 225.018
+moveTo 92.594 404.292
+lineTo 263.383 233.503
+moveTo 92.594 412.777
+lineTo 263.383 241.988
+moveTo 92.594 421.262
+lineTo 263.383 250.473
+moveTo 92.594 429.748
+lineTo 263.383 258.959
+moveTo 92.594 438.233
+lineTo 263.383 267.444
+moveTo 92.594 446.718
+lineTo 263.383 275.929
+moveTo 92.594 455.204
+lineTo 263.383 284.415
+strokeStyle = rgba(81,31,0,1)
+lineWidth = 0.75
+miterLimit = 4
+lineCap = butt
+lineJoin = miter
+setLineDash []
+lineDashOffset = 0
+stroke
+restore
+beginPath
+moveTo 92.594 288.567
+lineTo 121.059 288.567
+lineTo 121.059 115.237
+lineTo 92.594 115.237
+closePath
+moveTo 163.757 288.567
+lineTo 192.221 288.567
+lineTo 192.221 178.94
+lineTo 163.757 178.94
+closePath
+moveTo 234.919 288.567
+lineTo 263.383 288.567
+lineTo 263.383 64.868
+lineTo 234.919 64.868
+closePath
+strokeStyle = rgba(213,94,0,1)
+lineWidth = 1.2
+miterLimit = 4
+lineCap = round
+lineJoin = round
+setLineDash []
+lineDashOffset = 0
+stroke
+beginPath
+moveTo 78.362 129.281
+lineTo 78.362 116.008
+moveTo 75.862 129.281
+lineTo 80.862 129.281
+moveTo 75.862 116.008
+lineTo 80.862 116.008
+moveTo 149.524 194.702
+lineTo 149.524 186.88
+moveTo 147.024 194.702
+lineTo 152.024 194.702
+moveTo 147.024 186.88
+lineTo 152.024 186.88
+moveTo 220.686 86.616
+lineTo 220.686 69.787
+moveTo 218.186 86.616
+lineTo 223.186 86.616
+moveTo 218.186 69.787
+lineTo 223.186 69.787
+strokeStyle = rgba(20,24,31,1)
+lineWidth = 2
+miterLimit = 4
+lineCap = butt
+lineJoin = round
+setLineDash []
+lineDashOffset = 0
+stroke
+beginPath
+moveTo 106.827 122.171
+lineTo 106.827 108.304
+moveTo 104.327 122.171
+lineTo 109.327 122.171
+moveTo 104.327 108.304
+lineTo 109.327 108.304
+moveTo 177.989 183.325
+lineTo 177.989 174.555
+moveTo 175.489 183.325
+lineTo 180.489 183.325
+moveTo 175.489 174.555
+lineTo 180.489 174.555
+moveTo 249.151 73.816
+lineTo 249.151 55.92
+moveTo 246.651 73.816
+lineTo 251.651 73.816
+moveTo 246.651 55.92
+lineTo 251.651 55.92
+strokeStyle = rgba(20,24,31,1)
+lineWidth = 2
+miterLimit = 4
+lineCap = butt
+lineJoin = round
+setLineDash []
+lineDashOffset = 0
+stroke
+restore
+beginPath
+moveTo 57.013 288.567
+lineTo 270.5 288.567
+strokeStyle = rgba(57,65,77,1)
+lineWidth = 0.9
+miterLimit = 4
+lineCap = butt
+lineJoin = miter
+setLineDash []
+lineDashOffset = 0
+stroke
+beginPath
+moveTo 92.594 288.567
+lineTo 92.594 291.567
+moveTo 163.757 288.567
+lineTo 163.757 291.567
+moveTo 234.919 288.567
+lineTo 234.919 291.567
+strokeStyle = rgba(57,65,77,1)
+lineWidth = 0.9
+miterLimit = 4
+lineCap = butt
+lineJoin = miter
+setLineDash []
+lineDashOffset = 0
+stroke
+save
+font = 400 12px "Inter", "-apple-system", "BlinkMacSystemFont", "Segoe UI", "Roboto", "Helvetica Neue", "Arial", sans-serif
+fillStyle = rgba(20,24,31,1)
+fillText 87.26 304.183 "Si"
+restore
+save
+font = 400 12px "Inter", "-apple-system", "BlinkMacSystemFont", "Segoe UI", "Roboto", "Helvetica Neue", "Arial", sans-serif
+fillStyle = rgba(20,24,31,1)
+fillText 155.753 304.183 "Ge"
+restore
+save
+font = 400 12px "Inter", "-apple-system", "BlinkMacSystemFont", "Segoe UI", "Roboto", "Helvetica Neue", "Arial", sans-serif
+fillStyle = rgba(20,24,31,1)
+fillText 219.913 304.183 "GaAs"
+restore
+beginPath
+moveTo 57.013 288.567
+lineTo 57.013 49.55
+strokeStyle = rgba(57,65,77,1)
+lineWidth = 0.9
+miterLimit = 4
+lineCap = butt
+lineJoin = miter
+setLineDash []
+lineDashOffset = 0
+stroke
+beginPath
+moveTo 57.013 288.567
+lineTo 54.013 288.567
+moveTo 57.013 214.494
+lineTo 54.013 214.494
+moveTo 57.013 140.422
+lineTo 54.013 140.422
+moveTo 57.013 66.35
+lineTo 54.013 66.35
+strokeStyle = rgba(57,65,77,1)
+lineWidth = 0.9
+miterLimit = 4
+lineCap = butt
+lineJoin = miter
+setLineDash []
+lineDashOffset = 0
+stroke
+save
+font = 400 12px "Inter", "-apple-system", "BlinkMacSystemFont", "Segoe UI", "Roboto", "Helvetica Neue", "Arial", sans-serif
+fillStyle = rgba(20,24,31,1)
+fillText 33.333 291.633 "0.0"
+restore
+save
+font = 400 12px "Inter", "-apple-system", "BlinkMacSystemFont", "Segoe UI", "Roboto", "Helvetica Neue", "Arial", sans-serif
+fillStyle = rgba(20,24,31,1)
+fillText 33.333 217.56 "0.5"
+restore
+save
+font = 400 12px "Inter", "-apple-system", "BlinkMacSystemFont", "Segoe UI", "Roboto", "Helvetica Neue", "Arial", sans-serif
+fillStyle = rgba(20,24,31,1)
+fillText 33.333 143.488 "1.0"
+restore
+save
+font = 400 12px "Inter", "-apple-system", "BlinkMacSystemFont", "Segoe UI", "Roboto", "Helvetica Neue", "Arial", sans-serif
+fillStyle = rgba(20,24,31,1)
+fillText 33.333 69.416 "1.5"
+restore
+save
+translate 26.333 169.058
+rotate -1.571
+translate -26.333 -169.058
+font = 500 13.333px "Inter", "-apple-system", "BlinkMacSystemFont", "Segoe UI", "Roboto", "Helvetica Neue", "Arial", sans-serif
+fillStyle = rgba(20,24,31,1)
+fillText 12.993 169.058 "E [J]"
+restore
+beginPath
+moveTo 64.013 99.983
+lineTo 137.111 99.983
+lineTo 137.111 56.55
+lineTo 64.013 56.55
+closePath
+fillStyle = rgba(255,255,255,0.902)
+fill nonzero
+beginPath
+moveTo 71.013 72.923
+lineTo 89.013 72.923
+lineTo 89.013 65.893
+lineTo 71.013 65.893
+closePath
+fillStyle = rgba(0,114,178,1)
+fill nonzero
+save
+font = 400 12.667px "Inter", "-apple-system", "BlinkMacSystemFont", "Segoe UI", "Roboto", "Helvetica Neue", "Arial", sans-serif
+fillStyle = rgba(20,24,31,1)
+fillText 97.013 72.645 "300 K"
+restore
+beginPath
+moveTo 71.013 90.64
+lineTo 89.013 90.64
+lineTo 89.013 83.61
+lineTo 71.013 83.61
+closePath
+fillStyle = rgba(213,94,0,1)
+fill nonzero
+save
+beginPath
+moveTo 71.013 90.64
+lineTo 89.013 90.64
+lineTo 89.013 83.61
+lineTo 71.013 83.61
+closePath
+clip nonzero
+beginPath
+moveTo 71.013 83.61
+lineTo 89.013 65.61
+moveTo 71.013 92.095
+lineTo 89.013 74.095
+moveTo 71.013 100.581
+lineTo 89.013 82.581
+strokeStyle = rgba(81,31,0,1)
+lineWidth = 0.75
+miterLimit = 4
+lineCap = butt
+lineJoin = miter
+setLineDash []
+lineDashOffset = 0
+stroke
+restore
+beginPath
+moveTo 71.013 90.64
+lineTo 89.013 90.64
+lineTo 89.013 83.61
+lineTo 71.013 83.61
+closePath
+strokeStyle = rgba(81,31,0,1)
+lineWidth = 0.75
+miterLimit = 4
+lineCap = butt
+lineJoin = miter
+setLineDash []
+lineDashOffset = 0
+stroke
+save
+font = 400 12.667px "Inter", "-apple-system", "BlinkMacSystemFont", "Segoe UI", "Roboto", "Helvetica Neue", "Arial", sans-serif
+fillStyle = rgba(20,24,31,1)
+fillText 97.013 90.361 "77 K"
+restore
+beginPath
+moveTo 338.882 288.567
+lineTo 338.882 49.55
+moveTo 387.401 288.567
+lineTo 387.401 49.55
+moveTo 435.921 288.567
+lineTo 435.921 49.55
+moveTo 484.44 288.567
+lineTo 484.44 49.55
+moveTo 532.96 288.567
+lineTo 532.96 49.55
+strokeStyle = rgba(231,233,237,1)
+lineWidth = 1
+miterLimit = 4
+lineCap = butt
+lineJoin = miter
+setLineDash []
+lineDashOffset = 0
+stroke
+save
+beginPath
+moveTo 329.178 288.567
+lineTo 542.664 288.567
+lineTo 542.664 49.55
+lineTo 329.178 49.55
+closePath
+clip nonzero
+beginPath
+moveTo 435.921 276.616
+lineTo 435.921 181.009
+lineTo 484.44 181.009
+lineTo 484.44 276.616
+closePath
+moveTo 411.661 157.108
+lineTo 411.661 61.501
+lineTo 532.96 61.501
+lineTo 532.96 157.108
+closePath
+fillStyle = rgba(213,94,0,0.1804)
+fill nonzero
+strokeStyle = rgba(213,94,0,1)
+lineWidth = 1.2
+miterLimit = 4
+lineCap = round
+lineJoin = round
+setLineDash []
+lineDashOffset = 0
+stroke
+beginPath
+moveTo 338.882 276.616
+lineTo 338.882 181.009
+lineTo 435.921 181.009
+lineTo 435.921 276.616
+closePath
+moveTo 338.882 157.108
+lineTo 338.882 61.501
+lineTo 411.661 61.501
+lineTo 411.661 157.108
+closePath
+fillStyle = rgba(0,114,178,0.1804)
+fill nonzero
+strokeStyle = rgba(0,114,178,1)
+lineWidth = 1.2
+miterLimit = 4
+lineCap = round
+lineJoin = round
+setLineDash []
+lineDashOffset = 0
+stroke
+restore
+beginPath
+moveTo 329.178 288.567
+lineTo 329.178 49.55
+strokeStyle = rgba(57,65,77,1)
+lineWidth = 0.9
+miterLimit = 4
+lineCap = butt
+lineJoin = miter
+setLineDash []
+lineDashOffset = 0
+stroke
+beginPath
+moveTo 329.178 228.813
+lineTo 326.178 228.813
+moveTo 329.178 109.304
+lineTo 326.178 109.304
+strokeStyle = rgba(57,65,77,1)
+lineWidth = 0.9
+miterLimit = 4
+lineCap = butt
+lineJoin = miter
+setLineDash []
+lineDashOffset = 0
+stroke
+save
+font = 400 12px "Inter", "-apple-system", "BlinkMacSystemFont", "Segoe UI", "Roboto", "Helvetica Neue", "Arial", sans-serif
+fillStyle = rgba(20,24,31,1)
+fillText 315.506 231.879 "a"
+restore
+save
+font = 400 12px "Inter", "-apple-system", "BlinkMacSystemFont", "Segoe UI", "Roboto", "Helvetica Neue", "Arial", sans-serif
+fillStyle = rgba(20,24,31,1)
+fillText 315.506 112.37 "b"
+restore
+beginPath
+moveTo 329.178 288.567
+lineTo 542.664 288.567
+strokeStyle = rgba(57,65,77,1)
+lineWidth = 0.9
+miterLimit = 4
+lineCap = butt
+lineJoin = miter
+setLineDash []
+lineDashOffset = 0
+stroke
+beginPath
+moveTo 338.882 288.567
+lineTo 338.882 291.567
+moveTo 387.401 288.567
+lineTo 387.401 291.567
+moveTo 435.921 288.567
+lineTo 435.921 291.567
+moveTo 484.44 288.567
+lineTo 484.44 291.567
+moveTo 532.96 288.567
+lineTo 532.96 291.567
+strokeStyle = rgba(57,65,77,1)
+lineWidth = 0.9
+miterLimit = 4
+lineCap = butt
+lineJoin = miter
+setLineDash []
+lineDashOffset = 0
+stroke
+save
+font = 400 12px "Inter", "-apple-system", "BlinkMacSystemFont", "Segoe UI", "Roboto", "Helvetica Neue", "Arial", sans-serif
+fillStyle = rgba(20,24,31,1)
+fillText 335.546 304.183 "0"
+restore
+save
+font = 400 12px "Inter", "-apple-system", "BlinkMacSystemFont", "Segoe UI", "Roboto", "Helvetica Neue", "Arial", sans-serif
+fillStyle = rgba(20,24,31,1)
+fillText 384.065 304.183 "1"
+restore
+save
+font = 400 12px "Inter", "-apple-system", "BlinkMacSystemFont", "Segoe UI", "Roboto", "Helvetica Neue", "Arial", sans-serif
+fillStyle = rgba(20,24,31,1)
+fillText 432.585 304.183 "2"
+restore
+save
+font = 400 12px "Inter", "-apple-system", "BlinkMacSystemFont", "Segoe UI", "Roboto", "Helvetica Neue", "Arial", sans-serif
+fillStyle = rgba(20,24,31,1)
+fillText 481.104 304.183 "3"
+restore
+save
+font = 400 12px "Inter", "-apple-system", "BlinkMacSystemFont", "Segoe UI", "Roboto", "Helvetica Neue", "Arial", sans-serif
+fillStyle = rgba(20,24,31,1)
+fillText 529.624 304.183 "4"
+restore
+save
+font = 500 13.333px "Inter", "-apple-system", "BlinkMacSystemFont", "Segoe UI", "Roboto", "Helvetica Neue", "Arial", sans-serif
+fillStyle = rgba(20,24,31,1)
+fillText 422.581 323.24 "E [J]"
+restore
+beginPath
+moveTo 447.784 99.983
+lineTo 535.664 99.983
+lineTo 535.664 56.55
+lineTo 447.784 56.55
+closePath
+fillStyle = rgba(255,255,255,0.902)
+fill nonzero
+beginPath
+moveTo 454.784 72.923
+lineTo 472.784 72.923
+lineTo 472.784 65.893
+lineTo 454.784 65.893
+closePath
+fillStyle = rgba(213,94,0,1)
+fill nonzero
+save
+font = 400 12.667px "Inter", "-apple-system", "BlinkMacSystemFont", "Segoe UI", "Roboto", "Helvetica Neue", "Arial", sans-serif
+fillStyle = rgba(20,24,31,1)
+fillText 480.784 72.645 "potential"
+restore
+beginPath
+moveTo 454.784 90.64
+lineTo 472.784 90.64
+lineTo 472.784 83.61
+lineTo 454.784 83.61
+closePath
+fillStyle = rgba(0,114,178,1)
+fill nonzero
+save
+font = 400 12.667px "Inter", "-apple-system", "BlinkMacSystemFont", "Segoe UI", "Roboto", "Helvetica Neue", "Arial", sans-serif
+fillStyle = rgba(20,24,31,1)
+fillText 480.784 90.361 "kinetic"
+restore

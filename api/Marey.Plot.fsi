@@ -208,6 +208,8 @@ namespace Marey
           Color: Color option
         }
 
+        static member Of: pattern: HatchPattern -> Hatch
+
     [<RequireQualifiedAccess>]
     module Hatch =
 

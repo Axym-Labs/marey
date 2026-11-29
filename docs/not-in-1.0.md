@@ -4,11 +4,8 @@ What Marey does not do yet. Each is meant to come in a 1.x release, as an additi
 new field on a record built with `with`, a new case of an open union (see
 [Compatibility](compatibility.md)).
 
-**Colour.** Colour norms (log, symmetric log, two-slope around a centre), cyclic ramps for phases
-and angles, stated colorbar ticks, and a horizontal colorbar.
-
-**Marks.** Grouped, stacked and horizontal bars; hatching; marker edges in their own colour;
-contour labels; a 2-D histogram; triangulated data, and fields on non-uniform grids.
+**Marks.** A 2-D histogram; triangulated data, and fields on non-uniform grids; a hollow mark for
+some levels of a category and a filled one for others.
 
 **Axes.** Dates and times on an axis; logit and asinh scales; a twin x axis; equal aspect on log
 axes; a legend marker for a side of a twin axis with several series.

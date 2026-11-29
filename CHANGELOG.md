@@ -51,6 +51,55 @@ and reported when missing; Marey does not require a version of them.
 
 ## [Unreleased]
 
+### Added
+
+- **The colour axis.** A panel's continuous colour channels are its third axis, `Panel.ColorAxis`,
+  drawn as the colorbar, with the x axis's verbs: a norm (`withColorLog`, `withColorSymlog`,
+  `withColorPower`, `withColorScaleKind`), stated ticks (`withColorTicksAt`, `withColorTicksEvery`,
+  `withColorTicksNamed`), `withColorTickFormat`, `withColorPrefix`, `withColorMinorTicks` and
+  `withColorLook`. `withColorCentre` puts a ramp's middle on a value without stretching the bar, and
+  `withColorSymmetric` widens the domain about it. `withColorOutside Drop` leaves values beyond the
+  domain undrawn instead of clamping them.
+- **Colour bins.** `withColorBins` colours by the bin a value falls in between stated edges
+  (`ChannelMap.ColorByBins`), exactly, and the bar is one strip per bin, `Uniform` or
+  `withColorbarProportional`.
+- **The colorbar's own settings,** `Panel.Colorbar`: `withColorbarBelow` lays it under the plot,
+  `withColorbarLength` shortens it, `withColorExtend` states its end triangles, and `withColorbar`
+  sets the rest. `Chart.shareColor` gives several panels one colour scale and one bar, beside or
+  below them; a facet shares its colour scale.
+- **Ramps:** `Palette.inferno`, `plasma`, `redBlue` (ColorBrewer's RdBu), `coolWarm` (Moreland's)
+  and `cyclic`, Marey's own for phases and angles, with `Palette.isCyclic`.
+  `THIRD-PARTY-NOTICES.md` names their sources.
+- **Seven marker shapes:** `MarkStar`, `MarkPentagon`, `MarkHexagon`, `MarkTriangleLeft`,
+  `MarkTriangleRight`, `MarkVLine` and `MarkHLine`, in every backend.
+- **Edges, hollow marks and hatching.** `withEdge` outlines a layer's filled marks in a colour of
+  their own, `withHollow` drops their fill, and `withHatch` (`Hatch`, `HatchPattern`) draws lines
+  over them clipped to each mark; `hatchByKey` hatches by a category. Legend swatches follow.
+- **Bars beyond one series.** `Chart.Category.barsBy` (grouped, with `addErrorbarsBy`),
+  `Chart.Category.stackedBy`, `Chart.stackArea`, `Chart.horizontal` and `addBarLabels`. `Geom`
+  gains `GeomBarOn`, bars each on a baseline of its own.
+- **Contour labels.** `Field.withContourLabels` writes each level on its line in the level's unit
+  (`5 mm`), the line cut under the label; `withContourLabelFormat` writes the numbers another way.
+- All of it in both F# modes and from C#.
+
+### Changed
+
+- **A symmetric-log axis is ticked at its decades,** 0 and ±10ᵏ past the threshold, written as
+  powers of ten with no prefix. It had linear ticks.
+- **A value a colour norm cannot place is not drawn,** and is counted as unmapped: a log colour
+  channel drew 0 and negative values in its low end colour. A stated colour domain with an end the
+  norm cannot place is refused.
+- **A colorbar whose stated domain clips the data draws a triangle at the clipped end.** The
+  guide's `dipole.svg` and `cylinder-wake.svg` gain theirs.
+- **The continuous colour channels of one panel are one scale,** over the union of their domains,
+  with one bar. Only the first was keyed before; two dimensions on one panel are now refused.
+- **Field bands are drawn as bins** at their levels, and their bar is one strip per band:
+  `figure-field-bands.tex` moves.
+- **The wire format is version 2** for a scene that uses one of the new marker shapes. A scene
+  without them is still written as version 1, byte for byte, and both versions are read.
+- New baselines: `figure-color-norms`, `figure-color-centre`, `figure-color-bins`,
+  `figure-markers`, `figure-bars` and `figure-contour-labels`.
+
 ## [1.0.0] — 2026-11-23
 
 ### Added
