@@ -1,0 +1,60 @@
+\begin{tikzpicture}[every node/.style={inner sep=0bp,outer sep=0bp}]
+  \definecolor{qcA}{rgb}{1,1,1}
+  \definecolor{qcB}{rgb}{0.078431,0.094118,0.121569}
+  \definecolor{qcC}{rgb}{0.905882,0.913725,0.929412}
+  \definecolor{qcD}{rgb}{0,0.447059,0.698039}
+  \definecolor{qcE}{rgb}{0.223529,0.254902,0.301961}
+  \useasboundingbox (0bp,0bp) rectangle (480bp,270bp);
+  % marey-key: figure
+  \path[fill=qcA] (0bp,0bp) -- (480bp,0bp) -- (480bp,270bp) -- (0bp,270bp) -- cycle;
+  % marey-role: annotation -- Four days, in UTC
+  \node[anchor=north,text=qcB,font=\bfseries\fontsize{13}{15.6}\selectfont] at (240bp,259.5bp) {Four days, in UTC};
+  % marey-key: figure/panel-0-0
+  % marey-role: other:panel -- panel
+  % marey-data: row = 0
+  % marey-data: col = 0
+  % marey-data: layers = 1
+  % marey-data: x-tick-rule = all
+  % marey-data: y-tick-rule = all
+  % marey-key: figure/panel-0-0/grid
+  % marey-role: decoration -- gridlines
+  % marey-data: lines = 4
+  \path[draw=qcC,line width=0.75bp] (45.262bp,58.419bp) -- (464.496bp,58.419bp) (45.262bp,101.325bp) -- (464.496bp,101.325bp) (45.262bp,144.231bp) -- (464.496bp,144.231bp) (45.262bp,187.137bp) -- (464.496bp,187.137bp);
+  \begin{scope}
+    \clip (45.262bp,38.575bp) -- (464.496bp,38.575bp) -- (464.496bp,215.563bp) -- (45.262bp,215.563bp) -- cycle;
+    % marey-key: figure/panel-0-0/layer-0
+    % marey-role: series -- series
+    % marey-data: series =
+    % marey-data: points = 97
+    \path[draw=qcD,line width=1.5bp,line cap=round,line join=round] (64.318bp,101.325bp) -- (68.288bp,112.588bp) -- (72.258bp,123.851bp) -- (76.228bp,135.114bp) -- (80.198bp,146.376bp) -- (84.168bp,157.639bp) -- (88.138bp,168.902bp) -- (92.108bp,158.712bp) -- (96.078bp,148.522bp) -- (100.048bp,138.332bp) -- (104.018bp,128.141bp) -- (107.988bp,117.951bp) -- (111.958bp,107.761bp) -- (115.928bp,97.571bp) -- (119.898bp,87.381bp) -- (123.868bp,77.19bp) -- (127.838bp,67bp) -- (131.808bp,56.81bp) -- (135.778bp,46.62bp) -- (139.748bp,57.883bp) -- (143.718bp,69.146bp) -- (147.688bp,80.408bp) -- (151.659bp,91.671bp) -- (155.629bp,102.934bp) -- (159.599bp,114.197bp) -- (163.569bp,125.46bp) -- (167.539bp,136.723bp) -- (171.509bp,147.985bp) -- (175.479bp,159.248bp) -- (179.449bp,170.511bp) -- (183.419bp,181.774bp) -- (187.389bp,171.584bp) -- (191.359bp,161.394bp) -- (195.329bp,151.203bp) -- (199.299bp,141.013bp) -- (203.269bp,130.823bp) -- (207.239bp,120.633bp) -- (211.209bp,110.443bp) -- (215.179bp,100.252bp) -- (219.149bp,90.062bp) -- (223.119bp,79.872bp) -- (227.089bp,69.682bp) -- (231.059bp,59.492bp) -- (235.029bp,70.755bp) -- (238.999bp,82.017bp) -- (242.969bp,93.28bp) -- (246.939bp,104.543bp) -- (250.909bp,115.806bp) -- (254.879bp,127.069bp) -- (258.849bp,138.332bp) -- (262.819bp,149.594bp) -- (266.789bp,160.857bp) -- (270.759bp,172.12bp) -- (274.729bp,183.383bp) -- (278.699bp,194.646bp) -- (282.669bp,184.456bp) -- (286.639bp,174.265bp) -- (290.609bp,164.075bp) -- (294.579bp,153.885bp) -- (298.549bp,143.695bp) -- (302.519bp,133.505bp) -- (306.489bp,123.314bp) -- (310.459bp,113.124bp) -- (314.429bp,102.934bp) -- (318.399bp,92.744bp) -- (322.369bp,82.554bp) -- (326.339bp,72.364bp) -- (330.309bp,83.626bp) -- (334.279bp,94.889bp) -- (338.249bp,106.152bp) -- (342.219bp,117.415bp) -- (346.189bp,128.678bp) -- (350.159bp,139.941bp) -- (354.129bp,151.203bp) -- (358.099bp,162.466bp) -- (362.07bp,173.729bp) -- (366.04bp,184.992bp) -- (370.01bp,196.255bp) -- (373.98bp,207.518bp) -- (377.95bp,197.327bp) -- (381.92bp,187.137bp) -- (385.89bp,176.947bp) -- (389.86bp,166.757bp) -- (393.83bp,156.567bp) -- (397.8bp,146.376bp) -- (401.77bp,136.186bp) -- (405.74bp,125.996bp) -- (409.71bp,115.806bp) -- (413.68bp,105.616bp) -- (417.65bp,95.426bp) -- (421.62bp,85.235bp) -- (425.59bp,96.498bp) -- (429.56bp,107.761bp) -- (433.53bp,119.024bp) -- (437.5bp,130.287bp) -- (441.47bp,141.55bp) -- (445.44bp,152.812bp);
+  \end{scope}
+  % marey-key: figure/panel-0-0/axis-x
+  % marey-role: axis -- t, Mar 2026 [UTC]
+  % marey-data: side = bottom
+  % marey-data: unit = UTC
+  % marey-data: prefix =
+  % marey-data: ticks = 5
+  % marey-data: tick-rule = all
+  \path[draw=qcE,line width=0.675bp] (45.262bp,38.575bp) -- (464.496bp,38.575bp);
+  \path[draw=qcE,line width=0.675bp] (64.318bp,38.575bp) -- (64.318bp,36.325bp) (159.599bp,38.575bp) -- (159.599bp,36.325bp) (254.879bp,38.575bp) -- (254.879bp,36.325bp) (350.159bp,38.575bp) -- (350.159bp,36.325bp) (445.44bp,38.575bp) -- (445.44bp,36.325bp);
+  \node[anchor=north,text=qcB,font=\fontsize{9}{10.8}\selectfont] at (64.318bp,33.325bp) {27};
+  \node[anchor=north,text=qcB,font=\fontsize{9}{10.8}\selectfont] at (159.599bp,33.325bp) {28};
+  \node[anchor=north,text=qcB,font=\fontsize{9}{10.8}\selectfont] at (254.879bp,33.325bp) {29};
+  \node[anchor=north,text=qcB,font=\fontsize{9}{10.8}\selectfont] at (350.159bp,33.325bp) {30};
+  \node[anchor=north,text=qcB,font=\fontsize{9}{10.8}\selectfont] at (445.44bp,33.325bp) {31};
+  \node[anchor=north,text=qcB,font=\fontsize{10}{12}\selectfont] at (254.879bp,19.75bp) {t, Mar 2026 [UTC]};
+  % marey-key: figure/panel-0-0/axis-y
+  % marey-role: axis -- T [K]
+  % marey-data: side = left
+  % marey-data: unit = K
+  % marey-data: prefix =
+  % marey-data: ticks = 4
+  % marey-data: tick-rule = all
+  \path[draw=qcE,line width=0.675bp] (45.262bp,38.575bp) -- (45.262bp,215.563bp);
+  \path[draw=qcE,line width=0.675bp] (45.262bp,58.419bp) -- (43.012bp,58.419bp) (45.262bp,101.325bp) -- (43.012bp,101.325bp) (45.262bp,144.231bp) -- (43.012bp,144.231bp) (45.262bp,187.137bp) -- (43.012bp,187.137bp);
+  \node[anchor=east,text=qcB,font=\fontsize{9}{10.8}\selectfont] at (40.012bp,58.419bp) {292};
+  \node[anchor=east,text=qcB,font=\fontsize{9}{10.8}\selectfont] at (40.012bp,101.325bp) {293};
+  \node[anchor=east,text=qcB,font=\fontsize{9}{10.8}\selectfont] at (40.012bp,144.231bp) {294};
+  \node[anchor=east,text=qcB,font=\fontsize{9}{10.8}\selectfont] at (40.012bp,187.137bp) {295};
+  \node[anchor=base,text=qcB,rotate=90,font=\fontsize{10}{12}\selectfont] at (19.75bp,127.069bp) {T [K]};
+\end{tikzpicture}

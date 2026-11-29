@@ -1301,6 +1301,115 @@ module Fields =
         |> Chart.withYLabel "y"
         |> Chart.withTitle "Two line charges"
 
+/// Time axes, and the logit and asinh scales. No figure here uses a named zone or the machine's
+/// own: their offsets come from the machine's tz data, and these are compared byte for byte under
+/// Node, where the process's zone is set to differ from every one of them.
+module Time =
+
+    open System
+
+    let surface: Extent<px> = { Width = 640.0<px>; Height = 360.0<px> }
+
+    /// Seconds since 1970 of a UTC wall clock.
+    let at (y: int) (mo: int) (d: int) (h: int) (mi: int) (s: int) =
+        Time.ofDate (DateTime(y, mo, d, h, mi, s, DateTimeKind.Utc))
+
+    /// A triangle wave between -1 and 1 with the given period in samples: exact decimals, no `sin`.
+    let private wave (period: int) (i: int) =
+        let k = ((i % period) + period) % period
+        let half = float period / 2.0
+        if float k < half then -1.0 + 2.0 * float k / half else 3.0 - 2.0 * float k / half
+
+    /// Four days of a lab's temperature, hourly, in UTC.
+    let daysFigure: Figure =
+        let t0 = at 2026 3 27 0 0 0
+        let ts = Array.init 97 (fun i -> t0 + float i * 3600.0<s>)
+        let temp = Array.init 97 (fun i -> (293.0 + 1.5 * wave 24 (i + 6) + 0.0125 * float i) * 1.0<K>)
+
+        Chart.lineIn U.second U.kelvin ts temp
+        |> Chart.withXTime TimeZone.utc
+        |> Chart.withYLabel "T"
+        |> Chart.withTitle "Four days, in UTC"
+
+    /// One afternoon at a fixed offset, with minor ticks every quarter of an hour.
+    let offsetFigure: Figure =
+        let zone = TimeZone.offset (1, 0)
+        // 12:00 to 18:00 at UTC+01:00 is 11:00 to 17:00 UTC.
+        let t0 = at 2026 6 12 11 0 0
+        let ts = Array.init 73 (fun i -> t0 + float i * 300.0<s>)
+        let power = Array.init 73 (fun i -> (40.0 + 12.0 * wave 36 i) * 1.0<W>)
+
+        Chart.lineIn U.second U.watt ts power
+        |> Chart.withXTime zone
+        |> Chart.withXMinorTicks (MinorCalendar(15, CalendarUnit.Minute))
+        |> Chart.withYLabel "P"
+        |> Chart.withTitle "An afternoon at UTC+01:00"
+
+    /// Decades, years and months: three spans of one record, each ticked at its own level.
+    let yearsFigure: Figure =
+        let yearly = Array.init 66 (fun i -> at (1960 + i) 7 1 0 0 0)
+        let level = Array.init 66 (fun i -> (317.0 + 1.6 * float i + 0.01 * float (i * i)) * 1.0<1>)
+
+        let monthly = Array.init 84 (fun i -> at (2019 + i / 12) (i % 12 + 1) 15 0 0 0)
+        let monthlyLevel = Array.init 84 (fun i -> (410.0 + 0.2 * float i + 3.0 * wave 12 (i + 2)) * 1.0<1>)
+
+        let daily = Array.init 270 (fun i -> at 2026 1 1 12 0 0 + float i * 86400.0<s>)
+        let dailyLevel = Array.init 270 (fun i -> (424.0 + 0.008 * float i + 3.0 * wave 365 (i + 120)) * 1.0<1>)
+
+        let panel (ts: float<s>[]) (vs: float<1>[]) (title: string) =
+            Chart.lineIn U.second U.one ts vs
+            |> Chart.withXTime TimeZone.utc
+            |> Chart.withYLabel "CO₂ (ppm)"
+            |> Chart.withPanelTitle title
+
+        panel yearly level "decades"
+        |> Chart.above (panel monthly monthlyLevel "years")
+        |> Chart.above (panel daily dailyLevel "months")
+
+    let yearsSurface: Extent<px> = { Width = 640.0<px>; Height = 720.0<px> }
+
+    /// Tall enough that zero and ±1 A, nine-tenths of a unit apart in asinh against two and a
+    /// third for each decade beyond, are all labelled.
+    let asinhSurface: Extent<px> = { Width = 640.0<px>; Height = 520.0<px> }
+
+    /// Forty milliseconds of a hundred-hertz triangle sampled at ten kilohertz.
+    let subSecondFigure: Figure =
+        let t0 = at 2026 3 27 13 0 0 + 0.12<s>
+        let ts = Array.init 401 (fun i -> t0 + float i * 1e-4<s>)
+        let v = Array.init 401 (fun i -> wave 100 i * 1.0<V>)
+
+        Chart.lineIn U.second U.volt ts v
+        |> Chart.withXTime TimeZone.utc
+        |> Chart.withYLabel "U"
+        |> Chart.withTitle "Forty milliseconds"
+
+    /// A detection efficiency against threshold, on a logit axis from a thousandth to 0.999.
+    let logitFigure: Figure =
+        let thr = Array.init 81 (fun i -> (-4.0 + 0.1 * float i) * 1.0<V>)
+        // A rational sigmoid, `0.5 + x / (2 (1 + |x|))` of `x = 8 v³`: from about a thousandth to
+        // 0.999 over ±4 V, in arithmetic both runtimes round alike.
+        let eff =
+            thr
+            |> Array.map (fun v ->
+                let x = 8.0 * float v * float v * float v
+                (0.5 + x / (2.0 * (1.0 + abs x))) * 1.0<1>)
+
+        Chart.lineIn U.volt U.one thr eff
+        |> Chart.withYLogit
+        |> Chart.withYDomain 0.001 0.999
+        |> Chart.withYLabel "efficiency"
+        |> Chart.withTitle "Detection efficiency"
+
+    /// A signed current over five decades, on an asinh axis one ampere wide.
+    let asinhFigure: Figure =
+        let thr = Array.init 81 (fun i -> (-4.0 + 0.1 * float i) * 1.0<V>)
+        let current = thr |> Array.map (fun v -> (let x = float v in x * x * x * x * x * 30.0) * 1.0<A>)
+
+        Chart.lineIn U.volt U.ampere thr current
+        |> Chart.withYAsinh U.ampere 1.0<A>
+        |> Chart.withYLabel "I"
+        |> Chart.withTitle "Signed current"
+
 /// Every SVG baseline, by file name without the extension, and how to render it.
 /// Every golden's scene, the figures compiled against a measurer: what a backend other than SVG
 /// draws (the GPU's gate 6, the canvas's gate 13).
@@ -1333,7 +1442,13 @@ let scenesWith (m: ITextMeasurer) : (string * Extent<px> * Node) list =
         fig "figure-twin" twinSurface twinFigure
         fig "figure-secondary" secondarySurface secondaryFigure
         fig "figure-aspect" aspectSurface aspectFigure
-        fig "figure-inset" insetSurface insetFigure ]
+        fig "figure-inset" insetSurface insetFigure
+        fig "figure-time-days" Time.surface Time.daysFigure
+        fig "figure-time-offset" Time.surface Time.offsetFigure
+        fig "figure-time-years" Time.yearsSurface Time.yearsFigure
+        fig "figure-time-sub-second" Time.surface Time.subSecondFigure
+        fig "figure-logit" Time.surface Time.logitFigure
+        fig "figure-asinh" Time.asinhSurface Time.asinhFigure ]
 
 let svg: (string * (unit -> string)) list =
     let wide = Chart.size 480.0 300.0
@@ -1364,4 +1479,10 @@ let svg: (string * (unit -> string)) list =
         "figure-twin", figureAt twinSurface twinFigure
         "figure-secondary", figureAt secondarySurface secondaryFigure
         "figure-aspect", figureAt aspectSurface aspectFigure
-        "figure-inset", figureAt insetSurface insetFigure ]
+        "figure-inset", figureAt insetSurface insetFigure
+        "figure-time-days", figureAt Time.surface Time.daysFigure
+        "figure-time-offset", figureAt Time.surface Time.offsetFigure
+        "figure-time-years", figureAt Time.yearsSurface Time.yearsFigure
+        "figure-time-sub-second", figureAt Time.surface Time.subSecondFigure
+        "figure-logit", figureAt Time.surface Time.logitFigure
+        "figure-asinh", figureAt Time.asinhSurface Time.asinhFigure ]

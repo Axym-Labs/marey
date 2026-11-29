@@ -149,6 +149,26 @@ module internal Axes =
     /// `None` is the one laying out a whole animation against a union domain; see
     /// `Axis.ofScalePinnedWith` for why an animation needs it.
     /// `specOfPinned` with the ticks stated, in the axis's own numbers.
+    /// `specTicked` with a time axis's title context read from `context`: a shot's union.
+    let specTickedIn
+        (context: (float * float) option)
+        (ticks: TickSpec)
+        (minor: MinorSpec)
+        (format: TickFormat)
+        (pin: Prefix option)
+        (style: UnitStyle)
+        (tickCount: int)
+        (label: string option)
+        (side: AxisSide)
+        (packed: PackedScale)
+        : AxisSpec =
+        let name =
+            match label with
+            | Some l -> l
+            | None -> defaultLabelFor side (angleOf packed) (dimOf packed)
+
+        Axis.ofPackedTickedIn context ticks minor format pin style UnitRegistry.si tickCount name packed
+
     let specTicked
         (ticks: TickSpec)
         (minor: MinorSpec)

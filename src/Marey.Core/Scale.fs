@@ -34,6 +34,17 @@ type ScaleKind =
     /// a sibling type would not have done.
     | Ordinal of levels: string[]
 
+    /// **Instants**: seconds since 1970-01-01T00:00:00Z (POSIX time, no leap seconds), read on a
+    /// calendar in `zone`. The scale is linear in seconds, so everything a seconds axis does, a
+    /// time axis does; the zone decides only where calendar ticks go and how they are written.
+    | Time of zone: TimeZone
+    /// `ln(p / (1 − p))`, for probabilities in (0, 1): a detection efficiency, a yield. Values at
+    /// 0, at 1 and outside cannot be drawn on it.
+    | Logit
+    /// `asinh(x / linearWidth)`: linear within about `linearWidth` of zero and logarithmic far
+    /// out, with no kink between, where symlog has one. `linearWidth` is in the axis's own numbers.
+    | Asinh of linearWidth: float
+
 /// A scale maps **data space to normalized panel space**.
 ///
 /// `Forward` deliberately does *not* clamp. A point outside the domain projects outside
@@ -167,6 +178,50 @@ module Scale =
 
         ofTransform (ScaleKind.Symlog(b, linthresh)) u domain fwd inv (fun n -> Ticks.linear n domain)
 
+    /// **A time axis**: instants in seconds since 1970, read in `zone`. Linear in seconds; its
+    /// ticks are calendar ticks in the zone's wall clock. The unit is seconds, or unstated.
+    let time (zone: TimeZone) (u: U<'u>) (domain: float<'u> * float<'u>) : Scale<'u> =
+        if u.Stated && (u.Dim <> Dim.time || u.ToSI <> 1.0 || u.OffsetSI <> 0.0) then
+            invalidArg
+                "u"
+                (sprintf
+                    "Marey: a time axis reads seconds since 1970, and these values are in %s. Convert them to seconds, or plot them as elapsed time."
+                    (if u.Symbol = "" then "a dimensionless unit" else u.Symbol))
+
+        let lo, hi = domain
+
+        let ticks (n: int) =
+            let step = Calendar.choose n (float hi - float lo)
+            Calendar.ticks zone step (float lo, float hi) |> Array.map tag<'u>
+
+        ofTransform (ScaleKind.Time zone) u domain id id ticks
+
+    /// **A logit scale**, `ln(p / (1 − p))`, over probabilities: a domain inside (0, 1), on a
+    /// dimensionless axis.
+    let logit (u: U<'u>) (domain: float<'u> * float<'u>) : Scale<'u> =
+        if u.Stated && (u.Dim <> Dim.zero || U.angleExponentOf u.Symbol u.Factors <> 0) then
+            invalidArg
+                "u"
+                (sprintf "Marey: a logit scale is for probabilities, which have no unit, and this axis is in %s." u.Symbol)
+
+        let lo, hi = domain
+
+        if not (float lo > 0.0 && float lo < 1.0 && float hi > 0.0 && float hi < 1.0) then
+            invalidArg
+                "domain"
+                (sprintf "Marey: a logit scale's domain must lie inside (0, 1), and %s … %s does not." (Num.shortest (float lo)) (Num.shortest (float hi)))
+
+        ofTransform ScaleKind.Logit u domain (fun p -> Num.ln (p / (1.0 - p))) (fun y -> 1.0 / (1.0 + exp -y)) (fun n -> Ticks.logit n domain)
+
+    /// **An asinh scale**, `asinh(x / linearWidth)`: matplotlib's, for signed data over decades.
+    /// `linearWidth` is in the axis's own numbers.
+    let asinh (linearWidth: float) (u: U<'u>) (domain: float<'u> * float<'u>) : Scale<'u> =
+        if not (linearWidth > 0.0) || System.Double.IsInfinity linearWidth then
+            invalidArg "linearWidth" (sprintf "Marey: an asinh scale needs a positive finite linear width, and %s is not." (Num.shortest linearWidth))
+
+        let w = linearWidth
+        ofTransform (ScaleKind.Asinh w) u domain (fun x -> Ticks.asinh (x / w)) (fun y -> w * Ticks.sinh y) (fun n -> Ticks.asinhTicks w n domain)
+
     /// The label for a tick sitting at level index `v`, and the only place that mapping is
     /// written. `Erase.scale` and the axis compiler both format ordinal ticks through this, so
     /// the measured and erased paths cannot drift — the same argument as for `ToSI`.
@@ -230,6 +285,9 @@ module Scale =
         // The domain is not the input: a categorical one is fixed by the level count, and the
         // levels are in the kind.
         | ScaleKind.Ordinal levels -> ordinalIn u levels
+        | ScaleKind.Time zone -> time zone u domain
+        | ScaleKind.Logit -> logit u domain
+        | ScaleKind.Asinh w -> asinh w u domain
 
     /// Reverse the direction of a scale by swapping its domain. `Kind` and `Unit` survive,
     /// which is why they had to be data.

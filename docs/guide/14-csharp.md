@@ -63,6 +63,30 @@ var bode = Chart.Line(f, gain, xUnit: Units.Hertz, yUnit: Units.One)
 bode.Save(SvgRenderer.Render, "bode.svg", 720, 450);
 ```
 
+§4's dates and scales. `Time.OfDates` turns `DateTime`s into instants, seconds since 1970, and
+`WithXTime` reads them on a calendar. The zones are `TimeZones`, since `TimeZone` alone would be
+`System.TimeZone` too in a file that uses `System`:
+
+```csharp
+var stamps = Enumerable.Range(0, 7 * 24).Select(i => new DateTime(2026, 6, 8, 0, 0, 0).AddHours(i)).ToArray();
+double[] roomTemperature = stamps.Select((_, i) => 295.0 + 1.5 * Math.Sin(i * 2.0 * Math.PI / 24.0)).ToArray();
+
+var week = Chart.Line(Time.OfDates(stamps), roomTemperature, yUnit: Units.Kelvin)
+    .WithXTime(TimeZones.Named("Europe/Berlin"))
+    .WithTitle("A week of the lab's temperature");
+
+double[] threshold = Enumerable.Range(0, 81).Select(i => -4.0 + 0.1 * i).ToArray();
+double[] efficiency = threshold.Select(v => 1.0 / (1.0 + Math.Exp(-1.8 * v))).ToArray();
+double[] current = threshold.Select(v => 30.0 * Math.Pow(v, 5)).ToArray();
+
+var scales = Chart.Line(threshold, efficiency, xUnit: Units.Volt, yUnit: Units.One)
+    .WithYLogit()
+    .Beside(Chart.Line(threshold, current, xUnit: Units.Volt, yUnit: Units.Ampere).WithYAsinh(1.0));
+
+week.Save(SvgRenderer.Render, "week.svg", 720, 450);
+scales.Save(SvgRenderer.Render, "scales.svg", 720, 450);
+```
+
 §16's pendulum, with `Marey.Uncertainty`. An input takes its unit last, as a chart's axis does:
 
 ```csharp

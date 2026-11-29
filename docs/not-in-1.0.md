@@ -10,8 +10,8 @@ and angles, stated colorbar ticks, and a horizontal colorbar.
 **Marks.** Grouped, stacked and horizontal bars; hatching; marker edges in their own colour;
 contour labels; a 2-D histogram; triangulated data, and fields on non-uniform grids.
 
-**Axes.** Dates and times on an axis; logit and asinh scales; a twin x axis; equal aspect on log
-axes; a legend marker for a side of a twin axis with several series.
+**Axes.** A twin x axis; equal aspect on log axes; a legend marker for a side of a twin axis with
+several series.
 
 **Composition.** An inset with its own legend or colorbar.
 

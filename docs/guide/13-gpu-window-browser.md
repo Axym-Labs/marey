@@ -65,9 +65,14 @@ CanvasBackend.draw measured.Measurer ctx extent scene
 ```
 
 The compiler is the same F#, so the browser lays a figure out as a kernel does: the test suite's
-40 SVG baselines are reproduced byte for byte under Node. The canvas measures text in the font it
+46 SVG baselines are reproduced byte for byte under Node. The canvas measures text in the font it
 draws with, and `WebText.measurerNow ()` says whether the page's web fonts have arrived. A batch of
 2000 marks or more is drawn by WebGL2, composited in place. `Marey.Sim` compiles under Fable too, so
 a simulation runs in the page from the same source; a chaotic one diverges from .NET's after some
 seconds, because JavaScript's `sin` and `exp` differ in the last bit. `examples/web/` is a page with
 two sliders and a cloud of up to a million points.
+
+A time axis draws the same ticks and labels in the browser as under .NET: the calendar is counted
+in integers, never through `DateTime`, which under Fable is a JavaScript `Date` in the browser's
+own zone. A named zone's offsets come from the browser's `Intl`, as they come from `TimeZoneInfo`
+in .NET, so both read the tz data of the machine they run on; UTC and fixed offsets read none.

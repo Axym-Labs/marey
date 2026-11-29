@@ -31,6 +31,9 @@
     <Compile Include="Affine.fs" />
     <Compile Include="Interp.fs" />
     <Compile Include="Ticks.fs" />
+    <!-- After Ticks.fs, whose decimals it writes seconds with; before Scale.fs, whose time kind
+         names its zone. -->
+    <Compile Include="Calendar.fs" />
     <Compile Include="Scale.fs" />
     <Compile Include="Erased.fs" />
     <Compile Include="Stat.fs" />

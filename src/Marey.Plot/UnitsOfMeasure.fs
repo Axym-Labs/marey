@@ -612,6 +612,40 @@ module Chart =
     let withYTicksNamed (u: U<'u>) (ticks: seq<float<'u> * string>) (fig: Figure) : Figure =
         Marey.Chart.withYTickSpec (TicksNamed(Array.ofSeq ticks |> Array.map (fun (v, n) -> float v, n))) (erased u) fig
 
+    /// The linear width of an asinh axis, stated in `u` and read in the numbers of the axis
+    /// `pick` names on the last panel: checked against its dimension, converted when it is
+    /// another unit of it.
+    let private widthOn (axis: string) (pick: IScaleErased * IScaleErased -> IScaleErased) (u: U<'u>) (w: float<'u>) (fig: Figure) =
+        let unit = erased u
+
+        let layer =
+            fig.Panels
+            |> Array.tryLast
+            |> Option.bind (fun p -> p.Layers |> Array.tryHead)
+
+        match layer with
+        | Some l ->
+            let scale = pick (Erase.seriesScales l.Data)
+
+            if unit.Stated && scale.Stated && scale.Dim <> unit.Dim then
+                failwithf
+                    "Marey: the asinh %s axis's linear width is stated in %s but the axis is in %s. Two physical dimensions cannot share an axis."
+                    axis
+                    unit.Symbol
+                    scale.Symbol
+
+            float w * unit.ToSI / scale.ToSI
+        | None -> float w
+
+    /// The x axis as an asinh axis, its linear width stated in a unit and checked against the
+    /// axis's: `withXAsinh U.ampere 1.0<A>`.
+    let withXAsinh (u: U<'u>) (linearWidth: float<'u>) (fig: Figure) : Figure =
+        Marey.Chart.withXAsinh (widthOn "x" fst u linearWidth fig) fig
+
+    /// The left y axis as an asinh axis: `withYAsinh U.ampere 1.0<A>`.
+    let withYAsinh (u: U<'u>) (linearWidth: float<'u>) (fig: Figure) : Figure =
+        Marey.Chart.withYAsinh (widthOn "y" snd u linearWidth fig) fig
+
     // ---- The shadows -------------------------------------------------------------------------
 
     [<Obsolete("Marey.UnitsOfMeasure is open, so an annotation takes a witness per axis: Chart.annotate or Chart.annotation. Chart.Annotation(…) is the unit-optional spelling, for code that does not open this namespace.", true)>]

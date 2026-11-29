@@ -375,7 +375,11 @@ jobs:
 
       # And M5's gates 13 and 14 in the same run: the canvas backend's call log per golden scene,
       # against tests/Marey.Fable/canvas, and the fonts gate.
+      # In a zone that differs from every golden's, with summer time in the other half of the
+      # year: a time axis's tick or label that went through a JavaScript `Date` would follow it.
       - name: The SVG goldens, the canvas logs and the fonts under Node
+        env:
+          TZ: Pacific/Auckland
         run: node tests/Marey.Fable/out/Main.js tests/Marey.Tests/golden tests/Marey.Fable/canvas
 
       # D121's consumer: the browser example compiles, so it cannot rot unseen. Serving it and
@@ -414,6 +418,8 @@ jobs:
           dotnet fable tests/Marey.Fable -o tests/Marey.Fable/out-packages
 
       - name: The SVG goldens, the canvas logs and the fonts under Node, from the packages
+        env:
+          TZ: Pacific/Auckland
         run: node tests/Marey.Fable/out-packages/Main.js tests/Marey.Tests/golden tests/Marey.Fable/canvas
 
       - name: Upload the documents that differ
