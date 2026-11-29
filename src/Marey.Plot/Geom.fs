@@ -22,7 +22,15 @@ type GeomStyle =
       /// visual weight as the numbers on the axis, and giving it a seventh theme font would be
       /// one more thing to keep in step for no difference anyone can see. `Geom.withFont`
       /// overrides it per layer.
-      Font: FontSpec }
+      Font: FontSpec
+      /// The outline of every filled mark (marker, bar, area, rectangle, polygon, box, violin),
+      /// drawn in this colour, with `Color` the fill. `None` draws each as it always was.
+      Edge: Color option
+      /// The outline's width; `None` takes the series width.
+      EdgeWidth: float<px> option
+      /// No fill: the outline alone, in `Edge` when there is one and in `Color` otherwise. A
+      /// hollow marker beside a filled one is the second series a greyscale page can still tell.
+      Hollow: bool }
 
 /// Where the riser of a step function goes, relative to the two points it joins.
 ///
@@ -241,7 +249,10 @@ module Geom =
           MarkerSize = theme.MarkerSize
           Cap = Round
           Join = RoundJoin
-          Font = theme.TickFont }
+          Font = theme.TickFont
+          Edge = None
+          EdgeWidth = None
+          Hollow = false }
 
     /// Style for series `i` of a theme: colour and marker shape cycle together, so that shape is
     /// a redundant encoding of colour rather than a decoration.
@@ -708,6 +719,25 @@ module Geom =
     let private fillOf (st: GeomStyle) =
         Solid(Color.withAlpha (st.Color.A * st.FillOpacity) st.Color)
 
+    /// **A filled mark's outline and fill under its style's edge and hollowness**: `plain`, the
+    /// outline the mark draws with neither, and the fill `fill`. An edge replaces the outline
+    /// with one in `Edge`; hollow drops the fill and, without an edge, outlines in `Color`. Neither
+    /// set returns `plain` and `fill` as they are, so a figure that sets neither draws as before.
+    let private paintsOf (st: GeomStyle) (plain: Stroke option) (fill: Paint) : Stroke option * Paint option =
+        let outlineIn (c: Color) =
+            { strokeOf st with
+                Paint = Solid(Color.withAlpha (c.A * st.Opacity) c)
+                Width = defaultArg st.EdgeWidth st.Width
+                Dash = [||] }
+
+        let stroke =
+            match st.Edge with
+            | Some c -> Some(outlineIn c)
+            | None when st.Hollow -> Some(outlineIn st.Color)
+            | None -> plain
+
+        stroke, (if st.Hollow then None else Some fill)
+
     /// Contiguous runs of finite points. A NaN is a gap in the data and must break the line
     /// rather than being drawn through — one of the small correctness details that separates a
     /// plotting library from a polyline renderer.
@@ -996,13 +1026,16 @@ module Geom =
                            if finite pts.[i] then
                                yield row i, (if Coord.isIdentity coord then pts.[i] else coord.ToPanel pts.[i]) |]
 
+                let markerStroke, markerFill =
+                    paintsOf st None (Solid(Color.withAlpha (st.Color.A * st.Opacity) st.Color))
+
                 let batch (points: Vec2<nd>[]) =
                     Markers
                         { Points = points
                           Shape = st.Shape
                           Size = st.MarkerSize
-                          Fill = Some(Solid(Color.withAlpha (st.Color.A * st.Opacity) st.Color))
-                          Stroke = None }
+                          Fill = markerFill
+                          Stroke = markerStroke }
 
                 if kept.Length = 0 then
                     Scene.empty
@@ -1063,9 +1096,15 @@ module Geom =
                 if segs.Length = 0 then
                     Scene.empty
                 else
+                    // An edge is the area's line, in the edge's colour and width.
+                    let lineStyle =
+                        match st.Edge with
+                        | Some c -> { st with Color = c; Width = defaultArg st.EdgeWidth st.Width }
+                        | None -> st
+
                     Group
-                        [| Path(segs, None, Some(fillOf st), NonZero)
-                           compileWith address spacing sel coord plotSize st GeomLine pts |]
+                        [| Path(segs, None, (if st.Hollow then None else Some(fillOf st)), NonZero)
+                           compileWith address spacing sel coord plotSize lineStyle GeomLine pts |]
 
             | GeomBar(baseline, widthFraction) ->
                 let half = (defaultArg spacing (medianSpacing pts)) * widthFraction * 0.5
@@ -1093,7 +1132,8 @@ module Geom =
                 if segs.Length = 0 then
                     Scene.empty
                 else
-                    Path(segs, Some { stroke with Width = stroke.Width * 0.6 }, Some(fillOf st), NonZero)
+                    let outline, fill = paintsOf st (Some { stroke with Width = stroke.Width * 0.6 }) (fillOf st)
+                    Path(segs, outline, fill, NonZero)
 
             // The textbook example of a compiled geom: three line segments per point in one `Path`.
             | GeomErrorY(low, high) ->
@@ -1240,7 +1280,8 @@ module Geom =
                 if segs.Length = 0 then
                     Scene.empty
                 else
-                    Path(segs, None, Some(fillOf st), NonZero)
+                    let outline, fill = paintsOf st None (fillOf st)
+                    Path(segs, outline, fill, NonZero)
 
             | GeomRect(x0, y0, x1, y1) ->
                 let segs =
@@ -1268,15 +1309,16 @@ module Geom =
                     // in the fill is still needed: without it, adjacent tiles leave a hairline
                     // of background wherever the renderer antialiases a shared edge, and a
                     // reader takes those seams for structure in the data.
-                    Path(
-                        segs,
-                        Some
-                            { stroke with
-                                Paint = fillOf st
-                                Width = stroke.Width * 0.5 },
-                        Some(fillOf st),
-                        NonZero
-                    )
+                    let outline, fill =
+                        paintsOf
+                            st
+                            (Some
+                                { stroke with
+                                    Paint = fillOf st
+                                    Width = stroke.Width * 0.5 })
+                            (fillOf st)
+
+                    Path(segs, outline, fill, NonZero)
 
             | GeomPolygon(xs, ys) ->
                 let segs =
@@ -1298,15 +1340,16 @@ module Geom =
                     Scene.empty
                 else
                     // The fill's paint on the edge too, for `GeomRect`'s reason.
-                    Path(
-                        segs,
-                        Some
-                            { stroke with
-                                Paint = fillOf st
-                                Width = stroke.Width * 0.5 },
-                        Some(fillOf st),
-                        NonZero
-                    )
+                    let outline, fill =
+                        paintsOf
+                            st
+                            (Some
+                                { stroke with
+                                    Paint = fillOf st
+                                    Width = stroke.Width * 0.5 })
+                            (fillOf st)
+
+                    Path(segs, outline, fill, NonZero)
 
             | GeomSegment(x1s, y1s) ->
                 let segs =
@@ -1414,7 +1457,8 @@ module Geom =
 
                 Scene.group
                     [ if boxes.Count > 0 then
-                          Path(boxes.ToArray(), Some stroke, Some(fillOf st), NonZero)
+                          (let outline, fill = paintsOf st (Some stroke) (fillOf st)
+                           Path(boxes.ToArray(), outline, fill, NonZero))
                       if rules.Count > 0 then
                           Path(rules.ToArray(), Some { stroke with Cap = Butt }, None, NonZero)
                       // Hollow, so an outlier sitting on a whisker cap is still countable -- and
@@ -1509,7 +1553,8 @@ module Geom =
                 if segs.Length = 0 then
                     Scene.empty
                 else
-                    Path(segs, Some { stroke with Width = stroke.Width * 0.75 }, Some(fillOf st), NonZero)
+                    let outline, fill = paintsOf st (Some { stroke with Width = stroke.Width * 0.75 }) (fillOf st)
+                    Path(segs, outline, fill, NonZero)
 
     /// **The one compile**, with the two things a whole unaddressed layer does not have.
     ///
@@ -1595,6 +1640,10 @@ module Geom =
         compileFor None (Some indices) coord plotSize st geom all
 
     /// The legend swatch that matches a geom. Derived, never chosen separately.
+    /// A style's edge as a legend swatch draws it: its colour and width.
+    let internal legendEdge (st: GeomStyle) : (Color * float<px>) option =
+        st.Edge |> Option.map (fun c -> c, defaultArg st.EdgeWidth st.Width)
+
     let internal legendMark (geom: GeomOf<'p>) (st: GeomStyle) : LegendMark =
         match geom with
         | GeomLine -> LegendLine st.Dash

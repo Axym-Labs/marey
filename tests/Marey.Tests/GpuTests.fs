@@ -195,7 +195,7 @@ module ``instanced markers`` =
     [<Fact>]
     let ``every shape agrees with the CPU raster, outlined and overlapping`` () =
         withGpu (fun gpu ->
-            for shape in [ MarkCircle; MarkSquare; MarkDiamond; MarkTriangleUp; MarkTriangleDown; MarkPlus; MarkCross ] do
+            for shape in [ MarkCircle; MarkSquare; MarkDiamond; MarkTriangleUp; MarkTriangleDown; MarkPlus; MarkCross; MarkStar; MarkPentagon; MarkHexagon; MarkTriangleLeft; MarkTriangleRight; MarkVLine; MarkHLine ] do
                 let node =
                     match batch (Some outline) with
                     | Markers b -> Markers { b with Shape = shape }
@@ -385,7 +385,7 @@ module ``at a scale`` =
     let ``instanced markers at a scale agree with a scaled CPU raster`` () =
         withGpu (fun gpu ->
             for scale in [ 1.25; 2.0; 3.0 ] do
-                for shape in [ MarkCircle; MarkSquare; MarkDiamond; MarkTriangleUp; MarkTriangleDown; MarkPlus; MarkCross ] do
+                for shape in [ MarkCircle; MarkSquare; MarkDiamond; MarkTriangleUp; MarkTriangleDown; MarkPlus; MarkCross; MarkStar; MarkPentagon; MarkHexagon; MarkTriangleLeft; MarkTriangleRight; MarkVLine; MarkHLine ] do
                     let node = batch shape
                     let d = blurredDistance (scaledRaster gpu.Caps scale extent node) (gpu.RenderPngAt scale extent node)
                     Assert.True(d <= Tolerance, sprintf "%A at %gx is %.1f from the scaled CPU raster" shape scale d)

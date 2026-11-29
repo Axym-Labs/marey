@@ -109,11 +109,66 @@ float box(vec2 p, vec2 h) {
     return max(q.x, q.y);
 }
 
+// A regular polygon of n sides with a vertex at angle a0 (y down, so -pi/2 is up) on the circle
+// of radius r: the largest of its edges' half-planes, which miters its corners.
+float regular(vec2 p, float r, int n, float a0) {
+    float d = -1.0e9;
+    float apothem = r * cos(3.14159265 / float(n));
+    for (int k = 0; k < 6; k++) {
+        if (k >= n) break;
+        float a = a0 + (float(k) + 0.5) * 6.28318531 / float(n);
+        d = max(d, dot(vec2(cos(a), sin(a)), p) - apothem);
+    }
+    return d;
+}
+
+// A convex quadrilateral's distance: the largest of its edges' outward half-planes, so its
+// corners are mitered.
+float quad(vec2 p, vec2 a, vec2 b, vec2 c, vec2 d) {
+    vec2 m = (a + b + c + d) * 0.25;
+    vec2 v[4] = vec2[4](a, b, c, d);
+    float dist = -1.0e9;
+    for (int k = 0; k < 4; k++) {
+        vec2 u = v[k];
+        vec2 w = v[(k + 1) % 4];
+        vec2 n = normalize(vec2(w.y - u.y, u.x - w.x));
+        if (dot(n, m - u) > 0.0) n = -n;
+        dist = max(dist, dot(n, p - u));
+    }
+    return dist;
+}
+
+// A five-pointed star, a point up, its inner vertices at rf of r: the union of five convex
+// pieces, each a point with the whole inner pentagon, which is the quadrilateral from the point
+// to the three inner vertices past the two beside it (those two lie on its sides). Every two
+// pieces share the pentagon, so no outline is drawn where they meet inside the star, and the
+// points are mitered as a polygon's are.
+float star(vec2 p, float r, float rf) {
+    float ri = r * rf;
+    float d = 1.0e9;
+    for (int k = 0; k < 5; k++) {
+        float a = -1.57079633 + 1.25663706 * float(k);
+        vec2 o = r * vec2(cos(a), sin(a));
+        vec2 i0 = ri * vec2(cos(a + 1.88495559), sin(a + 1.88495559));
+        vec2 i1 = ri * vec2(cos(a + 3.14159265), sin(a + 3.14159265));
+        vec2 i2 = ri * vec2(cos(a - 1.88495559), sin(a - 1.88495559));
+        d = min(d, quad(p, o, i0, i1, i2));
+    }
+    return d;
+}
+
 float distanceTo(vec2 p) {
     float r = radius;
     if (shape == 0) return length(p) - r;
     if (shape == 1) return box(p, vec2(r));
     if (shape == 2) return (abs(p.x) + abs(p.y) - r) * 0.70710678;
+    if (shape == 7) return star(p, r, 0.38196601);
+    if (shape == 8) return regular(p, r, 5, -1.57079633);
+    if (shape == 9) return regular(p, r, 6, -1.57079633);
+    if (shape == 10) return regular(p, r, 3, 3.14159265);
+    if (shape == 11) return regular(p, r, 3, 0.0);
+    if (shape == 12) return box(p, vec2(r / 3.0, r));
+    if (shape == 13) return box(p, vec2(r, r / 3.0));
     if (shape == 3 || shape == 4) {
         vec2 q = vec2(p.x, shape == 3 ? p.y : -p.y);
         float base = q.y - 0.5 * r;
@@ -288,6 +343,13 @@ void main() {
                 | MarkTriangleDown -> 4
                 | MarkPlus -> 5
                 | MarkCross -> 6
+                | MarkStar -> 7
+                | MarkPentagon -> 8
+                | MarkHexagon -> 9
+                | MarkTriangleLeft -> 10
+                | MarkTriangleRight -> 11
+                | MarkVLine -> 12
+                | MarkHLine -> 13
 
             let colourOf =
                 function
@@ -304,7 +366,9 @@ void main() {
             gl.blendFunc (1, 0x0303)
             gl.useProgram program
             gl.uniform2f (location "viewport", float w, float h)
-            gl.uniform1f (location "reach", r + halfStroke + 1.5)
+            // A star's 36-degree point is mitered out to 1/sin 18 degrees of the half stroke.
+            let miterReach = if shape = 7 then 3.3 else 1.0
+            gl.uniform1f (location "reach", r + halfStroke * miterReach + 1.5)
             gl.uniform1i (location "shape", shape)
             gl.uniform1f (location "radius", r)
             gl.uniform1f (location "halfStroke", halfStroke)

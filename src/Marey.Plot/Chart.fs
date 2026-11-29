@@ -919,6 +919,20 @@ module Chart =
     let withOpacity (o: float) (fig: Figure) =
         mapLastLayer (fun l -> { l with Style = Geom.withOpacity o l.Style }) fig
 
+    /// **Outline the last layer's filled marks** (markers, bars, areas, rectangles, polygons,
+    /// boxes, violins) in `color`, `width` wide, with its colour as their fill (matplotlib's
+    /// `edgecolor`): white bars with a black edge, markers with a dark rim. The legend's swatch is
+    /// outlined too.
+    let withEdge (color: Color) (width: float<px>) (fig: Figure) =
+        mapLastLayer (fun l -> { l with Style = { l.Style with Edge = Some color; EdgeWidth = Some width } }) fig
+
+    /// **Draw the last layer's filled marks without a fill**: the outline alone, in the edge's
+    /// colour when `withEdge` gave one and in the layer's otherwise (matplotlib's
+    /// `facecolors='none'`). A hollow series beside a filled one is the pair a greyscale page
+    /// can still tell apart.
+    let withHollow (fig: Figure) =
+        mapLastLayer (fun l -> { l with Style = { l.Style with Hollow = true } }) fig
+
     /// **Let the most recently added layer move the axes.** A rule, a span or an
     /// annotation marks a place on the domain the data chose and stays out of it; this puts it
     /// back in, for the figure that must show the rule ("the panel must reach y = 0"). A data

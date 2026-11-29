@@ -428,6 +428,12 @@ namespace Marey
           Join: LineJoin
 
           Font: FontSpec
+
+          Edge: Color option
+
+          EdgeWidth: float<px> option
+
+          Hollow: bool
         }
 
     type StepAlign =
@@ -1071,6 +1077,10 @@ namespace Marey
         val withKeys: keys: string seq -> fig: Figure -> Figure
 
         val withOpacity: o: float -> fig: Figure -> Figure
+
+        val withEdge: color: Color -> width: float<px> -> fig: Figure -> Figure
+
+        val withHollow: fig: Figure -> Figure
 
         val withDomainIncluded: fig: Figure -> Figure
 
@@ -3052,6 +3062,11 @@ namespace Marey.CSharp
         static member WithDomainIncluded: fig: Marey.Figure -> Marey.Figure
 
         [<System.Runtime.CompilerServices.Extension>]
+        static member
+          WithEdge: fig: Marey.Figure * color: Marey.Color * width: float ->
+                      Marey.Figure
+
+        [<System.Runtime.CompilerServices.Extension>]
         static member WithEqualAspect: fig: Marey.Figure -> Marey.Figure
 
         [<System.Runtime.CompilerServices.Extension>]
@@ -3062,6 +3077,9 @@ namespace Marey.CSharp
         [<System.Runtime.CompilerServices.Extension>]
         static member
           WithGrid: fig: Marey.Figure * x: bool * y: bool -> Marey.Figure
+
+        [<System.Runtime.CompilerServices.Extension>]
+        static member WithHollow: fig: Marey.Figure -> Marey.Figure
 
         [<System.Runtime.CompilerServices.Extension>]
         static member

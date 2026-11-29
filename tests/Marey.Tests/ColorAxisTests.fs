@@ -763,3 +763,121 @@ module Ramps =
             Assert.True(abs (l t - l (1.0 - t)) <= 0.005)
 
         Assert.True(l 0.5 < l 0.25 && l 0.25 < l 0.0)
+
+// ---- Gate 7: edges, hollow marks, seven shapes --------------------------------------------------
+
+module Marks =
+
+    let private newShapes = [ MarkStar; MarkPentagon; MarkHexagon; MarkTriangleLeft; MarkTriangleRight; MarkVLine; MarkHLine ]
+
+    let private allShapes =
+        [ MarkCircle; MarkSquare; MarkDiamond; MarkTriangleUp; MarkTriangleDown; MarkCross; MarkPlus ] @ newShapes
+
+    /// Each new outline's vertices reach the circle of radius `size / 2` and none passes it.
+    [<Fact>]
+    let ``the new outlines stand on the mark's circle`` () =
+        for shape in newShapes do
+            let pts = (MarkerOutline.points shape 20.0).Value
+            let reach = pts |> Array.map (fun (x, y) -> sqrt (x * x + y * y)) |> Array.max
+            // The bars' corners are past the circle by their half-thickness; their length is on it.
+            let along = pts |> Array.map (fun (x, y) -> max (abs x) (abs y)) |> Array.max
+            Assert.InRange(along, 10.0 - 1e-9, 10.0 + 1e-9)
+
+            if shape <> MarkVLine && shape <> MarkHLine then
+                Assert.InRange(reach, 10.0 - 1e-9, 10.0 + 1e-9)
+
+    /// In Skia's raster, each new shape's ink fills the box its outline gives, to a pixel.
+    [<Fact>]
+    let ``each new shape is drawn the size of its outline`` () =
+        let surface: Extent<px> = { Width = 200.0<px>; Height = 200.0<px> }
+
+        for shape in newShapes do
+            let node =
+                Markers
+                    { Points = [| { X = 0.5<nd>; Y = 0.5<nd> } |]
+                      Shape = shape
+                      Size = 120.0<px>
+                      Fill = Some(Solid(Color.rgb 0.0 0.0 0.0))
+                      Stroke = None }
+
+            use bitmap = SkiaSharp.SKBitmap.Decode(SkiaBackend.renderPng surface node)
+            use image = bitmap.Copy SkiaSharp.SKColorType.Rgba8888
+            let rgba = image.Bytes
+            let mutable x0, x1, y0, y1 = image.Width, -1, image.Height, -1
+
+            for y in 0 .. image.Height - 1 do
+                for x in 0 .. image.Width - 1 do
+                    let k = (y * image.Width + x) * 4
+
+                    // Any darkening of the page: a star's 36-degree points end in pixels less than
+                    // half covered.
+                    if rgba.[k] < 245uy then
+                        x0 <- min x0 x
+                        x1 <- max x1 x
+                        y0 <- min y0 y
+                        y1 <- max y1 y
+
+            let pts = (MarkerOutline.points shape 120.0).Value
+            let w = (pts |> Array.map fst |> Array.max) - (pts |> Array.map fst |> Array.min)
+            let h = (pts |> Array.map snd |> Array.max) - (pts |> Array.map snd |> Array.min)
+            Assert.True(abs (float (x1 - x0 + 1) - w) <= 2.5 && abs (float (y1 - y0 + 1) - h) <= 2.5, sprintf "%A: %d x %d against %.1f x %.1f" shape (x1 - x0 + 1) (y1 - y0 + 1) w h)
+
+    /// All fourteen shapes survive the wire. A scene of the first seven is written as format
+    /// version 1, byte for byte what it was; one with a new shape as version 2.
+    ///
+    /// **Break:** write `MarkStar` as byte 0; it comes back a circle.
+    [<Fact>]
+    let ``every shape survives the wire, and the version is the one the scene needs`` () =
+        let batch (shape: MarkerShape) =
+            Markers
+                { Points = [| { X = 0.5<nd>; Y = 0.5<nd> } |]
+                  Shape = shape
+                  Size = 8.0<px>
+                  Fill = Some(Solid(Color.rgb 0.2 0.3 0.4))
+                  Stroke = None }
+
+        for shape in allShapes do
+            match Wire.decode (Wire.encode (batch shape)) with
+            | Ok n -> Assert.True((n = batch shape), sprintf "%A did not survive" shape)
+            | Error e -> failwith e
+
+        let version (bytes: byte[]) = int bytes.[4] ||| (int bytes.[5] <<< 8)
+        Assert.Equal(1, version (Wire.encode (batch MarkPlus)))
+        Assert.Equal(2, version (Wire.encode (Group [| batch MarkPlus; batch MarkHexagon |])))
+
+    /// Q4: white bars with a black edge are visible, and so is their legend swatch.
+    ///
+    /// **Break:** stroke the edge in the bar's colour; the bars are white on white again.
+    [<Fact>]
+    let ``an edge outlines bars and their swatch`` () =
+        let black = Color.rgb 0.0 0.0 0.0
+
+        let fig =
+            Chart.Category.barIn U.metre [| "a"; "b"; "c" |] [| 1.0<m>; 2.0<m>; 3.0<m> |]
+            |> Chart.withStyle (fun st -> { st with Color = Color.rgb 1.0 1.0 1.0 })
+            |> Chart.withName "measured"
+            |> Chart.withEdge black 1.0<px>
+
+        let blackOutlines =
+            collect
+                (function
+                | Path(_, Some st, Some _, _) when st.Paint = Solid black -> Some()
+                | _ -> None)
+                (scene fig)
+
+        // The bars, and the legend's swatch.
+        Assert.True(blackOutlines.Length >= 2, sprintf "%d outlined fills" blackOutlines.Length)
+
+    /// A hollow scatter has no fill and an outline in its colour; its swatch likewise.
+    [<Fact>]
+    let ``a hollow scatter is outlines only`` () =
+        let fig =
+            Chart.scatterIn U.second U.metre [| 0.0<s>; 1.0<s> |] [| 0.0<m>; 1.0<m> |]
+            |> Chart.withName "open"
+            |> Chart.withMarker MarkPentagon
+            |> Chart.withHollow
+
+        let batches = collect (function Markers b -> Some b | _ -> None) (scene fig)
+        Assert.True(batches.Length >= 2)
+        Assert.True(batches |> List.forall (fun b -> b.Fill.IsNone && b.Stroke.IsSome))
+        Assert.True(batches |> List.forall (fun b -> b.Shape = MarkPentagon))

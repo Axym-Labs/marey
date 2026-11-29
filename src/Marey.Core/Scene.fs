@@ -181,6 +181,67 @@ type MarkerShape =
     | MarkTriangleDown
     | MarkCross
     | MarkPlus
+    /// A five-pointed star (matplotlib's `*`).
+    | MarkStar
+    /// A pentagon, a vertex up (`p`).
+    | MarkPentagon
+    /// A hexagon, a vertex up (`h`).
+    | MarkHexagon
+    /// A triangle pointing left (`<`).
+    | MarkTriangleLeft
+    /// A triangle pointing right (`>`).
+    | MarkTriangleRight
+    /// An upright bar, the plus's arm (`|`).
+    | MarkVLine
+    /// A lying bar, the plus's arm (`_`).
+    | MarkHLine
+
+/// **The outlines of the shapes every backend draws from one table**, in device space (y down)
+/// about the mark's centre, for a mark `size` across.
+///
+/// The shapes M1 drew are written out in each backend; the seven added since are computed here
+/// once, so six backends cannot draw six different stars. Their vertices are on the circle of
+/// radius `size / 2`, as the triangles' and the diamond's are, and the two bars are a plus's arms:
+/// filled, `size / 3` thick, so they take a fill and an edge like every other shape.
+[<RequireQualifiedAccess>]
+module MarkerOutline =
+
+    /// The inner radius of the star over its outer: a regular pentagram's.
+    [<Literal>]
+    let StarInner = 0.38196601125010515
+
+    let private onCircle (r: float) (degrees: float) =
+        let a = degrees * System.Math.PI / 180.0
+        r * cos a, r * sin a
+
+    /// The vertices of `shape` for a mark `size` across, or `None` for a shape a backend writes
+    /// itself (the circle, the square, the diamond, the two upright triangles, plus and cross).
+    let points (shape: MarkerShape) (size: float) : (float * float)[] option =
+        let r = size / 2.0
+        let t = r / 3.0
+        // An angle of -90 degrees is straight up in device space.
+        let regular (n: int) (first: float) = Array.init n (fun k -> onCircle r (first + 360.0 * float k / float n))
+
+        match shape with
+        | MarkStar ->
+            Some(
+                Array.init 10 (fun k ->
+                    let radius = if k % 2 = 0 then r else r * StarInner
+                    onCircle radius (-90.0 + 36.0 * float k))
+            )
+        | MarkPentagon -> Some(regular 5 -90.0)
+        | MarkHexagon -> Some(regular 6 -90.0)
+        | MarkTriangleLeft -> Some(regular 3 180.0)
+        | MarkTriangleRight -> Some(regular 3 0.0)
+        | MarkVLine -> Some [| (-t, -r); (t, -r); (t, r); (-t, r) |]
+        | MarkHLine -> Some [| (-r, -t); (r, -t); (r, t); (-r, t) |]
+        | MarkCircle
+        | MarkSquare
+        | MarkDiamond
+        | MarkTriangleUp
+        | MarkTriangleDown
+        | MarkCross
+        | MarkPlus -> None
 
 /// "A 100 000-point scatter must be *one* IR node, not 100 000 `Path` nodes."
 ///

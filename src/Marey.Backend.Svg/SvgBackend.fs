@@ -341,6 +341,11 @@ type SvgBackend(?dpi: float<px / mm>, ?idPrefix: string) =
                     plusPoints |> Array.map (fun (x, y) -> ((x - y) * s2, (x + y) * s2))
 
                 "<path d=\"" + poly rotated + "\"/>"
+            // The shapes from the star on, from Core's one table.
+            | other ->
+                match MarkerOutline.points other size with
+                | Some pts -> "<path d=\"" + poly pts + "\"/>"
+                | None -> String.Concat [| "<circle r=\""; n r; "\"/>" |]
 
         // Insert the id as the first attribute of whatever element the shape produced. The
         // first space always separates the element name from its first attribute.

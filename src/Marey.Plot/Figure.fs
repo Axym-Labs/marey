@@ -1908,7 +1908,9 @@ module Figure =
 
                         { Name = name
                           Color = st.Color
-                          Mark = Geom.legendMark l.Geom st })
+                          Mark = Geom.legendMark l.Geom st
+                          Edge = Geom.legendEdge st
+                          Hollow = st.Hollow })
 
         let sizeEntries =
             (if l.ShowInLegend then l.Channels else [||])
@@ -1939,7 +1941,9 @@ module Figure =
                             else
                                 t.Label + " " + spec.UnitText
                           Color = l.Style.Color
-                          Mark = LegendSizedMarker(l.Style.Shape, size) })
+                          Mark = LegendSizedMarker(l.Style.Shape, size)
+                          Edge = Geom.legendEdge l.Style
+                          Hollow = l.Style.Hollow })
                 | _ -> [||])
 
         let own =
@@ -1952,7 +1956,9 @@ module Figure =
                          | GeomRule(SpanH _)
                          | GeomRule(SpanV _) -> Color.withAlpha (l.Style.Color.A * l.Style.FillOpacity) l.Style.Color
                          | _ -> l.Style.Color)
-                     Mark = Geom.legendMark l.Geom l.Style } |]
+                     Mark = Geom.legendMark l.Geom l.Style
+                     Edge = Geom.legendEdge l.Style
+                     Hollow = l.Style.Hollow } |]
             else
                 [||]
 

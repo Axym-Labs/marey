@@ -24,7 +24,12 @@ type internal LegendMark =
 type internal LegendEntry =
     { Name: string
       Color: Color
-      Mark: LegendMark }
+      Mark: LegendMark
+      /// The mark's outline colour and width, when its style has an edge, so the swatch is
+      /// outlined as the marks are.
+      Edge: (Color * float<px>) option
+      /// Whether the mark is drawn without a fill, so the swatch is too.
+      Hollow: bool }
 
 /// Where the legend sits: a corner of the plot area, outside it, the emptiest corner, or off.
 ///
@@ -200,13 +205,23 @@ module internal Legend =
                            let lineOf (dash: float<px>[]) =
                                Path([| MoveTo(pt swatchX0 cy); LineTo(pt swatchX1 cy) |], Some { stroke with Dash = dash }, None, NonZero)
 
+                           // An edged or hollow mark's swatch is outlined as the mark is; a plain
+                           // one is drawn as it always was.
+                           let outline =
+                               match e.Edge with
+                               | Some(c, w) -> Some(Stroke.solid c w)
+                               | None when e.Hollow -> Some(Stroke.solid e.Color theme.SeriesWidth)
+                               | None -> None
+
+                           let swatchFill = if e.Hollow then None else Some(Solid e.Color)
+
                            let markerAt (shape: MarkerShape) (size: float<px>) =
                                Markers
                                    { Points = [| pt mid cy |]
                                      Shape = shape
                                      Size = size
-                                     Fill = Some(Solid e.Color)
-                                     Stroke = None }
+                                     Fill = swatchFill
+                                     Stroke = outline }
 
                            let markerOf (shape: MarkerShape) = markerAt shape theme.MarkerSize
 
@@ -225,7 +240,7 @@ module internal Legend =
                                              X1 = swatchX1
                                              Y1 = cy + h * 0.3 }
 
-                                   Scene.rect None (Some(Solid e.Color)) r
+                                   Scene.rect outline (if e.Hollow then None else Some(Solid e.Color)) r
 
                            let label =
                                Text

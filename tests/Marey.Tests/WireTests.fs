@@ -145,10 +145,10 @@ module ``versions and blocks`` =
     [<Fact>]
     let ``a newer version is refused, naming both`` () =
         let bytes = Wire.encode (golden "paths")
-        bytes.[4] <- 2uy
+        bytes.[4] <- 3uy
         let why = failure (Wire.decode bytes)
-        Assert.Contains("format version 2", why)
-        Assert.Contains("reads 1 to 1", why)
+        Assert.Contains("format version 3", why)
+        Assert.Contains("reads 1 to 2", why)
 
     [<Fact>]
     let ``an unknown block after a node's tag is read past`` () =

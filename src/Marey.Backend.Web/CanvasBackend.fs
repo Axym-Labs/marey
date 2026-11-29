@@ -181,6 +181,8 @@ type CanvasPainter(measurer: ITextMeasurer, layer: int -> int -> CanvasContext, 
         | MarkCross ->
             let s2 = sqrt 0.5
             Some(plus |> Array.map (fun (x, y) -> ((x - y) * s2, (x + y) * s2)))
+        // The shapes from the star on, from Core's one table.
+        | other -> MarkerOutline.points other size
 
     let rec draw (ctx: CanvasContext) (ctm: Affine<nd, px>) (node: Node) =
         match node with

@@ -72,6 +72,12 @@ type FigureExtensions =
     static member WithOpacity(fig: Figure, opacity: float) = Chart.withOpacity opacity fig
 
     [<Extension>]
+    static member WithEdge(fig: Figure, color: Color, width: float) = Chart.withEdge color (width * 1.0<px>) fig
+
+    [<Extension>]
+    static member WithHollow(fig: Figure) = Chart.withHollow fig
+
+    [<Extension>]
     static member WithDomainIncluded(fig: Figure) = Chart.withDomainIncluded fig
 
     [<Extension>]
