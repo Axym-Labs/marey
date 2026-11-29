@@ -83,6 +83,14 @@ type FigureExtensions =
     [<Extension>]
     static member WithHatch(fig: Figure, hatch: Hatch) = Chart.withHatch hatch fig
 
+    /// Label the last layer's contour lines, the levels written in `unit` when given.
+    [<Extension>]
+    static member WithContourLabels(fig: Figure, [<Optional; DefaultParameterValue(null: IUnit)>] unit: IUnit) =
+        Chart.withContourLabelsIn (U.erase unit :> IUnit) fig
+
+    [<Extension>]
+    static member WithContourLabelFormat(fig: Figure, format: TickFormat) = Chart.withContourLabelFormat format fig
+
     [<Extension>]
     static member HatchByKey(fig: Figure, keys: seq<'k>) = Chart.hatchByKey keys fig
 

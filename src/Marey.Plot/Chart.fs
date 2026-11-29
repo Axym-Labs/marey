@@ -1694,6 +1694,58 @@ module Chart =
     let withColorbarProportional (fig: Figure) : Figure =
         mapLast (fun p -> { p with Colorbar = { p.Colorbar with Spacing = ColorbarSpacing.Proportional } }) fig
 
+    /// The texts contour levels are labelled with: each level as an axis over the levels would
+    /// write it, in the prefix that axis would choose, and its unit after it (`5 mm`, `20 mm`).
+    let private contourTexts (u: U<1>) (format: TickFormat) (levels: float[]) : string[] =
+        let finite = levels |> Array.filter (fun v -> not (System.Double.IsNaN v || System.Double.IsInfinity v))
+
+        if finite.Length = 0 then
+            Array.create levels.Length ""
+        else
+            let lo, hi = Array.min finite, Array.max finite
+            let scale = Erase.packScale (Scale.linear u (lo * 1.0<1>, (if hi > lo then hi else lo + 1.0) * 1.0<1>))
+            let spec = Axes.specTicked (TicksAt finite) MinorOff format None Unicode 5 (Some "") AxisRight scale
+
+            levels
+            |> Array.map (fun v ->
+                match spec.Ticks |> Array.tryFind (fun t -> abs (t.Value - v / Prefix.factor spec.Prefix) <= 1e-9 * max 1.0 (abs t.Value)) with
+                | None -> ""
+                | Some t ->
+                    if System.String.IsNullOrEmpty spec.UnitText then t.Label else t.Label + " " + spec.UnitText)
+
+    let private relabel (u: U<1>) (format: TickFormat) (fig: Figure) =
+        mapLastLayer
+            (fun l ->
+                match l.Geom with
+                | GeomField(f, FieldContours levels)
+                | GeomField(f, FieldContoursLabelled(levels, _)) ->
+                    { l with Geom = GeomField(f, FieldContoursLabelled(levels, { Texts = contourTexts u format levels; Unit = u; Format = format })) }
+                | _ -> invalidArg "fig" "Marey: contour labels go on contour lines, and the last layer is not contours.")
+            fig
+
+    /// **Label the last layer's contour lines** (matplotlib's `clabel(inline=True)`): each line long
+    /// enough to carry one gets its level on its straightest stretch, kept upright and clear of
+    /// the plot's edge and of the other labels, and the lines are cut under every label. The
+    /// level is written in `u`, with the prefix an axis over the levels would take: `5 mm`.
+    let internal withContourLabelsIn (u: IUnit) (fig: Figure) : Figure = relabel (U.erase u) FormatAuto fig
+
+    /// How the last layer's contour labels write their numbers (`FormatFixed 1`), in the unit
+    /// they were labelled in.
+    let withContourLabelFormat (format: TickFormat) (fig: Figure) : Figure =
+        let unit =
+            if fig.Panels.Length = 0 then
+                U.unspecified
+            else
+                fig.Panels.[lastPanel fig].Layers
+                |> Array.tryLast
+                |> Option.bind (fun l ->
+                    match l.Geom with
+                    | GeomField(_, FieldContoursLabelled(_, labels)) -> Some labels.Unit
+                    | _ -> None)
+                |> Option.defaultValue U.unspecified
+
+        relabel unit format fig
+
     /// Whether the last panel's colorbar draws a triangle at an end: `ColorExtend.Auto` (where
     /// the data is clipped, the default), `Neither`, `Min`, `Max` or `Both`.
     let withColorExtend (extend: ColorExtend) (fig: Figure) : Figure =

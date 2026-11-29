@@ -1120,3 +1120,108 @@ module Hatching =
         Assert.True((clips s).Length >= 3)
         let legend = textsUnder (fun sem -> sem.Role = RoleLegend) s
         Assert.Equal<string[]>([| "a"; "b"; "c" |], legend)
+
+// ---- Gate 10: contour labels ------------------------------------------------------------------
+
+module ContourLabels =
+
+    let private xs = Grid.linear -1.0<m> 1.0<m> 61
+    let private g = ScalarGrid.sample xs xs (fun x y -> 0.03 * exp (-(float x * float x + float y * float y) / 0.4) * 1.0<m>)
+
+    let private labelled () =
+        Field.contoursAt [ 0.005<m>; 0.01<m>; 0.02<m>; 0.025<m> ] U.metre U.metre g |> Field.withContourLabels U.metre
+
+    /// The label runs and the contour paths, both in the plot's px (y down).
+    let private parts (fig: Figure) =
+        let m = TextMeasure.approx
+        let view = (Chart.panelsIn m (Chart.arrangeFor m extent fig) fig).[0]
+        let s = scene fig
+        // A field's marks are in its panel's own space, the plot rectangle.
+        let w, h = float (view.Plot.X1 - view.Plot.X0), float (view.Plot.Y1 - view.Plot.Y0)
+        let toPx (p: Vec2<nd>) = float view.Plot.X0 + float p.X * w, float view.Plot.Y0 + (1.0 - float p.Y) * h
+        let runs = collect (function Text r when r.Text.EndsWith " mm" -> Some r | _ -> None) s
+
+        // The contours, in the foreground; not the gridlines, which run under everything.
+        let lines =
+            collect
+                (function
+                | Path(segs, Some st, None, _) when st.Paint = Solid Theme.initial.Foreground ->
+                    // One polyline per `MoveTo`: a cut line is several.
+                    let runs = ResizeArray<ResizeArray<float * float>>()
+
+                    for seg in segs do
+                        match seg with
+                        | MoveTo p ->
+                            runs.Add(ResizeArray())
+                            runs.[runs.Count - 1].Add(toPx p)
+                        | LineTo p -> runs.[runs.Count - 1].Add(toPx p)
+                        | _ -> ()
+
+                    Some(runs |> Seq.map (fun r -> r.ToArray()) |> Seq.toList)
+                | _ -> None)
+                s
+            |> List.concat
+
+        view, runs, lines, toPx
+
+    /// Q3: the levels are written in millimetres, one label per closed line.
+    [<Fact>]
+    let ``contour labels are written in the levels' unit and prefix`` () =
+        let _, runs, _, _ = parts (labelled ())
+        let texts = runs |> List.map (fun r -> r.Text) |> List.sort
+        Assert.Equal<string list>([ "10 mm"; "20 mm"; "25 mm"; "5 mm" ], texts)
+
+    /// No two labels closer than a label's width, and no contour drawn inside a label's box.
+    ///
+    /// **Break:** skip the cut; the lines run through the labels.
+    [<Fact>]
+    let ``no line is drawn through a label`` () =
+        let _, runs, lines, toPx = parts (labelled ())
+        let m = TextMeasure.approx
+
+        let boxes =
+            runs
+            |> List.map (fun r ->
+                let cx, cy = toPx r.At
+                let metrics = m.Measure r.Font r.Text
+                let a = float r.Rotation
+                // Along the text and across it, y down.
+                cx, cy, cos a, -(sin a), float metrics.Advance / 2.0, float (metrics.Ascent + metrics.Descent) / 2.0)
+
+        for (ax, ay, _, _, ha, _) in boxes do
+            for (bx, by, _, _, hb, _) in boxes do
+                if (ax, ay) <> (bx, by) then
+                    Assert.True(sqrt ((ax - bx) ** 2.0 + (ay - by) ** 2.0) >= ha + hb, "two labels overlap")
+
+        let inside (x: float) (y: float) =
+            boxes
+            |> List.exists (fun (cx, cy, ux, uy, hl, hh) ->
+                let dx, dy = x - cx, y - cy
+                abs (dx * ux + dy * uy) < hl - 0.5 && abs (-dx * uy + dy * ux) < hh - 0.5)
+
+        // Every line, sampled every half pixel.
+        for line in lines do
+            for k in 0 .. line.Length - 2 do
+                let (x0, y0), (x1, y1) = line.[k], line.[k + 1]
+                let n = max 1 (int (sqrt ((x1 - x0) ** 2.0 + (y1 - y0) ** 2.0) * 2.0))
+
+                for j in 0..n do
+                    let t = float j / float n
+                    let x, y = x0 + (x1 - x0) * t, y0 + (y1 - y0) * t
+                    Assert.False(inside x y, sprintf "a line runs through a label at %.2f, %.2f" x y)
+
+    /// Every label stands inside the plot, upright.
+    [<Fact>]
+    let ``labels stand inside the plot, upright`` () =
+        let view, runs, _, toPx = parts (labelled ())
+
+        for r in runs do
+            let x, y = toPx r.At
+            Assert.True(x > float view.Plot.X0 && x < float view.Plot.X1 && y > float view.Plot.Y0 && y < float view.Plot.Y1)
+            Assert.True(abs (float r.Rotation) <= System.Math.PI / 2.0 + 1e-9)
+
+    /// A stated format writes the numbers its way, in the same unit.
+    [<Fact>]
+    let ``a label format writes the numbers its way`` () =
+        let _, runs, _, _ = parts (labelled () |> Field.withContourLabelFormat (FormatFixed 1))
+        Assert.Contains("5.0 mm", runs |> List.map (fun r -> r.Text))

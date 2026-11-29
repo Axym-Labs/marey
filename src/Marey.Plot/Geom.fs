@@ -718,6 +718,8 @@ module Geom =
                 levels
                 field
         | FieldBands levels -> FieldMarks.bands mapPt st.FillOpacity colourOf levels field
+        | FieldContoursLabelled(levels, labels) ->
+            FieldMarks.contoursLabelled mapPt measurer plotSize stroke st.Font colourOf levels labels field
 
     let private strokeOf (st: GeomStyle) =
         { Paint = Solid(Color.withAlpha (st.Color.A * st.Opacity) st.Color)
@@ -1748,6 +1750,7 @@ module Geom =
         // Contour lines are lines; a heatmap and its bands are areas of colour. A field layer is
         // usually unnamed and so absent from the legend — its colour is the colorbar's to explain.
         | GeomField(_, FieldContours _)
+        | GeomField(_, FieldContoursLabelled _)
         | GeomField(_, FieldQuiver _)
         | GeomField(_, FieldDirections)
         | GeomField(_, FieldStreamlines _) -> LegendLine st.Dash

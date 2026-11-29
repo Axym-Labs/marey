@@ -124,6 +124,10 @@ namespace Marey
 
         val jacobian: g: VectorGrid<'x,'y,'u,'w> -> Jacobian<'x,'y,'u,'w>
 
+        val withContourLabels: fig: Figure -> Figure
+
+        val withContourLabelFormat: format: TickFormat -> fig: Figure -> Figure
+
         [<Literal>]
         val DefaultSeparation: float = 16
 
@@ -303,6 +307,12 @@ namespace Marey
                              System.Runtime.InteropServices.DefaultParameterValue
                              ((null :> obj))>] yUnit: IUnit -> Figure
 
+        static member
+          WithContourLabels: [<System.Runtime.InteropServices.Optional;
+                               System.Runtime.InteropServices.DefaultParameterValue
+                               ((null :> obj))>] valueUnit: IUnit ->
+                               (Figure -> Figure)
+
 namespace Marey
 
     [<RequireQualifiedAccess>]
@@ -430,6 +440,9 @@ namespace Marey.UnitsOfMeasure
             uy: Marey.U<'y> ->
             uv: Marey.U<'v> -> g: Marey.ScalarGrid<'x,'y,'v> -> Marey.Figure
 
+        val withContourLabels:
+          uv: Marey.U<'v> -> fig: Marey.Figure -> Marey.Figure
+
         val contoursAt:
           levels: float<'v> seq ->
             ux: Marey.U<'x> ->
@@ -498,6 +511,11 @@ namespace Marey.UnitsOfMeasure
           ux: Marey.U<'x> ->
             uy: Marey.U<'y> ->
             uv: Marey.U<'v> -> g: Marey.VectorGrid<'x,'y,'v,'v> -> Marey.Figure
+
+        [<System.Obsolete
+          ("Marey.UnitsOfMeasure is open, so this takes the values' witness: Field.withContourLabels. Field.WithContourLabels(…) is the unit-optional spelling, for code that does not open this namespace.",
+           true)>]
+        val WithContourLabels: obj -> Marey.Figure
 
         [<System.Obsolete
           ("Marey.UnitsOfMeasure is open, so this takes a witness per unit: Field.heatmapWith. Field.HeatmapWith(…) is the unit-optional spelling, for code that does not open this namespace.",

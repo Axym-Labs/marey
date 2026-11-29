@@ -414,6 +414,8 @@ namespace Marey
 
         | FieldLic of LicOptions
 
+        | FieldContoursLabelled of levels: float array * labels: ContourLabels
+
     and LicOptions =
         {
 
@@ -422,6 +424,13 @@ namespace Marey
           Oversample: int
 
           Seed: uint64
+        }
+
+    and ContourLabels =
+        {
+          Texts: string array
+          Unit: U<1>
+          Format: TickFormat
         }
 
     and QuiverKey =
@@ -1216,6 +1225,8 @@ namespace Marey
         val shareColor: fig: Figure -> Figure
 
         val withColorbarProportional: fig: Figure -> Figure
+
+        val withContourLabelFormat: format: TickFormat -> fig: Figure -> Figure
 
         val withColorExtend: extend: ColorExtend -> fig: Figure -> Figure
 
@@ -3212,6 +3223,19 @@ namespace Marey.CSharp
         [<System.Runtime.CompilerServices.Extension>]
         static member
           WithColorbarProportional: fig: Marey.Figure -> Marey.Figure
+
+        [<System.Runtime.CompilerServices.Extension>]
+        static member
+          WithContourLabelFormat: fig: Marey.Figure * format: Marey.TickFormat ->
+                                    Marey.Figure
+
+        [<System.Runtime.CompilerServices.Extension>]
+        static member
+          WithContourLabels: fig: Marey.Figure *
+                             [<System.Runtime.InteropServices.Optional;
+                               System.Runtime.InteropServices.DefaultParameterValue
+                               ((null :> obj))>] unit: Marey.IUnit ->
+                               Marey.Figure
 
         [<System.Runtime.CompilerServices.Extension>]
         static member
