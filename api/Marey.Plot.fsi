@@ -501,6 +501,8 @@ namespace Marey
 
         | GeomBar of baseline: float<'p> * widthFraction: float
 
+        | GeomBarOn of baselines: float<'p> array * width: float
+
         | GeomErrorY of low: float<'p> array * high: float<'p> array
 
         | GeomErrorX of low: float<'p> array * high: float<'p> array
@@ -1017,16 +1019,35 @@ namespace Marey
         [<RequireQualifiedAccess>]
         module Category =
 
+            [<Literal>]
+            val GroupWidth: float = 0.8
+
             val count: keys: 'k seq -> Figure when 'k: equality
 
         [<AbstractClass; Sealed; Class>]
         type Category =
 
             static member
+              AddErrorbarsBy: keys: 'k seq * groups: 'g seq * values: float seq *
+                              errors: float seq *
+                              [<System.Runtime.InteropServices.Optional;
+                                System.Runtime.InteropServices.DefaultParameterValue
+                                ((null :> obj))>] yUnit: IUnit ->
+                                (Figure -> Figure)
+                                when 'k: equality and 'g: equality
+
+            static member
               Bar: keys: 'k seq * values: float seq *
                    [<System.Runtime.InteropServices.Optional;
                      System.Runtime.InteropServices.DefaultParameterValue
                      ((null :> obj))>] yUnit: IUnit -> Figure when 'k: equality
+
+            static member
+              BarsBy: keys: 'k seq * groups: 'g seq * values: float seq *
+                      [<System.Runtime.InteropServices.Optional;
+                        System.Runtime.InteropServices.DefaultParameterValue
+                        ((null :> obj))>] yUnit: IUnit -> Figure
+                        when 'k: equality and 'g: equality
 
             static member
               Boxplot: keys: 'k seq * values: float seq *
@@ -1048,6 +1069,13 @@ namespace Marey
                         System.Runtime.InteropServices.DefaultParameterValue
                         ((null :> obj))>] yUnit: IUnit ->
                         Levels<'k> * Series<1,1> when 'k: equality
+
+            static member
+              StackedBy: keys: 'k seq * groups: 'g seq * values: float seq *
+                         [<System.Runtime.InteropServices.Optional;
+                           System.Runtime.InteropServices.DefaultParameterValue
+                           ((null :> obj))>] yUnit: IUnit -> Figure
+                           when 'k: equality and 'g: equality
 
             static member
               Violin: keys: 'k seq * values: float seq *
@@ -1232,6 +1260,10 @@ namespace Marey
         val withFigureLegend: placement: FigureLegend -> fig: Figure -> Figure
 
         val withCoord: c: Coord -> fig: Figure -> Figure
+
+        val horizontal: fig: Figure -> Figure
+
+        val addBarLabels: format: TickFormat -> fig: Figure -> Figure
 
         val withPanelTitle: t: string -> fig: Figure -> Figure
 
@@ -1565,6 +1597,15 @@ namespace Marey
                       [<System.Runtime.InteropServices.Optional;
                         System.Runtime.InteropServices.DefaultParameterValue
                         ((null :> obj))>] unit: IUnit -> (Figure -> Figure)
+
+        static member
+          StackArea: x: float seq * series: (string * float seq) seq *
+                     [<System.Runtime.InteropServices.Optional;
+                       System.Runtime.InteropServices.DefaultParameterValue
+                       ((null :> obj))>] xUnit: IUnit *
+                     [<System.Runtime.InteropServices.Optional;
+                       System.Runtime.InteropServices.DefaultParameterValue
+                       ((null :> obj))>] yUnit: IUnit -> Figure
 
         static member
           Step: x: float seq * y: float seq *
@@ -2092,6 +2133,15 @@ namespace Marey.UnitsOfMeasure
 
         val area: x: Marey.Q<'ux> -> y: Marey.Q<'uy> -> Marey.Figure
 
+        val stackAreaIn:
+          ux: Marey.U<'ux> ->
+            uy: Marey.U<'uy> ->
+            x: float<'ux> seq ->
+            series: (string * float<'uy> seq) seq -> Marey.Figure
+
+        val stackArea:
+          x: Marey.Q<'ux> -> series: (string * Marey.Q<'uy>) seq -> Marey.Figure
+
         val barIn:
           ux: Marey.U<'ux> ->
             uy: Marey.U<'uy> ->
@@ -2547,6 +2597,11 @@ namespace Marey.UnitsOfMeasure
         val Area: obj -> Marey.Figure
 
         [<System.Obsolete
+          ("Marey.UnitsOfMeasure is open, so a chart takes a witness per axis: Chart.stackArea. Chart.StackArea(…) is the unit-optional spelling, for code that does not open this namespace.",
+           true)>]
+        val StackArea: obj -> Marey.Figure
+
+        [<System.Obsolete
           ("Marey.UnitsOfMeasure is open, so a chart takes a witness per axis: Chart.bar. Chart.Bar(…) is the unit-optional spelling, for code that does not open this namespace.",
            true)>]
         val Bar: obj -> Marey.Figure
@@ -2721,6 +2776,36 @@ namespace Marey.UnitsOfMeasure
               keys: 'k seq -> values: Marey.Q<'uy> -> Marey.Figure
                 when 'k: equality
 
+            val barsByIn:
+              uy: Marey.U<'uy> ->
+                keys: 'k seq ->
+                groups: 'g seq -> values: float<'uy> seq -> Marey.Figure
+                when 'k: equality and 'g: equality
+
+            val barsBy:
+              keys: 'k seq ->
+                groups: 'g seq -> values: Marey.Q<'uy> -> Marey.Figure
+                when 'k: equality and 'g: equality
+
+            val stackedByIn:
+              uy: Marey.U<'uy> ->
+                keys: 'k seq ->
+                groups: 'g seq -> values: float<'uy> seq -> Marey.Figure
+                when 'k: equality and 'g: equality
+
+            val stackedBy:
+              keys: 'k seq ->
+                groups: 'g seq -> values: Marey.Q<'uy> -> Marey.Figure
+                when 'k: equality and 'g: equality
+
+            val addErrorbarsByIn:
+              uy: Marey.U<'uy> ->
+                keys: 'k seq ->
+                groups: 'g seq ->
+                values: float<'uy> seq ->
+                errors: float<'uy> seq -> fig: Marey.Figure -> Marey.Figure
+                when 'k: equality and 'g: equality
+
             val scatterIn:
               uy: Marey.U<'uy> ->
                 keys: 'k seq -> values: float<'uy> seq -> Marey.Figure
@@ -2757,6 +2842,21 @@ namespace Marey.UnitsOfMeasure
               ("Marey.UnitsOfMeasure is open, so a categorical chart takes the values' witness: Chart.Category.bar. Chart.Category.Bar(…) is the unit-optional spelling, for code that does not open this namespace.",
                true)>]
             val Bar: obj -> Marey.Figure
+
+            [<System.Obsolete
+              ("Marey.UnitsOfMeasure is open, so the values take a witness: Chart.Category.barsBy. Chart.Category.BarsBy(…) is the unit-optional spelling, for code that does not open this namespace.",
+               true)>]
+            val BarsBy: obj -> Marey.Figure
+
+            [<System.Obsolete
+              ("Marey.UnitsOfMeasure is open, so the values take a witness: Chart.Category.stackedBy. Chart.Category.StackedBy(…) is the unit-optional spelling, for code that does not open this namespace.",
+               true)>]
+            val StackedBy: obj -> Marey.Figure
+
+            [<System.Obsolete
+              ("Marey.UnitsOfMeasure is open, so the values take a witness: Chart.Category.addErrorbarsByIn. Chart.Category.AddErrorbarsBy(…) is the unit-optional spelling, for code that does not open this namespace.",
+               true)>]
+            val AddErrorbarsBy: obj -> Marey.Figure
 
             [<System.Obsolete
               ("Marey.UnitsOfMeasure is open, so a categorical chart takes the values' witness: Chart.Category.scatter. Chart.Category.Scatter(…) is the unit-optional spelling, for code that does not open this namespace.",
@@ -2796,6 +2896,23 @@ namespace Marey.CSharp
         static member Add: fig: Marey.Figure * top: Marey.Figure -> Marey.Figure
 
         [<System.Runtime.CompilerServices.Extension>]
+        static member AddBarLabels: fig: Marey.Figure -> Marey.Figure
+
+        [<System.Runtime.CompilerServices.Extension>]
+        static member
+          AddBarLabels: fig: Marey.Figure * format: Marey.TickFormat ->
+                          Marey.Figure
+
+        [<System.Runtime.CompilerServices.Extension>]
+        static member
+          AddErrorbarsBy: fig: Marey.Figure * keys: 'k seq * groups: 'g seq *
+                          values: float seq * errors: float seq *
+                          [<System.Runtime.InteropServices.Optional;
+                            System.Runtime.InteropServices.DefaultParameterValue
+                            ((null :> obj))>] yUnit: Marey.IUnit -> Marey.Figure
+                            when 'k: equality and 'g: equality
+
+        [<System.Runtime.CompilerServices.Extension>]
         static member
           AddLabels: fig: Marey.Figure * labels: string seq -> Marey.Figure
 
@@ -2826,6 +2943,9 @@ namespace Marey.CSharp
                        [<System.Runtime.InteropServices.Optional;
                          System.Runtime.InteropServices.DefaultParameterValue
                          ((null :> obj))>] unit: Marey.IUnit -> Marey.Figure
+
+        [<System.Runtime.CompilerServices.Extension>]
+        static member Horizontal: fig: Marey.Figure -> Marey.Figure
 
         [<System.Runtime.CompilerServices.Extension>]
         static member
@@ -3424,6 +3544,13 @@ namespace Marey.CSharp
                  when 'k: equality
 
         static member
+          BarsBy: keys: 'k seq * groups: 'g seq * values: float seq *
+                  [<System.Runtime.InteropServices.Optional;
+                    System.Runtime.InteropServices.DefaultParameterValue
+                    ((null :> obj))>] yUnit: Marey.IUnit -> Marey.Figure
+                    when 'k: equality and 'g: equality
+
+        static member
           Boxplot: keys: 'k seq * values: float seq *
                    [<System.Runtime.InteropServices.Optional;
                      System.Runtime.InteropServices.DefaultParameterValue
@@ -3438,6 +3565,13 @@ namespace Marey.CSharp
                      System.Runtime.InteropServices.DefaultParameterValue
                      ((null :> obj))>] yUnit: Marey.IUnit -> Marey.Figure
                      when 'k: equality
+
+        static member
+          StackedBy: keys: 'k seq * groups: 'g seq * values: float seq *
+                     [<System.Runtime.InteropServices.Optional;
+                       System.Runtime.InteropServices.DefaultParameterValue
+                       ((null :> obj))>] yUnit: Marey.IUnit -> Marey.Figure
+                       when 'k: equality and 'g: equality
 
         static member
           Violin: keys: 'k seq * values: float seq *

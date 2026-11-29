@@ -78,6 +78,29 @@ type FigureExtensions =
     static member WithHollow(fig: Figure) = Chart.withHollow fig
 
     [<Extension>]
+    static member Horizontal(fig: Figure) = Chart.horizontal fig
+
+    /// Each bar's value written by it, in each value's own decimals.
+    [<Extension>]
+    static member AddBarLabels(fig: Figure) = Chart.addBarLabels FormatAuto fig
+
+    /// Each bar's value written by it, as `format` writes it.
+    [<Extension>]
+    static member AddBarLabels(fig: Figure, format: TickFormat) = Chart.addBarLabels format fig
+
+    [<Extension>]
+    static member AddErrorbarsBy
+        (
+            fig: Figure,
+            keys: seq<'k>,
+            groups: seq<'g>,
+            values: seq<float>,
+            errors: seq<float>,
+            [<Optional; DefaultParameterValue(null: IUnit)>] yUnit: IUnit
+        ) =
+        Chart.Category.AddErrorbarsBy(keys, groups, values, errors, yUnit) fig
+
+    [<Extension>]
     static member WithDomainIncluded(fig: Figure) = Chart.withDomainIncluded fig
 
     [<Extension>]
@@ -543,6 +566,14 @@ type Category =
 
     static member Violin(keys: seq<'k>, values: seq<float>, [<Optional; DefaultParameterValue(null: IUnit)>] yUnit: IUnit) =
         Chart.Category.Violin(keys, values, yUnit)
+
+    /// Grouped bars: a bar per (key, group), the groups side by side in the key's band.
+    static member BarsBy(keys: seq<'k>, groups: seq<'g>, values: seq<float>, [<Optional; DefaultParameterValue(null: IUnit)>] yUnit: IUnit) =
+        Chart.Category.BarsBy(keys, groups, values, yUnit)
+
+    /// Stacked bars: a bar per key, its groups' parts on top of each other.
+    static member StackedBy(keys: seq<'k>, groups: seq<'g>, values: seq<float>, [<Optional; DefaultParameterValue(null: IUnit)>] yUnit: IUnit) =
+        Chart.Category.StackedBy(keys, groups, values, yUnit)
 
     /// One bar per key, as tall as the number of rows with that key.
     static member Count(keys: seq<'k>) = Chart.Category.count keys

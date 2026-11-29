@@ -881,3 +881,126 @@ module Marks =
         Assert.True(batches.Length >= 2)
         Assert.True(batches |> List.forall (fun b -> b.Fill.IsNone && b.Stroke.IsSome))
         Assert.True(batches |> List.forall (fun b -> b.Shape = MarkPentagon))
+
+// ---- Gate 8: grouped, stacked and horizontal bars; bar labels -------------------------------------
+
+module Bars =
+
+    /// Every filled closed path in the scene with its fill colour: the bars, the swatches.
+    let private rects (node: Node) =
+        collect
+            (function
+            // Outlined: the bars, not the legend's swatches.
+            | Path(segs, Some _, Some(Solid c), _) when segs |> Array.exists (function ClosePath -> true | _ -> false) ->
+                let pts = segs |> Array.choose (function MoveTo p | LineTo p -> Some p | _ -> None)
+                let n = pts.Length / 4
+
+                Some(
+                    c,
+                    [| for k in 0 .. n - 1 do
+                           let q = pts.[4 * k .. 4 * k + 3]
+                           let xs = q |> Array.map (fun p -> float p.X)
+                           let ys = q |> Array.map (fun p -> float p.Y)
+                           yield (Array.min xs + Array.max xs) / 2.0, Array.min ys, Array.max ys |]
+                )
+            | _ -> None)
+            node
+
+    let private view (fig: Figure) =
+        let m = TextMeasure.approx
+        (Chart.panelsIn m (Chart.arrangeFor m extent fig) fig).[0]
+
+    let private keys = [| "Si"; "Si"; "Ge"; "Ge"; "GaAs"; "GaAs" |]
+    let private groups = [| "300 K"; "77 K"; "300 K"; "77 K"; "300 K"; "77 K" |]
+    let private gaps = [| 1.12; 1.17; 0.66; 0.74; 1.42; 1.51 |] |> Array.map (fun v -> v * 1.0<J>)
+
+    /// The x centres of the bars a colour draws, sorted.
+    let private centres (colour: Color) (node: Node) =
+        rects node |> List.filter (fun (c, _) -> c = colour) |> List.collect (fun (_, bars) -> [ for (x, _, _) in bars -> x ]) |> List.sort
+
+    /// Q4: grouped bars side by side, and a missing (key, group) leaves its slot empty: the other
+    /// bars stand where they stood in the full figure.
+    ///
+    /// **Break:** compute the slot from the groups present at the key; Ge's 300 K bar moves to
+    /// the band's middle.
+    [<Fact>]
+    let ``a missing group leaves its slot empty`` () =
+        let full = Chart.Category.barsByIn U.joule keys groups gaps
+        let gapped = Chart.Category.barsByIn U.joule (Array.removeAt 3 keys) (Array.removeAt 3 groups) (Array.removeAt 3 gaps)
+        let s, s' = scene full, scene gapped
+        // The groups' colours, in the order their layers were drawn.
+        let colours = rects s |> List.map fst |> List.distinct
+        Assert.Equal(2, colours.Length)
+        let warm, cold = colours.[0], colours.[1]
+        Assert.Equal<float list>(centres warm s, centres warm s')
+        Assert.Equal(3, (centres cold s).Length)
+        Assert.Equal(2, (centres cold s').Length)
+        // The two groups are side by side, not on top of each other.
+        Assert.True(List.forall2 (fun a b -> b > a) (centres warm s) (centres cold s))
+
+    /// A stack reaches the y domain's top, and negative parts go down from zero.
+    ///
+    /// **Break:** take the y domain from the parts rather than the sums; the top is clipped.
+    [<Fact>]
+    let ``a stack is inside the y domain, negative parts below zero`` () =
+        let values = [| 3.0; 4.0; -2.0; 1.0; 2.0; -1.0 |] |> Array.map (fun v -> v * 1.0<J>)
+        let fig = Chart.Category.stackedByIn U.joule keys [| "a"; "b"; "c"; "a"; "b"; "c" |] values
+        let v = view fig
+        let lo, hi = v.Y.Domain
+        Assert.True(hi >= 7.0, sprintf "top %g" hi)
+        Assert.True(lo <= -2.0, sprintf "bottom %g" lo)
+
+    /// Stacked bars list their groups top-down in the legend.
+    [<Fact>]
+    let ``a stack's legend reads top-down`` () =
+        let fig = Chart.Category.stackedByIn U.joule [| "x"; "x"; "x" |] [| "bottom"; "middle"; "top" |] [| 1.0<J>; 1.0<J>; 1.0<J> |]
+        let labels = textsUnder (fun sem -> sem.Role = RoleLegend) (scene fig)
+        Assert.Equal<string[]>([| "top"; "middle"; "bottom" |], labels)
+
+    /// Q5: a horizontal bar panel titles its value axis by its quantity, and draws it along the
+    /// bottom.
+    [<Fact>]
+    let ``a horizontal panel titles its value axis by its quantity`` () =
+        let fig = Chart.Category.barIn U.second [| "a"; "bb" |] [| 1.0<s>; 2.0<s> |] |> Chart.horizontal
+        let bottom = textsUnder (isAxisOn "bottom") (scene fig)
+        Assert.Contains("t [s]", bottom)
+
+    /// Bar labels in the text colour, above a rising bar and below a falling one.
+    [<Fact>]
+    let ``bar labels are written in the text colour`` () =
+        let fig =
+            Chart.Category.barIn U.joule [| "a"; "b" |] [| 2.5<J>; -1.0<J> |]
+            |> Chart.addBarLabels (FormatFixed 1)
+
+        let runs = collect (function Text r -> Some r | _ -> None) (scene fig)
+        let labels = runs |> List.filter (fun r -> r.Text = "2.5" || r.Text = "-1.0")
+        Assert.Equal(2, labels.Length)
+        Assert.True(labels |> List.forall (fun r -> r.Paint = Solid Theme.initial.Foreground))
+        let up = labels |> List.find (fun r -> r.Text = "2.5")
+        let down = labels |> List.find (fun r -> r.Text = "-1.0")
+        Assert.Equal(BaselineAlphabetic, up.Baseline)
+        Assert.Equal(BaselineHanging, down.Baseline)
+
+    /// Grouped error bars stand on their bars' slots.
+    [<Fact>]
+    let ``grouped error bars stand on their bars`` () =
+        let errors = gaps |> Array.map (fun g -> g * 0.05)
+
+        let fig =
+            Chart.Category.barsByIn U.joule keys groups gaps
+            |> Chart.Category.addErrorbarsByIn U.joule keys groups gaps errors
+
+        let s = scene fig
+        let warm = rects s |> List.map fst |> List.head
+
+        let errorXs =
+            collect
+                (function
+                | Path(segs, Some st, None, _) when st.Paint = Solid Theme.initial.Foreground ->
+                    Some(segs |> Array.choose (function MoveTo p -> Some(float p.X) | _ -> None))
+                | _ -> None)
+                s
+            |> Array.concat
+
+        for x in centres warm s do
+            Assert.True(errorXs |> Array.exists (fun e -> abs (e - x) < 1e-6), sprintf "no error bar at %g among %A" x errorXs)

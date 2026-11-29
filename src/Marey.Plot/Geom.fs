@@ -145,6 +145,12 @@ type GeomOf<[<Measure>] 'p> =
     | GeomArea of baseline: float<'p>
     /// Bars from a baseline, width as a fraction of the median x spacing.
     | GeomBar of baseline: float<'p> * widthFraction: float
+    /// **Bars each from a baseline of its own**, as wide as `width` in the x axis's own numbers
+    /// (a band is 1 on a categorical axis): a stacked bar's parts, each starting where the part
+    /// below it ends, and a grouped bar's, a group's share of a band. The width is stated rather
+    /// than read off the points' spacing, so a group that lacks a key keeps its bars the width
+    /// of the others'.
+    | GeomBarOn of baselines: float<'p>[] * width: float
     /// Vertical error bars: low and high y, per point.
     | GeomErrorY of low: float<'p>[] * high: float<'p>[]
     /// Horizontal error bars: low and high x, per point.
@@ -558,6 +564,9 @@ module Geom =
         | GeomPoint -> GeomPoint
         | GeomArea baseline -> GeomArea(clampBaseline (fy baseline))
         | GeomBar(baseline, w) -> GeomBar(clampBaseline (fy baseline), w)
+        // The width is carried in x's numbers and turned into the panel's by x's own projection,
+        // which is linear on the axes a bar stands on.
+        | GeomBarOn(baselines, w) -> GeomBarOn(baselines |> Array.map (fun b -> clampBaseline (fy b)), float (fx w - fx 0.0))
         | GeomErrorY(low, high) -> GeomErrorY(Array.map fy low, Array.map fy high)
         | GeomErrorX(low, high) -> GeomErrorX(Array.map fx low, Array.map fx high)
         | GeomStep align -> GeomStep align
@@ -1135,6 +1144,39 @@ module Geom =
                     let outline, fill = paintsOf st (Some { stroke with Width = stroke.Width * 0.6 }) (fillOf st)
                     Path(segs, outline, fill, NonZero)
 
+            | GeomBarOn(baselines, width) ->
+                let half = abs width * 0.5
+
+                let segs =
+                    [| for i in 0 .. pts.Length - 1 do
+                           let p = pts.[i]
+                           let k = row i
+
+                           if finite p && k < baselines.Length && finiteNum (float baselines.[k]) then
+                               let x0 = p.X - nd half
+                               let x1 = p.X + nd half
+                               let b = baselines.[k]
+
+                               let corners =
+                                   [| { X = x0; Y = b }
+                                      { X = x1; Y = b }
+                                      { X = x1; Y = p.Y }
+                                      { X = x0; Y = p.Y } |]
+
+                               let w = if Coord.isIdentity coord then corners else Array.map coord.ToPanel corners
+
+                               yield MoveTo w.[0]
+                               yield LineTo w.[1]
+                               yield LineTo w.[2]
+                               yield LineTo w.[3]
+                               yield ClosePath |]
+
+                if segs.Length = 0 then
+                    Scene.empty
+                else
+                    let outline, fill = paintsOf st (Some { stroke with Width = stroke.Width * 0.6 }) (fillOf st)
+                    Path(segs, outline, fill, NonZero)
+
             // The textbook example of a compiled geom: three line segments per point in one `Path`.
             | GeomErrorY(low, high) ->
                 let capHalf =
@@ -1597,6 +1639,7 @@ module Geom =
                 | GeomBar _
                 | GeomBox _
                 | GeomViolin _ -> Some(medianSpacing all)
+                | GeomBarOn _
                 | GeomLine
                 | GeomPoint
                 | GeomArea _
@@ -1652,6 +1695,7 @@ module Geom =
         | GeomSegment _ -> LegendLine st.Dash
         | GeomArea _
         | GeomBar _
+        | GeomBarOn _
         | GeomRibbon _
         | GeomRect _
         | GeomPolygon _
