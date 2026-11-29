@@ -75,6 +75,14 @@ and reported when missing; Marey does not require a version of them.
   drawn and are counted on the panel. `withXAsinh` and `withYAsinh` (`ScaleKind.Asinh`) for signed
   data over decades, linear near zero and smooth where symlog has a kink, ticked at zero and ±10ᵏ.
   C#: `.WithYLogit()`, `.WithYAsinh(1.0)`.
+- **Rasterised layers in vector output.** `Chart.withRasterized dpi` (`Layer.Rasterize`) draws a
+  layer as one image inside a vector figure, as matplotlib's `rasterized=True` does: 10⁵
+  translucent points are 1.1 MB of PDF, not 16.3 MB, with the axes and text still text. The Skia
+  backend's PDF does it; `SkiaBackend.rasterizeMarked` does it for an SVG or TikZ figure in .NET.
+  Elsewhere, under Fable included, the layer stays vector. C#: `.WithRasterized(300)`.
+- **EPS.** `SkiaBackend.renderEps` and `renderEpsToFile` convert the PDF with Ghostscript, or
+  `pdftops` without it (`Eps.ofPdf` in `Marey.Toolchain`); with neither on `PATH` the error names
+  both. Fonts stay embedded; transparency is flattened. C#: `EpsRenderer.Render`.
 - `examples/lab-log.fsx`: four days of a lab's log across the change to summer time, with a second
   y axis, elapsed hours along the top and a zoom onto one day.
 

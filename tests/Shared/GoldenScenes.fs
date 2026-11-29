@@ -1410,6 +1410,38 @@ module Time =
         |> Chart.withYLabel "I"
         |> Chart.withTitle "Signed current"
 
+/// A dense layer drawn as one image inside a vector figure: through the Skia pass in .NET, and
+/// as vectors under Fable, which has no rasteriser; the canvas log and the wire hold the latter.
+module Rasterized =
+
+    let surface: Extent<px> = { Width = 320.0<px>; Height = 200.0<px> }
+
+    /// A triangle wave between -1 and 1 of the given period: exact decimals, no `sin`.
+    let private wave (period: int) (i: int) =
+        let k = i % period
+        let half = float period / 2.0
+        if float k < half then -1.0 + 2.0 * float k / half else 3.0 - 2.0 * float k / half
+
+    let figure: Figure =
+        let xs = Array.init 400 (fun i -> wave 97 i * 1.0<m>)
+        let ys = Array.init 400 (fun i -> (0.5 * wave 97 i + 0.6 * wave 31 (7 * i)) * 1.0<m>)
+
+        Chart.scatterIn U.metre U.metre xs ys
+        |> Chart.withOpacity 0.4
+        |> Chart.withRasterized 48.0
+        |> Chart.withName "dense"
+        |> Chart.addLineIn U.metre U.metre [| -1.0<m>; 1.0<m> |] [| -0.5<m>; 0.5<m> |]
+        |> Chart.withName "trend"
+        |> Chart.withTitle "One layer as an image"
+
+#if !FABLE_COMPILER
+    /// The SVG through the pass, unantialiased so the pixels are Skia's rasteriser's coverage rule
+    /// and nothing finer.
+    let svg () =
+        let options = { SkiaOptions.Default with Antialias = false }
+        Chart.render (fun e n -> SvgBackend.render e (SkiaBackend.rasterizeMarkedWith options e n)) surface figure
+#endif
+
 /// Every SVG baseline, by file name without the extension, and how to render it.
 /// Every golden's scene, the figures compiled against a measurer: what a backend other than SVG
 /// draws (the GPU's gate 6, the canvas's gate 13).
@@ -1448,7 +1480,8 @@ let scenesWith (m: ITextMeasurer) : (string * Extent<px> * Node) list =
         fig "figure-time-years" Time.yearsSurface Time.yearsFigure
         fig "figure-time-sub-second" Time.surface Time.subSecondFigure
         fig "figure-logit" Time.surface Time.logitFigure
-        fig "figure-asinh" Time.asinhSurface Time.asinhFigure ]
+        fig "figure-asinh" Time.asinhSurface Time.asinhFigure
+        fig "figure-rasterized" Rasterized.surface Rasterized.figure ]
 
 let svg: (string * (unit -> string)) list =
     let wide = Chart.size 480.0 300.0
@@ -1486,3 +1519,6 @@ let svg: (string * (unit -> string)) list =
         "figure-time-sub-second", figureAt Time.surface Time.subSecondFigure
         "figure-logit", figureAt Time.surface Time.logitFigure
         "figure-asinh", figureAt Time.asinhSurface Time.asinhFigure ]
+#if !FABLE_COMPILER
+    @ [ "figure-rasterized", Rasterized.svg ]
+#endif

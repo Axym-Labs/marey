@@ -356,6 +356,10 @@ type FigureExtensions =
     [<Extension>]
     static member WithTopAxisTime(fig: Figure, zone: Marey.TimeZone, start: DateTime) = Chart.withTopAxisTime zone start fig
 
+    /// Draw the last layer as one image at `dpi` dots per inch: `fig.WithRasterized(300)`.
+    [<Extension>]
+    static member WithRasterized(fig: Figure, dpi: float) = Chart.withRasterized dpi fig
+
     /// The x axis as a logit axis, for probabilities.
     [<Extension>]
     static member WithXLogit(fig: Figure) = Chart.withXLogit fig

@@ -248,6 +248,21 @@ public class Surface
         Assert.Contains("tikzpicture", File.ReadAllText(Path.Combine(dir.FullName, "f.tex")));
         Assert.Equal(new byte[] { 0x89, (byte)'P', (byte)'N', (byte)'G' }, File.ReadAllBytes(Path.Combine(dir.FullName, "f.png")).Take(4));
         Assert.Equal("%PDF", System.Text.Encoding.ASCII.GetString(File.ReadAllBytes(Path.Combine(dir.FullName, "f.pdf")), 0, 4));
+
+        // A dense layer as one image in the PDF; EPS where Ghostscript or pdftops is installed.
+        fig.WithRasterized(150).Save(PdfRenderer.Render, Path.Combine(dir.FullName, "r.pdf"), 400, 300);
+        Assert.Contains("/Subtype /Image", System.Text.Encoding.Latin1.GetString(File.ReadAllBytes(Path.Combine(dir.FullName, "r.pdf"))));
+
+        try
+        {
+            fig.Save(EpsRenderer.Render, Path.Combine(dir.FullName, "f.eps"), 400, 300);
+            Assert.StartsWith("%!PS-Adobe", File.ReadAllText(Path.Combine(dir.FullName, "f.eps")));
+        }
+        catch (Exception e) when (e.Message.Contains("not found on PATH"))
+        {
+            Console.WriteLine("SKIPPED: " + e.Message);
+        }
+
         dir.Delete(true);
     }
 

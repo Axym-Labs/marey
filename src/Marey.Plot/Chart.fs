@@ -110,7 +110,8 @@ module Chart =
           Addressed = [||]
           RowKeys = [||]
           InDomain = (true, true)
-          SecondaryY = false }
+          SecondaryY = false
+          Rasterize = None }
 
     // ---- Constructors ------------------------------------------------------------------------
 
@@ -439,7 +440,8 @@ module Chart =
         { layerOf "" theme i (GeomRule rule) data with
             Style = Geom.ruleStyle theme rule
             InDomain = (false, false)
-            SecondaryY = false }
+            SecondaryY = false
+            Rasterize = None }
 
     let private ruleFigure (rule: RuleSpec<1>) (s: Series<'ux, 'uy>) : Figure =
         figureOf [| ruleLayer Theme.initial 0 rule (Erase.packSeries s) |]
@@ -919,6 +921,17 @@ module Chart =
     let withOpacity (o: float) (fig: Figure) =
         mapLastLayer (fun l -> { l with Style = Geom.withOpacity o l.Style }) fig
 
+    /// **Draw the last layer as one image** at `dpi` dots per inch inside a vector figure: a
+    /// scatter of 10⁵ points is then one picture in a PDF rather than 10⁵ paths, and the axes,
+    /// the text and every other layer stay vector (matplotlib's `rasterized=True`). The Skia
+    /// backend's PDF does it; an SVG or TikZ figure goes through `SkiaBackend.rasterizeMarked`
+    /// first, in .NET. Under Fable, and through any other path, the layer is drawn as vectors.
+    let withRasterized (dpi: float) (fig: Figure) =
+        if not (dpi > 0.0) || Double.IsInfinity dpi then
+            invalidArg "dpi" (sprintf "Marey: a layer is rasterised at a positive resolution in dots per inch, and %g is not one." dpi)
+
+        mapLastLayer (fun l -> { l with Rasterize = Some dpi }) fig
+
     /// **Let the most recently added layer move the axes.** A rule, a span or an
     /// annotation marks a place on the domain the data chose and stays out of it; this puts it
     /// back in, for the figure that must show the rule ("the panel must reach y = 0"). A data
@@ -949,7 +962,8 @@ module Chart =
         { layerOf "" theme i (GeomAnnotation(text, placement, ArrowNone)) data with
             Style = Geom.annotationStyle theme
             InDomain = (false, false)
-            SecondaryY = false }
+            SecondaryY = false
+            Rasterize = None }
 
     let private besidePoint: TextPlacement<1> = TextOffset { X = 6.0<px>; Y = 6.0<px> }
 

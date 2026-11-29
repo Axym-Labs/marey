@@ -83,6 +83,7 @@
     <Compile Include="GpuSimTests.fs" />
     <Compile Include="InteractTests.fs" />
     <Compile Include="TimeTests.fs" />
+    <Compile Include="OutputTests.fs" />
     <Compile Include="KeyTests.fs" />
     <Compile Include="RenderModes.fs" />
     <Compile Include="DiffTests.fs" />

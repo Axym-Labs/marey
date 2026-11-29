@@ -15,7 +15,7 @@ several series.
 
 **Composition.** An inset with its own legend or colorbar.
 
-**Output.** Rasterised layers inside a vector figure, EPS, and TeX in annotations.
+**Output.** TeX in annotations.
 
 **Interaction.** Picking a datum under the pointer; a raster in a live figure's bytes on the wire;
 the window on macOS.

@@ -465,7 +465,9 @@ module Coverage =
         let verbs =
             [ "withXTime"; "withYTime"; "withRightYTime"; "withXTimeDomain"; "withYTimeDomain"
               "withXTicksCalendar"; "withYTicksCalendar"; "withXDateFormat"; "withYDateFormat"
-              "withTopAxisElapsed"; "withTopAxisTime"; "withXLogit"; "withYLogit"; "withXAsinh"; "withYAsinh" ]
+              "withTopAxisElapsed"; "withTopAxisTime"; "withXLogit"; "withYLogit"; "withXAsinh"; "withYAsinh"
+              // And the output option beside them: a layer drawn as one image.
+              "withRasterized" ]
 
         let plot = typeof<Marey.Figure>.Assembly
         let shared = plot.GetType("Marey.ChartModule", true) |> methodsOf |> Array.map (fun m -> m.Name) |> set

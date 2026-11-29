@@ -632,6 +632,8 @@ namespace Marey
           InDomain: bool * bool
 
           SecondaryY: bool
+
+          Rasterize: float option
         }
 
     [<Sealed>]
@@ -993,6 +995,8 @@ namespace Marey
         val withKeys: keys: string seq -> fig: Figure -> Figure
 
         val withOpacity: o: float -> fig: Figure -> Figure
+
+        val withRasterized: dpi: float -> fig: Figure -> Figure
 
         val withDomainIncluded: fig: Figure -> Figure
 
@@ -2823,6 +2827,10 @@ namespace Marey.CSharp
         static member
           WithPanelYDomain: fig: Marey.Figure * row: int * col: int * lo: float *
                             hi: float -> Marey.Figure
+
+        [<System.Runtime.CompilerServices.Extension>]
+        static member
+          WithRasterized: fig: Marey.Figure * dpi: float -> Marey.Figure
 
         [<System.Runtime.CompilerServices.Extension>]
         static member

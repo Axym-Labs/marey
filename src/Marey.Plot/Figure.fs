@@ -52,7 +52,13 @@ type Layer =
 
       /// The layer is drawn against the panel's second y axis, on its right
       /// (`Panel.Y2Axis`). Its y unit is checked against the other layers on that side only.
-      SecondaryY: bool }
+      SecondaryY: bool
+
+      /// **Drawn as one image** at this resolution, in dots per inch, inside a vector figure:
+      /// a layer of 10⁵ points that would otherwise be 10⁵ paths in a PDF. `None` keeps it vector.
+      /// The Skia backend's PDF rasterises it, and so does `SkiaBackend.rasterizeMarked` before
+      /// an SVG or TikZ renderer; anywhere else, under Fable included, it stays vector.
+      Rasterize: float option }
 
 /// A secondary axis's map from the primary axis's numbers to its own and back, kept out
 /// of structural equality as `TickFormatter` is: it compares by reference.
@@ -2595,7 +2601,15 @@ module Figure =
                                          | _ -> RoleSeries)
                                       Label = (if isEmpty l.Name then "series" else l.Name)
                                       Data = Array.append [| "series", l.Name; "points", string pts.Length |] counts },
-                                    body
+                                    match l.Rasterize with
+                                    | Some dpi ->
+                                        Annotated(
+                                            { Role = RoleOther "rasterized"
+                                              Label = "rasterized"
+                                              Data = [| Scene.RasterizeMark, Num.shortest dpi |] },
+                                            body
+                                        )
+                                    | None -> body
                                 )
                             ))
 
