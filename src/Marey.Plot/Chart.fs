@@ -1150,6 +1150,12 @@ module Chart =
     let withEdge (color: Color) (width: float<px>) (fig: Figure) =
         mapLastLayer (fun l -> { l with Style = { l.Style with Edge = Some color; EdgeWidth = Some width } }) fig
 
+    /// **Hatch the last layer's filled marks** (matplotlib's `hatch=`): `withHatch (Hatch.ofPattern
+    /// HatchPattern.Diagonal)`, lines 6 px apart, clipped to each mark, anchored to the plot so
+    /// a stack's parts' lines meet across their seams. The legend's swatch is hatched too.
+    let withHatch (hatch: Hatch) (fig: Figure) =
+        mapLastLayer (fun l -> { l with Style = { l.Style with Hatch = Some hatch } }) fig
+
     /// **Draw the last layer's filled marks without a fill**: the outline alone, in the edge's
     /// colour when `withEdge` gave one and in the layer's otherwise (matplotlib's
     /// `facecolors='none'`). A hollow series beside a filled one is the pair a greyscale page
@@ -1327,6 +1333,15 @@ module Chart =
         let levels = Levels.ofSeq keys
 
         withChannel "shape" keys.Length (Channel.shapeByLevel fig.Theme levels.Labels (Levels.positions levels keys)) fig
+
+    /// **Hatch by a category**: a hatch per level from the theme's cycle (`Hatch.cycle` when it
+    /// names none), on the last layer's filled marks, one legend entry per level with its hatch.
+    /// With `colorByKey` on the same keys, one entry per level carries both.
+    let hatchByKey (keys: seq<'k>) (fig: Figure) : Figure =
+        let keys = Array.ofSeq keys
+        let levels = Levels.ofSeq keys
+
+        withChannel "hatch" keys.Length (Channel.hatchByLevel fig.Theme levels.Labels (Levels.positions levels keys)) fig
 
     let internal colorByWith (ramp: Ramp) (u: U<'u>) (values: float<'u>[]) (fig: Figure) : Figure =
         let domain =

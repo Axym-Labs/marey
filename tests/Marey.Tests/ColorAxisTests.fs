@@ -1004,3 +1004,119 @@ module Bars =
 
         for x in centres warm s do
             Assert.True(errorXs |> Array.exists (fun e -> abs (e - x) < 1e-6), sprintf "no error bar at %g among %A" x errorXs)
+
+// ---- Gate 9: hatching -------------------------------------------------------------------------
+
+module Hatching =
+
+    let private white = Color.rgb 1.0 1.0 1.0
+    let private black = Color.rgb 0.0 0.0 0.0
+    let private diagonal = { Hatch.ofPattern HatchPattern.Diagonal with Color = Some black }
+
+    let private bars () =
+        Chart.Category.barIn U.joule [| "a"; "b"; "c" |] [| 1.0<J>; 2.0<J>; 3.0<J> |]
+        |> Chart.withStyle (fun st -> { st with Color = white })
+        |> Chart.withName "hatched"
+        |> Chart.withHatch diagonal
+
+    let private clips (node: Node) = collect (function Clip(segs, body) -> Some(segs, body) | _ -> None) node
+
+    /// The bars are hatched under a clip of their outline, and so is their legend swatch.
+    [<Fact>]
+    let ``hatched bars and their swatch are clipped lines`` () =
+        let s = scene (bars ())
+        let hatched = clips s |> List.filter (fun (_, body) -> collect (function Path(_, Some st, None, _) when st.Paint = Solid black -> Some() | _ -> None) body |> List.isEmpty |> not)
+        // The bars' and the swatch's.
+        Assert.True(hatched.Length >= 2, sprintf "%d hatched clips" hatched.Length)
+        let svg = SvgBackend.render extent s
+        Assert.Contains("clip-path", svg)
+        let tex = TikzBackend.render extent s
+        Assert.Contains("\\clip", tex)
+
+    /// In Skia's raster no hatch ink lands outside the bars: a dark pixel is inside a bar's box or
+    /// on its edge.
+    [<Fact>]
+    let ``the hatch stays inside the bars`` () =
+        let fig = bars () |> Chart.withLegend LegendNone |> Chart.withAxesLook AxisHidden
+        let m = TextMeasure.approx
+        let view = (Chart.panelsIn m (Chart.arrangeFor m extent fig) fig).[0]
+        let png = SkiaBackend.renderPng extent (Chart.toScene extent fig)
+        use bitmap = SkiaSharp.SKBitmap.Decode png
+        use image = bitmap.Copy SkiaSharp.SKColorType.Rgba8888
+        let rgba = image.Bytes
+        // The bars' boxes in px, from their x positions 0, 1, 2 and heights.
+        let boxOf (i: int) (h: float) =
+            let half = 0.35
+            let x0 = view.Plot.X0 + (view.Plot.X1 - view.Plot.X0) * float (view.X.Project(float i - half))
+            let x1 = view.Plot.X0 + (view.Plot.X1 - view.Plot.X0) * float (view.X.Project(float i + half))
+            let y0 = view.Plot.Y1 - (view.Plot.Y1 - view.Plot.Y0) * float (view.Y.Project h)
+            let y1 = view.Plot.Y1 - (view.Plot.Y1 - view.Plot.Y0) * float (view.Y.Project 0.0)
+            float x0 - 2.0, float x1 + 2.0, float y0 - 2.0, float y1 + 2.0
+
+        let boxes = [ boxOf 0 1.0; boxOf 1 2.0; boxOf 2 3.0 ]
+        let mutable outside = 0
+        let mutable inside = 0
+
+        for y in 0 .. image.Height - 1 do
+            for x in 0 .. image.Width - 1 do
+                let k = (y * image.Width + x) * 4
+
+                if rgba.[k] < 100uy then
+                    let fx, fy = float x + 0.5, float y + 0.5
+                    if boxes |> List.exists (fun (x0, x1, y0, y1) -> fx >= x0 && fx <= x1 && fy >= y0 && fy <= y1) then inside <- inside + 1 else outside <- outside + 1
+
+        Assert.True(inside > 100, sprintf "%d dark pixels in the bars" inside)
+        Assert.Equal(0, outside)
+
+    /// A stack's two hatched parts draw one hatch: their lines are on one family of lines, so they
+    /// meet across the seam.
+    ///
+    /// **Break:** anchor the hatch to each mark's box; the upper part's lines are offset.
+    [<Fact>]
+    let ``a hatched stack's parts share their lines`` () =
+        let fig =
+            Chart.Category.stackedByIn U.joule [| "x"; "x" |] [| "low"; "high" |] [| 1.3<J>; 1.7<J> |]
+            |> Chart.withHatch diagonal
+            |> Chart.withStyle (fun st -> { st with Hatch = Some diagonal })
+
+        // Hatch every layer: the stack is two.
+        let fig =
+            { fig with
+                Panels = fig.Panels |> Array.map (fun p -> { p with Layers = p.Layers |> Array.map (fun l -> { l with Style = { l.Style with Hatch = Some diagonal } }) }) }
+
+        let m = TextMeasure.approx
+        let fig = fig |> Chart.withLegend LegendNone
+        let view = (Chart.panelsIn m (Chart.arrangeFor m extent fig) fig).[0]
+        let w = float (view.Plot.X1 - view.Plot.X0)
+        let h = float (view.Plot.Y1 - view.Plot.Y0)
+        let step = 6.0 * sqrt 2.0
+
+        let innermost = clips (scene fig) |> List.filter (fun (_, body) -> (clips body).IsEmpty)
+
+        let phases =
+            innermost
+            |> List.map (fun (_, body) ->
+                collect
+                    (function
+                    | Path(segs, Some st, None, _) when st.Paint = Solid black ->
+                        Some(segs |> Array.choose (function MoveTo p -> Some((float p.X * w + (1.0 - float p.Y) * h) / step) | _ -> None))
+                    | _ -> None)
+                    body
+                |> Array.concat)
+            |> List.filter (fun cs -> cs.Length > 0)
+            |> List.map (fun cs -> cs |> Array.map (fun c -> c - round c) |> Array.average)
+
+        Assert.Equal(2, phases.Length)
+        Assert.True(abs (phases.[0] - phases.[1]) < 1e-6, sprintf "%A" phases)
+
+    /// `hatchByKey` gives each level its own pattern, and the legend an entry per level.
+    [<Fact>]
+    let ``hatch by key gives each level its pattern`` () =
+        let fig =
+            Chart.Category.barIn U.joule [| "a"; "b"; "c" |] [| 1.0<J>; 2.0<J>; 3.0<J> |]
+            |> Chart.hatchByKey [| "a"; "b"; "c" |]
+
+        let s = scene fig
+        Assert.True((clips s).Length >= 3)
+        let legend = textsUnder (fun sem -> sem.Role = RoleLegend) s
+        Assert.Equal<string[]>([| "a"; "b"; "c" |], legend)

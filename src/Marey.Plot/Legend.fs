@@ -1,5 +1,90 @@
 namespace Marey
 
+/// **A hatch drawn as lines**, which every backend draws as it is: the compiler puts them under a
+/// clip of the mark's outline, so no backend needs a pattern of its own and none can start a
+/// pattern's phase somewhere else.
+[<RequireQualifiedAccess>]
+module internal Hatching =
+
+    /// The colour a hatch is drawn in on a mark: its own, else the mark's edge, else its colour
+    /// when the mark is hollow, else its fill darkened halfway to black, so the lines show on it.
+    let colourOf (h: Hatch) (fill: Color) (edge: Color option) (hollow: bool) : Color =
+        match h.Color, edge with
+        | Some c, _ -> c
+        | None, Some e -> e
+        | None, None when hollow -> fill
+        | None, None -> Color.mix 0.5 fill (Color.rgb 0.0 0.0 0.0)
+
+    /// **The hatch's lines over `box`** (device px, y down), as nodes through `toNd`. They are
+    /// anchored to `origin`, a point fixed for the whole panel, so the lines of two marks that
+    /// share an edge meet across it, as one hatch over a stacked bar should. The lines overrun the
+    /// mark; the clip the caller puts them under trims them to it.
+    let lines (h: Hatch) (colour: Color) (origin: Vec2<px>) (box: Rect<px>) (toNd: Vec2<px> -> Vec2<nd>) : Node =
+        let s = float h.Spacing
+
+        if not (s > 0.0) || box.X1 <= box.X0 || box.Y1 <= box.Y0 then
+            Scene.empty
+        else
+            let x0, x1, y0, y1 = float box.X0, float box.X1, float box.Y0, float box.Y1
+            let ox, oy = float origin.X, float origin.Y
+            let pt (x: float) (y: float) = toNd { X = x * 1.0<px>; Y = y * 1.0<px> }
+
+            // Lines `a·x + b·y = c` over the box, for c a multiple of `step` from the origin's.
+            let family (a: float) (b: float) (step: float) =
+                let c0 = a * ox + b * oy
+                let corners = [| a * x0 + b * y0; a * x1 + b * y0; a * x0 + b * y1; a * x1 + b * y1 |]
+                let k0 = int (floor ((Array.min corners - c0) / step))
+                let k1 = int (ceil ((Array.max corners - c0) / step))
+
+                [| for k in k0..k1 do
+                       let c = c0 + float k * step
+
+                       if b = 0.0 then
+                           let x = c / a
+                           yield MoveTo(pt x y0)
+                           yield LineTo(pt x y1)
+                       elif a = 0.0 then
+                           let y = c / b
+                           yield MoveTo(pt x0 y)
+                           yield LineTo(pt x1 y)
+                       else
+                           // y = (c - a·x) / b, kept to the box's rows.
+                           let ya = (c - a * x0) / b
+                           let yb = (c - a * x1) / b
+
+                           if not ((ya < y0 && yb < y0) || (ya > y1 && yb > y1)) then
+                               yield MoveTo(pt x0 ya)
+                               yield LineTo(pt x1 yb) |]
+
+            let diagonal = s * sqrt 2.0
+
+            let segs =
+                match h.Pattern with
+                | HatchPattern.Horizontal -> family 0.0 1.0 s
+                | HatchPattern.Vertical -> family 1.0 0.0 s
+                // Rising to the right with y down: x + y constant.
+                | HatchPattern.Diagonal -> family 1.0 1.0 diagonal
+                | HatchPattern.BackDiagonal -> family 1.0 -1.0 diagonal
+                | HatchPattern.Cross -> Array.append (family 1.0 1.0 diagonal) (family 1.0 -1.0 diagonal)
+                | _ -> [||]
+
+            match h.Pattern with
+            | HatchPattern.Dots ->
+                let i0, i1 = int (ceil ((x0 - ox) / s)), int (floor ((x1 - ox) / s))
+                let j0, j1 = int (ceil ((y0 - oy) / s)), int (floor ((y1 - oy) / s))
+
+                Markers
+                    { Points =
+                        [| for i in i0..i1 do
+                               for j in j0..j1 do
+                                   yield pt (ox + float i * s) (oy + float j * s) |]
+                      Shape = MarkCircle
+                      Size = max 1.5<px> (h.Width * 2.0)
+                      Fill = Some(Solid colour)
+                      Stroke = None }
+            | _ when segs.Length = 0 -> Scene.empty
+            | _ -> Path(segs, Some { Stroke.solid colour h.Width with Cap = Butt }, None, NonZero)
+
 /// What a legend entry's swatch looks like. Derived from the geom, not chosen separately: a
 /// legend that does not look like the thing it labels is worse than no legend.
 [<NoComparison>]
@@ -29,7 +114,9 @@ type internal LegendEntry =
       /// outlined as the marks are.
       Edge: (Color * float<px>) option
       /// Whether the mark is drawn without a fill, so the swatch is too.
-      Hollow: bool }
+      Hollow: bool
+      /// The mark's hatch, drawn over the swatch too.
+      Hatch: Hatch option }
 
 /// Where the legend sits: a corner of the plot area, outside it, the emptiest corner, or off.
 ///
@@ -240,7 +327,27 @@ module internal Legend =
                                              X1 = swatchX1
                                              Y1 = cy + h * 0.3 }
 
-                                   Scene.rect outline (if e.Hollow then None else Some(Solid e.Color)) r
+                                   match e.Hatch with
+                                   | None -> Scene.rect outline (if e.Hollow then None else Some(Solid e.Color)) r
+                                   | Some hatch ->
+                                       let box: Rect<px> =
+                                           { X0 = swatchX0
+                                             Y0 = cy - h * 0.3
+                                             X1 = swatchX1
+                                             Y1 = cy + h * 0.3 }
+
+                                       let colour = Hatching.colourOf hatch e.Color (e.Edge |> Option.map fst) e.Hollow
+                                       let outlinePath = Scene.rect None None r
+
+                                       let clipPath =
+                                           match outlinePath with
+                                           | Path(segs, _, _, _) -> segs
+                                           | _ -> [||]
+
+                                       Group
+                                           [| Scene.rect None (if e.Hollow then None else Some(Solid e.Color)) r
+                                              Clip(clipPath, Hatching.lines hatch colour { X = box.X0; Y = box.Y0 } box (Layout.ndPoint extent))
+                                              Scene.rect (match outline with Some o -> Some o | None -> Some(Stroke.solid colour 0.75<px>)) None r |]
 
                            let label =
                                Text

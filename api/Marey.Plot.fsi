@@ -186,6 +186,35 @@ namespace Marey
 
         | TickInOut
 
+    [<RequireQualifiedAccess>]
+    type HatchPattern =
+
+        | Diagonal
+
+        | BackDiagonal
+
+        | Cross
+        | Horizontal
+        | Vertical
+
+        | Dots
+
+    [<NoComparison>]
+    type Hatch =
+        {
+          Pattern: HatchPattern
+          Spacing: float<px>
+          Width: float<px>
+          Color: Color option
+        }
+
+    [<RequireQualifiedAccess>]
+    module Hatch =
+
+        val ofPattern: pattern: HatchPattern -> Hatch
+
+        val cycle: Hatch array
+
     [<NoComparison>]
     type Theme =
         {
@@ -247,6 +276,8 @@ namespace Marey
           TickCount: int
 
           MarkerShapes: MarkerShape array
+
+          Hatches: Hatch array
           TickDirection: TickDirection
 
           MirrorTicks: bool
@@ -434,6 +465,8 @@ namespace Marey
           EdgeWidth: float<px> option
 
           Hollow: bool
+
+          Hatch: Hatch option
         }
 
     type StepAlign =
@@ -626,6 +659,8 @@ namespace Marey
 
         | ColorByBins of
           scale: PackedScale * edges: float array * colors: Color array
+
+        | HatchByLevel of levels: string array * hatches: Hatch array
 
     type Outside =
 
@@ -1108,6 +1143,8 @@ namespace Marey
 
         val withEdge: color: Color -> width: float<px> -> fig: Figure -> Figure
 
+        val withHatch: hatch: Hatch -> fig: Figure -> Figure
+
         val withHollow: fig: Figure -> Figure
 
         val withDomainIncluded: fig: Figure -> Figure
@@ -1132,6 +1169,8 @@ namespace Marey
         val colorByKey: keys: 'k seq -> fig: Figure -> Figure when 'k: equality
 
         val shapeByKey: keys: 'k seq -> fig: Figure -> Figure when 'k: equality
+
+        val hatchByKey: keys: 'k seq -> fig: Figure -> Figure when 'k: equality
 
         val withColorLabel: label: string -> fig: Figure -> Figure
 
@@ -2945,6 +2984,11 @@ namespace Marey.CSharp
                          ((null :> obj))>] unit: Marey.IUnit -> Marey.Figure
 
         [<System.Runtime.CompilerServices.Extension>]
+        static member
+          HatchByKey: fig: Marey.Figure * keys: 'k seq -> Marey.Figure
+                        when 'k: equality
+
+        [<System.Runtime.CompilerServices.Extension>]
         static member Horizontal: fig: Marey.Figure -> Marey.Figure
 
         [<System.Runtime.CompilerServices.Extension>]
@@ -3197,6 +3241,10 @@ namespace Marey.CSharp
         [<System.Runtime.CompilerServices.Extension>]
         static member
           WithGrid: fig: Marey.Figure * x: bool * y: bool -> Marey.Figure
+
+        [<System.Runtime.CompilerServices.Extension>]
+        static member
+          WithHatch: fig: Marey.Figure * hatch: Marey.Hatch -> Marey.Figure
 
         [<System.Runtime.CompilerServices.Extension>]
         static member WithHollow: fig: Marey.Figure -> Marey.Figure

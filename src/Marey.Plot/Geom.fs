@@ -30,7 +30,9 @@ type GeomStyle =
       EdgeWidth: float<px> option
       /// No fill: the outline alone, in `Edge` when there is one and in `Color` otherwise. A
       /// hollow marker beside a filled one is the second series a greyscale page can still tell.
-      Hollow: bool }
+      Hollow: bool
+      /// Lines over every filled mark, clipped to it: hatched bars for a page printed in grey.
+      Hatch: Hatch option }
 
 /// Where the riser of a step function goes, relative to the two points it joins.
 ///
@@ -258,7 +260,8 @@ module Geom =
           Font = theme.TickFont
           Edge = None
           EdgeWidth = None
-          Hollow = false }
+          Hollow = false
+          Hatch = None }
 
     /// Style for series `i` of a theme: colour and marker shape cycle together, so that shape is
     /// a redundant encoding of colour rather than a decoration.
@@ -747,6 +750,44 @@ module Geom =
 
         stroke, (if st.Hollow then None else Some fill)
 
+    /// **A filled mark, drawn**: its fill, then its hatch clipped to its outline, then its
+    /// outline over both. Without a hatch it is the one `Path` it always was.
+    let private filledMark (plotSize: Extent<px>) (st: GeomStyle) (plain: Stroke option) (fillPaint: Paint) (segs: PathSeg[]) : Node =
+        let outline, fill = paintsOf st plain fillPaint
+
+        match st.Hatch with
+        | None -> Path(segs, outline, fill, NonZero)
+        | Some h ->
+            // Panel nd to device px, y down, with the plot's top-left corner as every hatch's
+            // origin, so the lines of two marks that share an edge continue across it.
+            let w, hgt = float plotSize.Width, float plotSize.Height
+            let toPx (p: Vec2<nd>) : Vec2<px> = { X = float p.X * w * 1.0<px>; Y = (1.0 - float p.Y) * hgt * 1.0<px> }
+            let toNd (p: Vec2<px>) : Vec2<nd> = { X = float p.X / w * 1.0<nd>; Y = (1.0 - float p.Y / hgt) * 1.0<nd> }
+
+            let corners =
+                segs
+                |> Array.collect (function
+                    | MoveTo p
+                    | LineTo p -> [| toPx p |]
+                    | CubicTo(a, b, c) -> [| toPx a; toPx b; toPx c |]
+                    | ClosePath -> [||])
+
+            if corners.Length = 0 || w <= 0.0 || hgt <= 0.0 then
+                Path(segs, outline, fill, NonZero)
+            else
+                let box: Rect<px> =
+                    { X0 = corners |> Array.map (fun p -> p.X) |> Array.min
+                      Y0 = corners |> Array.map (fun p -> p.Y) |> Array.min
+                      X1 = corners |> Array.map (fun p -> p.X) |> Array.max
+                      Y1 = corners |> Array.map (fun p -> p.Y) |> Array.max }
+
+                let colour = Hatching.colourOf h st.Color st.Edge st.Hollow
+
+                Group
+                    [| if fill.IsSome then Path(segs, None, fill, NonZero)
+                       Clip(segs, Hatching.lines h colour { X = 0.0<px>; Y = 0.0<px> } box toNd)
+                       if outline.IsSome then Path(segs, outline, None, NonZero) |]
+
     /// Contiguous runs of finite points. A NaN is a gap in the data and must break the line
     /// rather than being drawn through — one of the small correctness details that separates a
     /// plotting library from a polyline renderer.
@@ -1141,8 +1182,7 @@ module Geom =
                 if segs.Length = 0 then
                     Scene.empty
                 else
-                    let outline, fill = paintsOf st (Some { stroke with Width = stroke.Width * 0.6 }) (fillOf st)
-                    Path(segs, outline, fill, NonZero)
+                    filledMark plotSize st (Some { stroke with Width = stroke.Width * 0.6 }) (fillOf st) segs
 
             | GeomBarOn(baselines, width) ->
                 let half = abs width * 0.5
@@ -1174,8 +1214,7 @@ module Geom =
                 if segs.Length = 0 then
                     Scene.empty
                 else
-                    let outline, fill = paintsOf st (Some { stroke with Width = stroke.Width * 0.6 }) (fillOf st)
-                    Path(segs, outline, fill, NonZero)
+                    filledMark plotSize st (Some { stroke with Width = stroke.Width * 0.6 }) (fillOf st) segs
 
             // The textbook example of a compiled geom: three line segments per point in one `Path`.
             | GeomErrorY(low, high) ->
@@ -1322,8 +1361,7 @@ module Geom =
                 if segs.Length = 0 then
                     Scene.empty
                 else
-                    let outline, fill = paintsOf st None (fillOf st)
-                    Path(segs, outline, fill, NonZero)
+                    filledMark plotSize st None (fillOf st) segs
 
             | GeomRect(x0, y0, x1, y1) ->
                 let segs =
@@ -1351,16 +1389,15 @@ module Geom =
                     // in the fill is still needed: without it, adjacent tiles leave a hairline
                     // of background wherever the renderer antialiases a shared edge, and a
                     // reader takes those seams for structure in the data.
-                    let outline, fill =
-                        paintsOf
-                            st
-                            (Some
-                                { stroke with
-                                    Paint = fillOf st
-                                    Width = stroke.Width * 0.5 })
-                            (fillOf st)
-
-                    Path(segs, outline, fill, NonZero)
+                    filledMark
+                        plotSize
+                        st
+                        (Some
+                            { stroke with
+                                Paint = fillOf st
+                                Width = stroke.Width * 0.5 })
+                        (fillOf st)
+                        segs
 
             | GeomPolygon(xs, ys) ->
                 let segs =
@@ -1382,16 +1419,15 @@ module Geom =
                     Scene.empty
                 else
                     // The fill's paint on the edge too, for `GeomRect`'s reason.
-                    let outline, fill =
-                        paintsOf
-                            st
-                            (Some
-                                { stroke with
-                                    Paint = fillOf st
-                                    Width = stroke.Width * 0.5 })
-                            (fillOf st)
-
-                    Path(segs, outline, fill, NonZero)
+                    filledMark
+                        plotSize
+                        st
+                        (Some
+                            { stroke with
+                                Paint = fillOf st
+                                Width = stroke.Width * 0.5 })
+                        (fillOf st)
+                        segs
 
             | GeomSegment(x1s, y1s) ->
                 let segs =
@@ -1499,8 +1535,7 @@ module Geom =
 
                 Scene.group
                     [ if boxes.Count > 0 then
-                          (let outline, fill = paintsOf st (Some stroke) (fillOf st)
-                           Path(boxes.ToArray(), outline, fill, NonZero))
+                          filledMark plotSize st (Some stroke) (fillOf st) (boxes.ToArray())
                       if rules.Count > 0 then
                           Path(rules.ToArray(), Some { stroke with Cap = Butt }, None, NonZero)
                       // Hollow, so an outlier sitting on a whisker cap is still countable -- and
@@ -1595,8 +1630,7 @@ module Geom =
                 if segs.Length = 0 then
                     Scene.empty
                 else
-                    let outline, fill = paintsOf st (Some { stroke with Width = stroke.Width * 0.75 }) (fillOf st)
-                    Path(segs, outline, fill, NonZero)
+                    filledMark plotSize st (Some { stroke with Width = stroke.Width * 0.75 }) (fillOf st) segs
 
     /// **The one compile**, with the two things a whole unaddressed layer does not have.
     ///

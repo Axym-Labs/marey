@@ -35,6 +35,9 @@ type ChannelMap =
     /// `edges.[i]` to `edges.[i + 1]`, so there is one colour fewer than there are edges. The
     /// scale, raw in its unit, gives the bar its axis and its kind.
     | ColorByBins of scale: PackedScale * edges: float[] * colors: Color[]
+    /// One hatch per level, index-aligned with `levels`: the greyscale page's other way to tell
+    /// categories apart, beside shape.
+    | HatchByLevel of levels: string[] * hatches: Hatch[]
 
 /// **What a continuous channel does with a finite value beyond its domain.**
 ///
@@ -162,6 +165,7 @@ module internal Channel =
         | ColorByValue _ -> ColorSteps
         | SizeByValue(_, _, largest) -> int (ceil (largest / SizeStep)) + 1
         | ColorByBins(_, _, colors) -> max 1 colors.Length
+        | HatchByLevel(_, hatches) -> max 1 hatches.Length
 
     /// **The bin `v` is in**, between ascending `edges`, by binary search: an edge belongs to the
     /// bin above it, and a value past either end to the end bin. Exact, which is the point: a
@@ -222,6 +226,7 @@ module internal Channel =
         match map with
         | ColorByLevel(_, colors) -> fun v -> if finite v then level colors.Length v else -1
         | ShapeByLevel(_, shapes) -> fun v -> if finite v then level shapes.Length v else -1
+        | HatchByLevel(_, hatches) -> fun v -> if finite v then level hatches.Length v else -1
         | ColorByValue(scale, _) ->
             let erased = erasedScale scale
 
@@ -281,6 +286,7 @@ module internal Channel =
                 { st with
                     MarkerSize = float bucket * SizeStep }
             | ColorByBins(_, _, colors) -> { st with Color = colors.[min bucket (colors.Length - 1)] }
+            | HatchByLevel(_, hatches) -> { st with Hatch = Some hatches.[bucket % hatches.Length] }
 
     /// **The ramp with its middle moved to `tc`**, a position in [0, 1]: each half of the ramp
     /// stretched over its side of the centre, so `t = tc` takes the colour `t = 0.5` had and the
@@ -305,7 +311,8 @@ module internal Channel =
     let levelsOf (ch: Channel) =
         match ch.Map with
         | ColorByLevel(levels, _)
-        | ShapeByLevel(levels, _) -> Some levels
+        | ShapeByLevel(levels, _)
+        | HatchByLevel(levels, _) -> Some levels
         | _ -> None
 
     let isCategorical (ch: Channel) = (levelsOf ch).IsSome
@@ -429,6 +436,19 @@ module internal Channel =
         { Label = ""
           Values = values
           Map = ShapeByLevel(levels, levelShapes theme levels.Length)
+          Outside = Clamp
+          Centre = None }
+
+    /// The hatches a theme gives `n` levels: its own cycle, or `Hatch.cycle` when it names none.
+    let levelHatches (theme: Theme) (n: int) : Hatch[] =
+        let hatches = if theme.Hatches.Length = 0 then Hatch.cycle else theme.Hatches
+        Array.init n (fun i -> hatches.[i % hatches.Length])
+
+    /// A categorical hatch channel over the theme's hatch cycle.
+    let hatchByLevel (theme: Theme) (levels: string[]) (values: float[]) : Channel =
+        { Label = ""
+          Values = values
+          Map = HatchByLevel(levels, levelHatches theme levels.Length)
           Outside = Clamp
           Centre = None }
 

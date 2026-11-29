@@ -80,6 +80,12 @@ type FigureExtensions =
     [<Extension>]
     static member Horizontal(fig: Figure) = Chart.horizontal fig
 
+    [<Extension>]
+    static member WithHatch(fig: Figure, hatch: Hatch) = Chart.withHatch hatch fig
+
+    [<Extension>]
+    static member HatchByKey(fig: Figure, keys: seq<'k>) = Chart.hatchByKey keys fig
+
     /// Each bar's value written by it, in each value's own decimals.
     [<Extension>]
     static member AddBarLabels(fig: Figure) = Chart.addBarLabels FormatAuto fig

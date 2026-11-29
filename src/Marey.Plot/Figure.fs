@@ -1910,7 +1910,8 @@ module Figure =
                           Color = st.Color
                           Mark = Geom.legendMark l.Geom st
                           Edge = Geom.legendEdge st
-                          Hollow = st.Hollow })
+                          Hollow = st.Hollow
+                          Hatch = st.Hatch })
 
         let sizeEntries =
             (if l.ShowInLegend then l.Channels else [||])
@@ -1943,7 +1944,8 @@ module Figure =
                           Color = l.Style.Color
                           Mark = LegendSizedMarker(l.Style.Shape, size)
                           Edge = Geom.legendEdge l.Style
-                          Hollow = l.Style.Hollow })
+                          Hollow = l.Style.Hollow
+                          Hatch = None })
                 | _ -> [||])
 
         let own =
@@ -1958,7 +1960,8 @@ module Figure =
                          | _ -> l.Style.Color)
                      Mark = Geom.legendMark l.Geom l.Style
                      Edge = Geom.legendEdge l.Style
-                     Hollow = l.Style.Hollow } |]
+                     Hollow = l.Style.Hollow
+                     Hatch = l.Style.Hatch } |]
             else
                 [||]
 
