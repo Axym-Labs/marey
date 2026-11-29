@@ -563,3 +563,162 @@ module Bins =
         Assert.Throws<System.ArgumentException>(fun () ->
             Chart.withColorBinsColored U.metre [ 0.0<m>; 1.0<m>; 2.0<m> ] [ Color.ofHex "#000000" ] fig |> ignore)
         |> ignore
+
+// ---- Gate 5: one scale per panel, shared scales, the bar below -----------------------------------
+
+module Sharing =
+
+    let private colorbars (node: Node) =
+        collect (function Annotated(sem, body) when isColorbar sem -> Some body | _ -> None) node
+
+    /// The strip's frame of each bar, in device px: the closed, unfilled, stroked rectangle.
+    let private frames (node: Node) : Rect<px> list =
+        colorbars node
+        |> List.collect (fun body ->
+            collect
+                (function
+                | Path(segs, Some _, None, _) when segs |> Array.exists (function ClosePath -> true | _ -> false) ->
+                    let pts = segs |> Array.choose (function MoveTo p | LineTo p -> Some p | _ -> None)
+                    let xs = pts |> Array.map (fun p -> float p.X * float extent.Width)
+                    let ys = pts |> Array.map (fun p -> (1.0 - float p.Y) * float extent.Height)
+
+                    Some
+                        { X0 = Array.min xs * 1.0<px>
+                          Y0 = Array.min ys * 1.0<px>
+                          X1 = Array.max xs * 1.0<px>
+                          Y1 = Array.max ys * 1.0<px> }
+                | _ -> None)
+                body)
+
+    let private plots (fig: Figure) =
+        let m = TextMeasure.approx
+        Chart.panelsIn m (Chart.arrangeFor m extent fig) fig |> Array.map (fun v -> v.Plot)
+
+    let private heat (scale: float) =
+        let xs = Grid.linear -1.0<m> 1.0<m> 11
+        let g = ScalarGrid.sample xs xs (fun x y -> scale * (float x * float x - float y) * 1.0<K>)
+        Field.heatmap U.metre U.metre U.kelvin g
+
+    /// Q2: two panels beside each other, one colour scale: one bar, its strip from the plots'
+    /// top to their bottom.
+    ///
+    /// **Breaks:** drop the group in `prepare` (two bars); place the bar from the estimate the
+    /// grid sized its track with rather than from the plots (the span is off by the gutters).
+    [<Fact>]
+    let ``a shared colour scale draws one bar along the group's plots`` () =
+        let fig = heat 1.0 |> Chart.beside (heat 3.0) |> Chart.shareAxes |> Chart.shareColor
+        let s = scene fig
+        Assert.Equal(1, (colorbars s).Length)
+        let frame = frames s |> List.exactlyOne
+        let ps = plots fig
+        Assert.Equal(2, ps.Length)
+        Assert.InRange(float (frame.Y0 - (ps |> Array.map (fun r -> r.Y0) |> Array.min)), -0.01, 0.01)
+        Assert.InRange(float (frame.Y1 - (ps |> Array.map (fun r -> r.Y1) |> Array.max)), -0.01, 0.01)
+        // And right of both plots.
+        Assert.True(frame.X0 > (ps |> Array.map (fun r -> r.X1) |> Array.max))
+
+    /// Without `shareColor`, each panel keeps its own bar.
+    [<Fact>]
+    let ``panels that do not share keep a bar each`` () =
+        let fig = heat 1.0 |> Chart.beside (heat 3.0)
+        Assert.Equal(2, (colorbars (scene fig)).Length)
+
+    /// The shared scale is the union: the right panel's 3× field sets the bar's top.
+    [<Fact>]
+    let ``a shared colour scale spans the union of the panels' domains`` () =
+        let shared = heat 1.0 |> Chart.beside (heat 3.0) |> Chart.shareColor
+        let alone = heat 3.0
+        Assert.Equal<string[]>(barTicks (scene alone), barTicks (scene shared))
+
+    /// A stacked pair shares one bar the height of both plots.
+    [<Fact>]
+    let ``a stacked group's bar spans both plots`` () =
+        let fig = heat 1.0 |> Chart.above (heat 2.0) |> Chart.shareColor
+        let frame = frames (scene fig) |> List.exactlyOne
+        let ps = plots fig
+        Assert.InRange(float (frame.Y0 - (ps |> Array.map (fun r -> r.Y0) |> Array.min)), -0.01, 0.01)
+        Assert.InRange(float (frame.Y1 - (ps |> Array.map (fun r -> r.Y1) |> Array.max)), -0.01, 0.01)
+
+    /// Two dimensions in one share are refused at the call.
+    [<Fact>]
+    let ``a colour share of two dimensions is refused`` () =
+        let xs = Grid.linear 0.0<m> 1.0<m> 4
+        let pressure = Field.heatmap U.metre U.metre U.pascal (ScalarGrid.sample xs xs (fun x _ -> float x * 1.0<Pa>))
+        let e = Assert.ThrowsAny<exn>(fun () -> heat 1.0 |> Chart.beside pressure |> Chart.shareColor |> ignore)
+        Assert.Contains("K", e.Message)
+        Assert.Contains("Pa", e.Message)
+
+    /// Q1's bar lies below the plot, its strip as wide as the plot times its length.
+    [<Fact>]
+    let ``a bar below is as wide as the plot times its length`` () =
+        let fig = heat 1.0 |> Chart.withColorbarBelow |> Chart.withColorbarLength 0.8
+        let s = scene fig
+        let frame = frames s |> List.exactlyOne
+        let plot = (plots fig).[0]
+        Assert.InRange(float ((frame.X1 - frame.X0) - 0.8 * (plot.X1 - plot.X0)), -0.01, 0.01)
+        Assert.InRange(float ((frame.X0 + frame.X1) / 2.0 - (plot.X0 + plot.X1) / 2.0), -0.01, 0.01)
+        Assert.True(frame.Y0 > plot.Y1)
+        // The plot is wider than with a bar on the right, which takes a column.
+        Assert.True((plot.X1 - plot.X0) > ((plots (heat 1.0)).[0] |> fun r -> r.X1 - r.X0))
+
+    /// A shared bar below spans the group's plots left to right.
+    [<Fact>]
+    let ``a shared bar below spans the group's plots`` () =
+        let fig = heat 1.0 |> Chart.withColorbarBelow |> Chart.beside (heat 2.0) |> Chart.shareColor
+        let frame = frames (scene fig) |> List.exactlyOne
+        let ps = plots fig
+        Assert.InRange(float (frame.X0 - (ps |> Array.map (fun r -> r.X0) |> Array.min)), -0.01, 0.01)
+        Assert.InRange(float (frame.X1 - (ps |> Array.map (fun r -> r.X1) |> Array.max)), -0.01, 0.01)
+
+    /// Q3: bands and binned station markers on one panel are one scale and one bar.
+    [<Fact>]
+    let ``bands and binned markers on one panel draw one bar`` () =
+        let xs = Grid.linear 0.0<m> 1.0<m> 9
+        let g = ScalarGrid.sample xs xs (fun x y -> float (x + y) * 1.0<K>)
+        let levels = [| 0.0<K>; 0.5<K>; 1.0<K>; 1.5<K>; 2.0<K> |]
+        let stations = [| 0.2<K>; 0.7<K>; 1.9<K> |]
+
+        let fig =
+            Field.bandsWith Theme.initial.Sequential levels U.metre U.metre U.kelvin g
+            |> Chart.addScatterIn U.metre U.metre [| 0.1<m>; 0.5<m>; 0.9<m> |] [| 0.1<m>; 0.5<m>; 0.9<m> |]
+            |> Chart.colorByIn U.kelvin stations
+            |> Chart.withColorBins U.kelvin levels
+
+        let s = scene fig
+        Assert.Equal(1, (colorbars s).Length)
+        Assert.Equal<string[]>([| "0.0"; "0.5"; "1.0"; "1.5"; "2.0" |], barTicks s)
+
+    /// A kelvin and a pascal channel on one panel are refused when it is drawn, both units and
+    /// both layers named.
+    [<Fact>]
+    let ``two colour dimensions on one panel are refused`` () =
+        let t = [| 0.0<s>; 1.0<s> |]
+
+        let fig =
+            Chart.scatterIn U.second U.metre t [| 0.0<m>; 1.0<m> |]
+            |> Chart.colorByIn U.kelvin [| 1.0<K>; 2.0<K> |]
+            |> Chart.addScatterIn U.second U.metre t [| 1.0<m>; 0.0<m> |]
+            |> Chart.colorByIn U.pascal [| 1.0<Pa>; 2.0<Pa> |]
+
+        let e = Assert.ThrowsAny<exn>(fun () -> scene fig |> ignore)
+        Assert.Contains("layer 0", e.Message)
+        Assert.Contains("layer 1", e.Message)
+        Assert.Contains("Pa", e.Message)
+
+    /// Two channels of one dimension on one panel are one scale over their union: a kelvin and a
+    /// Celsius channel draw one bar in kelvin.
+    [<Fact>]
+    let ``two channels of one dimension on one panel are one scale`` () =
+        let t = [| 0.0<s>; 1.0<s> |]
+
+        let fig =
+            Chart.scatterIn U.second U.metre t [| 0.0<m>; 1.0<m> |]
+            |> Chart.colorByIn U.kelvin [| 273.15<K>; 283.15<K> |]
+            |> Chart.addScatterIn U.second U.metre t [| 1.0<m>; 0.0<m> |]
+            |> Chart.colorByIn U.degreeCelsius [| 10.0<degC>; 30.0<degC> |]
+
+        let s = scene fig
+        Assert.Equal(1, (colorbars s).Length)
+        Assert.Equal("T [K]", (colorbarSemantics s).Value.Label)
+        // The union runs to 30 °C, 303.15 K.
+        Assert.Contains("300", barTicks s)

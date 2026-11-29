@@ -1165,16 +1165,26 @@ module Chart =
 
                         Erase.packScale (Scale.ofKind s.Kind s.Unit (into lo, into hi)) }
 
-        mapLastLayer
-            (fun l ->
-                { l with
-                    Channels =
-                        l.Channels
-                        |> Array.map (fun c ->
-                            match c.Map with
-                            | ColorByValue(scale, ramp) -> { c with Map = ColorByValue(rescale scale, ramp) }
-                            | _ -> c) })
-            fig
+        let restate (l: Layer) =
+            { l with
+                Channels =
+                    l.Channels
+                    |> Array.map (fun c ->
+                        match c.Map with
+                        | ColorByValue(scale, ramp) -> { c with Map = ColorByValue(rescale scale, ramp) }
+                        | _ -> c) }
+
+        // A domain stated on a panel whose colour scale is shared is stated on its whole group,
+        // as a shared axis's is.
+        let group = if fig.Panels.Length = 0 then 0 else abs fig.Panels.[lastPanel fig].ColorShare
+
+        if group = 0 then
+            mapLastLayer restate fig
+        else
+            { fig with
+                Panels =
+                    fig.Panels
+                    |> Array.map (fun p -> if abs p.ColorShare = group then { p with Layers = p.Layers |> Array.map restate } else p) }
 
     // ---- The colour axis --------------------------------------------------------------
     //
@@ -1406,6 +1416,26 @@ module Chart =
     /// Bins at stated edges, each in a colour given: one fewer colour than edges.
     let withColorBinsColored (edges: seq<float>) (colors: seq<Color>) (fig: Figure) : Figure =
         withColorBinsIn (U.unspecified :> IUnit) (Array.ofSeq edges) (Some(Array.ofSeq colors)) fig
+
+    /// Lay the last panel's colorbar under its x axis's title, as wide as the plot and ticked
+    /// below, rather than upright on its right.
+    let withColorbarBelow (fig: Figure) : Figure =
+        mapLast (fun p -> { p with Colorbar = { p.Colorbar with Placement = ColorbarBelow } }) fig
+
+    /// The last panel's colorbar as a fraction of the plot side it runs along, centred
+    /// (matplotlib's `shrink`): `withColorbarLength 0.8`.
+    let withColorbarLength (fraction: float) (fig: Figure) : Figure =
+        if not (fraction > 0.0 && fraction <= 1.0) then
+            invalidArg "fraction" (sprintf "Marey: a colorbar's length is a fraction of the plot's side, above 0 and at most 1, and %g is not." fraction)
+
+        mapLast (fun p -> { p with Colorbar = { p.Colorbar with Length = fraction } }) fig
+
+    /// **One colour scale for every panel the figure has now** (matplotlib's
+    /// `fig.colorbar(im, ax=[a, b])`): their continuous colour channels take the first one's
+    /// mapping over the union of their domains, and the figure draws one bar for them, beside
+    /// (or, under `withColorbarBelow`, below) the panels, along their plots. Two dimensions among
+    /// them are refused here, naming both. A domain stated later on one of them is stated on all.
+    let shareColor (fig: Figure) : Figure = Figure.shareColorRecorded fig
 
     /// Space a binned colorbar's bins in proportion to the scale rather than equally.
     let withColorbarProportional (fig: Figure) : Figure =
@@ -2035,6 +2065,7 @@ module Chart =
                 { parts.[c].Panels.[0] with
                     XShare = 0
                     YShare = 0
+                    ColorShare = 0
                     Row = r0
                     Col = c0
                     RowSpan = r1 - r0 + 1
@@ -2110,14 +2141,38 @@ module Chart =
                 { f.Panels.[0] with
                     XShare = 0
                     YShare = 0
+                    ColorShare = 0
                     Title = title
                     Row = i / cols
                     Col = i % cols })
+
+        // A facet's panels show one quantity, so their colours are one scale with one bar, when
+        // they have colour channels of one dimension.
+        let shareColour (f: Figure) =
+            let coloured =
+                f.Panels
+                |> Array.filter (fun p ->
+                    p.Layers
+                    |> Array.exists (fun l ->
+                        l.Channels
+                        |> Array.exists (fun c ->
+                            match c.Map with
+                            | ColorByValue _
+                            | ColorByBins _ -> true
+                            | _ -> false)))
+
+            if coloured.Length < 2 then f
+            else
+                try
+                    Figure.shareColorRecorded f
+                with _ ->
+                    f
 
         { Figure.create panels with
             Theme = (snd parts.[0]).Theme }
         |> Figure.shareRecorded mode
         |> keyOnFirstPanelOnly
+        |> shareColour
 
     /// `facetWith` sharing both axes — what a facet means — over an automatic wrap width.
     let facet (parts: seq<string * Figure>) : Figure =

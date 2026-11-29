@@ -178,9 +178,28 @@ type ColorbarSpacing =
     /// Each bin as long as its share of the bar's scale.
     | Proportional
 
+/// **Where a colorbar stands.**
+///
+/// **An open union**: a minor release may add a case, for a new place to put the bar (left,
+/// above, inside the plot), so a `match` over it keeps a wildcard case.
+type ColorbarPlacement =
+    /// Upright, to the right of the plot, ticked on its right. The default.
+    | ColorbarRight
+    /// Lying under the x axis's title, as wide as the plot, ticked below.
+    | ColorbarBelow
+    /// No bar. The marks keep their colours.
+    | ColorbarNone
+
 [<NoComparison>]
 type ColorbarConfig =
-    { /// Whether the bar draws a triangle at an end. `ColorExtend.Auto` derives it from the data.
+    { /// Where the bar stands.
+      Placement: ColorbarPlacement
+      /// The bar's length as a fraction of the plot's side it runs along, centred on it
+      /// (matplotlib's `shrink`). 1 by default.
+      Length: float
+      /// The strip's width across the bar. `None` takes the theme's `ColorbarWidth`.
+      Thickness: float<px> option
+      /// Whether the bar draws a triangle at an end. `ColorExtend.Auto` derives it from the data.
       Extend: ColorExtend
       /// How a binned channel's bins share the bar. A continuous channel ignores it.
       Spacing: ColorbarSpacing }
@@ -228,8 +247,14 @@ type Panel =
       /// chosen ticks on a linear scale. `Reversed`, `Grid`, `Secondary` and `TickCount` mean
       /// nothing on it.
       ColorAxis: AxisConfig
-      /// The colorbar's settings: its end triangles.
-      Colorbar: ColorbarConfig }
+      /// The colorbar's settings: where it stands, its length and thickness, its end
+      /// triangles and how bins share it.
+      Colorbar: ColorbarConfig
+      /// The group of panels this one shares its colour scale with, or 0 for none. Made by
+      /// `Chart.shareColor` (or a facet) over the panels the figure has at that moment, once their
+      /// colour channels have been checked for one dimension, and renumbered when figures are
+      /// composed, as `XShare` is. A group of more than one panel draws one bar for all of them.
+      ColorShare: int }
 
 /// **A panel drawn over another's plot** (matplotlib's `inset_axes`), at a rectangle in
 /// fractions of the host's plot, y up. The rectangle is the inset's own plot; its tick labels and
@@ -329,6 +354,10 @@ type PanelLayout =
           RightPad: float<px>
           BarGap: float<px>
           BarW: float<px>
+          /// A colorbar below the plot: the gap under the x title, and the bar's own height
+          /// with its ticks and title. Zero for a panel whose bar stands on the right or has none.
+          BarBelowGap: float<px>
+          BarBelowH: float<px>
           /// An outside legend's column (right) or row (bottom), and the gap before it.
           LegendGap: float<px>
           LegendW: float<px>
@@ -381,6 +410,8 @@ module PanelLayout =
           RightPad = 0.0<px>
           BarGap = 0.0<px>
           BarW = 0.0<px>
+          BarBelowGap = 0.0<px>
+          BarBelowH = 0.0<px>
           LegendGap = 0.0<px>
           LegendW = 0.0<px>
           LegendH = 0.0<px>
@@ -446,6 +477,8 @@ module PanelLayout =
           RightPad = max a.RightPad b.RightPad
           BarGap = max a.BarGap b.BarGap
           BarW = max a.BarW b.BarW
+          BarBelowGap = max a.BarBelowGap b.BarBelowGap
+          BarBelowH = max a.BarBelowH b.BarBelowH
           LegendGap = max a.LegendGap b.LegendGap
           LegendW = max a.LegendW b.LegendW
           LegendH = max a.LegendH b.LegendH
@@ -481,7 +514,7 @@ module PanelLayout =
     let internal top (g: PanelLayout) = g.SlackTop + g.TitleH + g.TopPad + g.X2TitleH + g.X2TicksH
 
     let internal bottom (g: PanelLayout) =
-        g.XTicksH + g.XTitleH + (if g.LegendH > 0.0<px> then g.LegendGap + g.LegendH else 0.0<px>) + g.BottomPad + g.SlackBottom
+        g.XTicksH + g.XTitleH + g.BarBelowGap + g.BarBelowH + (if g.LegendH > 0.0<px> then g.LegendGap + g.LegendH else 0.0<px>) + g.BottomPad + g.SlackBottom
 
 /// **The layout of one shot**: everything every frame of an animation shares, and nothing
 /// a frame is allowed to recompute.
@@ -935,7 +968,10 @@ module Figure =
 
     /// The colorbar with nothing configured: triangles where the data is clipped.
     let internal colorbarConfig: ColorbarConfig =
-        { Extend = ColorExtend.Auto
+        { Placement = ColorbarRight
+          Length = 1.0
+          Thickness = None
+          Extend = ColorExtend.Auto
           Spacing = ColorbarSpacing.Uniform }
 
     let internal panelOf (layers: Layer[]) : Panel =
@@ -957,7 +993,8 @@ module Figure =
           LegendColumns = 1
           LegendFrame = None
           ColorAxis = axisConfig
-          Colorbar = colorbarConfig }
+          Colorbar = colorbarConfig
+          ColorShare = 0 }
 
     let create (panels: Panel[]) : Figure =
         { Title = ""
@@ -1365,6 +1402,106 @@ module Figure =
         | ColorExtend.Both -> true, true
         | _ -> clips ()
 
+    /// A unit's name for a message, as an axis title would write it.
+    let private unitNameOf (s: IScaleErased) =
+        let u = UnitDisplay.unitTextErasedWith Unicode UnitRegistry.si Prefix.none s.Symbol s.Factors s.Dim s.ToSI s.OffsetSI
+        if System.String.IsNullOrEmpty u then "no unit" else u
+
+    /// The scale of a continuous colour channel's map.
+    let private colourScaleOf (c: Channel) =
+        match c.Map with
+        | ColorByValue(scale, _)
+        | ColorByBins(scale, _, _) -> Some scale
+        | _ -> None
+
+    /// **The continuous colour channels of some panels as one colour scale**: one panel's
+    /// channels among themselves, or a `shareColor` group's across its panels.
+    ///
+    /// They take the first channel's mapping (its kind, ramp or bins, and centre) over the union
+    /// of their domains, in the first one's unit, and their values are converted into it: a
+    /// channel in °C beside one in K is drawn in kelvin. Two dimensions are refused, with both
+    /// units and both layers named, as two y units on one axis are: one bar cannot key them both,
+    /// and keying only the first, as the panel did, drew a wrong key without a word. Running it
+    /// again changes nothing.
+    let internal unifyColour (panels: Panel[]) : Panel[] =
+        let entries =
+            [| for pi in 0 .. panels.Length - 1 do
+                   for li in 0 .. panels.[pi].Layers.Length - 1 do
+                       for ci in 0 .. panels.[pi].Layers.[li].Channels.Length - 1 do
+                           let c = panels.[pi].Layers.[li].Channels.[ci]
+
+                           match colourScaleOf c with
+                           | Some scale -> yield (pi, li, ci), c, Channel.erasedScale scale
+                           | None -> () |]
+
+        if entries.Length < 2 then
+            panels
+        else
+            let _, first, fs = entries.[0]
+
+            let describe ((pi, li, _): int * int * int) =
+                let p = panels.[pi]
+                let name = p.Layers.[li].Name
+                let layer = if System.String.IsNullOrWhiteSpace name then sprintf "layer %d" li else sprintf "layer %d ('%s')" li name
+                if panels.Length = 1 then layer else sprintf "%s of panel (%d, %d)" layer p.Row p.Col
+
+            let angle (s: IScaleErased) = U.angleExponentOf s.Symbol s.Factors
+
+            for (at, _, s) in entries.[1..] do
+                if fs.Stated && s.Stated && (s.Dim <> fs.Dim || angle s <> angle fs) then
+                    let firstAt, _, _ = entries.[0]
+
+                    failwithf
+                        "Marey: one colour scale cannot show two physical dimensions: %s is coloured by %s and %s by %s. Give them separate panels, or one unit."
+                        (describe firstAt)
+                        (unitNameOf fs)
+                        (describe at)
+                        (unitNameOf s)
+
+            let into (s: IScaleErased) (v: float) =
+                if fs.Stated && s.Stated && (s.ToSI <> fs.ToSI || s.OffsetSI <> fs.OffsetSI) then
+                    (v * s.ToSI + s.OffsetSI - fs.OffsetSI) / fs.ToSI
+                else
+                    v
+
+            let map =
+                match first.Map with
+                | ColorByValue(scale, ramp) ->
+                    let ends =
+                        entries
+                        |> Array.collect (fun (_, _, s) ->
+                            let lo, hi = s.Domain
+                            [| into s lo; into s hi |])
+                        |> Array.filter (fun v -> not (System.Double.IsNaN v || System.Double.IsInfinity v))
+
+                    if ends.Length = 0 then
+                        first.Map
+                    else
+                        let lo, hi = Array.min ends, Array.max ends
+                        let a, b = fs.Domain
+                        ColorByValue(rescaleAs fs.Kind scale (if a <= b then lo, hi else hi, lo), ramp)
+                | m -> m
+
+            let replace = dict [ for (at, _, s) in entries -> at, s ]
+
+            panels
+            |> Array.mapi (fun pi p ->
+                { p with
+                    Layers =
+                        p.Layers
+                        |> Array.mapi (fun li l ->
+                            { l with
+                                Channels =
+                                    l.Channels
+                                    |> Array.mapi (fun ci c ->
+                                        match replace.TryGetValue((pi, li, ci)) with
+                                        | true, s ->
+                                            { c with
+                                                Map = map
+                                                Values = (if obj.ReferenceEquals(s, fs) then c.Values else c.Values |> Array.map (into s))
+                                                Centre = (match first.Centre with Some ctr -> Some ctr | None -> c.Centre) }
+                                        | _ -> c) }) })
+
     /// **Move each centred colour channel's ramp to its centre**, once its domain is final: a
     /// shot's union has been pinned and the panel's own channels taken together. Applied here
     /// rather than at the call, where the domain is still the one its own values give, so a
@@ -1399,7 +1536,8 @@ module Figure =
 
     /// Give every layer on a panel the same x and y domains, and run a reversed axis backwards.
     /// See `share`; every reader of a panel's axes goes through here.
-    let internal unify (p: Panel) : Panel = p |> adoptKinds |> fromCoord |> share |> orient |> centred
+    let internal unify (p: Panel) : Panel =
+        p |> adoptKinds |> fromCoord |> share |> orient |> (fun p -> (unifyColour [| p |]).[0]) |> centred
 
     /// **The plot's height over its width that a panel asks for**, over the states of it a
     /// shot holds (one for a still figure), unified. Equal aspect takes the union of their domains,
@@ -1618,7 +1756,7 @@ module Figure =
     /// group of one with a group of the other.
     let internal offsetShares (a: Figure) (b: Figure) : Figure =
         let top (pick: Panel -> int) = a.Panels |> Array.fold (fun acc p -> max acc (pick p)) 0
-        let dx, dy = top (fun p -> p.XShare), top (fun p -> p.YShare)
+        let dx, dy, dc = top (fun p -> p.XShare), top (fun p -> p.YShare), top (fun p -> p.ColorShare)
 
         { b with
             Panels =
@@ -1626,7 +1764,43 @@ module Figure =
                 |> Array.map (fun p ->
                     { p with
                         XShare = (if p.XShare = 0 then 0 else p.XShare + dx)
-                        YShare = (if p.YShare = 0 then 0 else p.YShare + dy) }) }
+                        YShare = (if p.YShare = 0 then 0 else p.YShare + dy)
+                        ColorShare = (if p.ColorShare = 0 then 0 else p.ColorShare + dc) }) }
+
+    /// **Every colour share group as one colour scale**, and marked as drawn by the figure.
+    ///
+    /// A group of two or more panels takes one mapping over the union of its domains
+    /// (`unifyColour`), and its panels' `ColorShare` turns negative: the sign says that the
+    /// figure draws the group's one bar, so a panel draws none of its own. The group keeps its
+    /// number, so this can run again on a figure it has run on. A group of one panel is left as
+    /// it is, and draws its bar itself.
+    let internal colourGroups (fig: Figure) : Figure =
+        let groups =
+            fig.Panels |> Array.map (fun p -> abs p.ColorShare) |> Array.filter (fun g -> g <> 0) |> Array.distinct
+
+        groups
+        |> Array.fold
+            (fun (f: Figure) g ->
+                let at = f.Panels |> Array.indexed |> Array.filter (fun (_, p) -> abs p.ColorShare = g) |> Array.map fst
+
+                if at.Length < 2 then
+                    f
+                else
+                    let shared = unifyColour (at |> Array.map (fun i -> f.Panels.[i]))
+                    let panels = Array.copy f.Panels
+
+                    at |> Array.iteri (fun k i -> panels.[i] <- { shared.[k] with ColorShare = -g })
+
+                    { f with Panels = panels })
+            fig
+
+    /// **Share the colour scale of every panel the figure has now, and remember it**
+    /// (`Chart.shareColor`). The check is made here, at the call: two dimensions among the
+    /// panels' colour channels are refused, naming both. Only then is the group recorded.
+    let internal shareColorRecorded (fig: Figure) : Figure =
+        unifyColour fig.Panels |> ignore
+        let g = 1 + (fig.Panels |> Array.fold (fun acc p -> max acc (abs p.ColorShare)) 0)
+        { fig with Panels = fig.Panels |> Array.map (fun p -> { p with ColorShare = g }) }
 
     /// The figure as it is compiled: every share group shared again, which is idempotent
     /// for a group whose domains nothing has touched since and puts back one that something has;
@@ -1636,7 +1810,7 @@ module Figure =
     let private prepare (fig: Figure) : Figure =
         // The colour axis's kind first, so a shot's colour domains are unioned over the scales
         // the channels are drawn with.
-        let fig = { fig with Panels = fig.Panels |> Array.map adoptColorKind }
+        let fig = { fig with Panels = fig.Panels |> Array.map adoptColorKind } |> colourGroups
 
         if fig.Panels |> Array.forall (fun p -> p.XShare = 0 && p.YShare = 0) then
             fig
@@ -1834,6 +2008,8 @@ module Figure =
                Track.Frac 1.0
                Track.Content g.XTicksH
                Track.Content g.XTitleH
+               Track.Content g.BarBelowGap
+               Track.Content g.BarBelowH
                Track.Content gapBelow
                Track.Content g.LegendH
                Track.Content g.BottomPad
@@ -1859,8 +2035,10 @@ module Figure =
                fixedCell "x2ticks" 4 4 0.0<px> g.X2TicksH
                fixedCell "xticks" 6 4 0.0<px> g.XTicksH
                fixedCell "xtitle" 7 4 0.0<px> g.XTitleH
-               fixedCell "legendgapb" 8 4 0.0<px> gapBelow
-               fixedCell "legendb" 9 4 0.0<px> g.LegendH |]
+               fixedCell "bargapb" 8 4 0.0<px> g.BarBelowGap
+               fixedCell "colorbarb" 9 4 0.0<px> g.BarBelowH
+               fixedCell "legendgapb" 10 4 0.0<px> gapBelow
+               fixedCell "legendb" 11 4 0.0<px> g.LegendH |]
 
         Layout.arrangeIn m extent region (Layout.grid rows cols cells)
 
@@ -1911,6 +2089,57 @@ module Figure =
             | TicksEvery step -> TicksEvery(step * t.ToSI / scale.ToSI)
             | TicksAt values -> TicksAt(Array.map at values)
             | TicksNamed named -> TicksNamed(named |> Array.map (fun (v, n) -> at v, n))
+
+    /// What of a panel's colorbar is drawn: its colour axis's look and stated minor ticks.
+    let internal colorShownOf (cfg: AxisConfig) : Colorbar.Shown =
+        { Ticks = cfg.ShowTicks
+          Labels = cfg.ShowTickLabels
+          Title = cfg.ShowTitle
+          Minor =
+            match cfg.Minor with
+            | MinorEvery _
+            | MinorCount _ -> true
+            | _ -> false }
+
+    /// The theme a panel's colorbar is drawn in: its own thickness, when it states one.
+    let internal colorbarTheme (theme: Theme) (p: Panel) : Theme =
+        match p.Colorbar.Thickness with
+        | Some t -> { theme with ColorbarWidth = t }
+        | None -> theme
+
+    /// **A panel's colorbar, wherever it is drawn**: the axis spec and the fill of its first
+    /// keyed continuous colour channel, or `None` when its colour axis is hidden, its placement is
+    /// `ColorbarNone`, or it has no such channel. A continuous colour channel gets a bar, and the
+    /// first one on the panel names it; the panel's colour channels are one scale by then.
+    ///
+    /// Gated on `ShowInLegend`, which is a layer's whole legend entry and, by extension, its
+    /// whole *key* contribution: the bar and the entry are the same claim about the same channel,
+    /// differing only in whether the values are levels or a range.
+    let internal colorbarSpecOf (theme: Theme) (p: Panel) : (AxisSpec * Colorbar.Fill) option =
+        let cfg = p.ColorAxis
+
+        if not cfg.Visible || p.Colorbar.Placement = ColorbarNone then
+            None
+        else
+            p.Layers
+            |> Array.filter (fun l -> l.ShowInLegend)
+            |> Array.tryPick (fun l ->
+                l.Channels
+                |> Array.tryPick (fun c ->
+                    match c.Map with
+                    | ColorByValue(scale, _)
+                    | ColorByBins(scale, _, _) ->
+                        Colorbar.specOf
+                            (statedTicksOn "colour" cfg (Channel.erasedScale scale))
+                            cfg.Minor
+                            cfg.Format
+                            cfg.Prefix
+                            (defaultArg cfg.Style theme.UnitStyle)
+                            theme.TickCount
+                            cfg.Label
+                            (p.Colorbar.Spacing = ColorbarSpacing.Uniform)
+                            c
+                    | _ -> None))
 
     let private axisSpecs (theme: Theme) (pinX: Prefix option, pinY: Prefix option) (p: Panel) : AxisSpec * AxisSpec =
         let (xPacked, yPacked) = axisScales p
@@ -2194,47 +2423,19 @@ module Figure =
             // not, and costs a column of every panel.
             //
             // Its ticks, prefix, format, minor ticks, label and look are the colour axis's. A
-            // hidden colour axis draws no bar and takes no column.
-            let colorCfg = p.ColorAxis
-
-            let colorShown: Colorbar.Shown =
-                { Ticks = colorCfg.ShowTicks
-                  Labels = colorCfg.ShowTickLabels
-                  Title = colorCfg.ShowTitle
-                  Minor =
-                    match colorCfg.Minor with
-                    | MinorEvery _
-                    | MinorCount _ -> true
-                    | _ -> false }
-
-            let colorbar =
-                if not colorCfg.Visible then
-                    None
-                else
-                    p.Layers
-                    |> Array.filter (fun l -> l.ShowInLegend)
-                    |> Array.tryPick (fun l ->
-                        l.Channels
-                        |> Array.tryPick (fun c ->
-                            match c.Map with
-                            | ColorByValue(scale, _)
-                            | ColorByBins(scale, _, _) ->
-                                Colorbar.specOf
-                                    (statedTicksOn "colour" colorCfg (Channel.erasedScale scale))
-                                    colorCfg.Minor
-                                    colorCfg.Format
-                                    colorCfg.Prefix
-                                    (defaultArg colorCfg.Style theme.UnitStyle)
-                                    theme.TickCount
-                                    colorCfg.Label
-                                    (p.Colorbar.Spacing = ColorbarSpacing.Uniform)
-                                    c
-                            | _ -> None))
+            // hidden colour axis draws no bar and takes no column, and neither does a panel whose
+            // colour scale is shared with others: the figure draws theirs once, beside the group.
+            let colorShown = colorShownOf p.ColorAxis
+            let barTheme = colorbarTheme theme p
+            let below = p.Colorbar.Placement = ColorbarBelow
+            let colorbar = if p.ColorShare < 0 then None else colorbarSpecOf theme p
+            let barRight = if below then None else colorbar
+            let barBelow = if below then colorbar else None
 
             // The gap between the plot's right edge and the bar. A `PanelGap` rather than a
             // `LabelGap`, because what it separates is two things the eye reads separately.
             let barGap =
-                match colorbar with
+                match barRight with
                 | Some _ -> theme.PanelGap
                 | None -> 0.0<px>
 
@@ -2404,8 +2605,15 @@ module Figure =
                     LegendScores = legendScores
 
                     BarW =
-                      match colorbar, barPlan with
-                      | Some(spec, _), Some plan -> Colorbar.measure m theme colorShown spec plan
+                      match barRight, barPlan with
+                      | Some(spec, _), Some plan -> Colorbar.measure m barTheme colorShown spec plan
+                      | _ -> 0.0<px>
+
+                    BarBelowGap = (if barBelow.IsSome then theme.LabelGap else 0.0<px>)
+
+                    BarBelowH =
+                      match barBelow, barPlan with
+                      | Some(spec, _), Some plan -> Colorbar.measureSide m barTheme true colorShown spec plan
                       | _ -> 0.0<px>
 
                     XTicksH =
@@ -2498,7 +2706,7 @@ module Figure =
                 // takes there.
                 let past = annotationOverhang probe
                 let rightOfPlot = g.Y2TicksW + g.Y2TitleW + g.BarGap + g.BarW + (if g.LegendW > 0.0<px> then g.LegendGap + g.LegendW else 0.0<px>)
-                let belowPlot = g.XTicksH + g.XTitleH + (if g.LegendH > 0.0<px> then g.LegendGap + g.LegendH else 0.0<px>)
+                let belowPlot = g.XTicksH + g.XTitleH + g.BarBelowGap + g.BarBelowH + (if g.LegendH > 0.0<px> then g.LegendGap + g.LegendH else 0.0<px>)
 
                 { g with
                     LeftPad = max 0.0<px> (past.X0 - g.YTitleW - g.YTicksW)
@@ -2523,7 +2731,10 @@ module Figure =
 
                 planOf 0 throughX p.XAxis primaryX.Kind xSide xSpec,
                 planOf 1 throughY p.YAxis primaryY.Kind ySide ySpec,
-                colorbar |> Option.map (fun (spec, _) -> Colorbar.planTicks m theme h spec)
+                colorbar
+                |> Option.map (fun (spec, _) ->
+                    if below then Colorbar.planTicksSide m barTheme true (w * p.Colorbar.Length) spec
+                    else Colorbar.planTicksSide m barTheme false (h * p.Colorbar.Length) spec)
 
             let layout =
                 match frozen with
@@ -2831,17 +3042,19 @@ module Figure =
 
                 let colorbarNode =
                     match colorbar, barPlan with
-                    | Some(spec, ramp), Some plan ->
-                        Colorbar.compile
+                    | Some(spec, fill), Some plan ->
+                        Colorbar.compileSide
                             m
-                            theme
+                            barTheme
                             extent
-                            (Layout.findPx "colorbar" arrangement)
+                            below
+                            p.Colorbar.Length
+                            (Layout.findPx (if below then "colorbarb" else "colorbar") arrangement)
                             colorShown
                             (extentEnds p.Colorbar.Extend (fun () -> colourClips p))
                             spec
                             plan
-                            ramp
+                            fill
                     | _ -> Scene.empty
 
                 Keyed(
@@ -2909,6 +3122,69 @@ module Figure =
         fig.Panels |> Array.collect (legendEntries fig.Theme) |> Array.distinct
 
     /// The shared legend, when there is one and it has something to say.
+    /// **A colour group's one bar**, drawn by the figure beside the group's panels.
+    [<NoComparison>]
+    type private SharedBar =
+        { /// The outer grid's cell for it: `fcolorbar-<group>`.
+          Key: string
+          Below: bool
+          /// The group's panels as prepared, and the first of them, whose colour axis and
+          /// colorbar settings the bar takes.
+          Members: Panel[]
+          First: Panel
+          /// The grid rows (columns, below) the group's panels cover.
+          From: int
+          Until: int }
+
+    /// The figure's shared colour bars, one per group of two or more panels that has a bar to
+    /// draw, in group order. Read off a prepared figure: its groups' `ColorShare` is negative.
+    let private sharedBarsOf (theme: Theme) (fig: Figure) : SharedBar[] =
+        fig.Panels
+        |> Array.filter (fun p -> p.ColorShare < 0)
+        |> Array.groupBy (fun p -> -p.ColorShare)
+        |> Array.sortBy fst
+        |> Array.choose (fun (g, members) ->
+            let members = members |> Array.sortBy (fun p -> p.Row, p.Col)
+            let first = members.[0]
+
+            match colorbarSpecOf theme (unify first) with
+            | None -> None
+            | Some _ ->
+                let below = first.Colorbar.Placement = ColorbarBelow
+
+                let from, until =
+                    if below then
+                        members |> Array.map (fun p -> p.Col) |> Array.min, members |> Array.map (fun p -> p.Col + max 1 p.ColSpan - 1) |> Array.max
+                    else
+                        members |> Array.map (fun p -> p.Row) |> Array.min, members |> Array.map (fun p -> p.Row + max 1 p.RowSpan - 1) |> Array.max
+
+                Some
+                    { Key = sprintf "fcolorbar-%d" g
+                      Below = below
+                      Members = members
+                      First = first
+                      From = from
+                      Until = until })
+
+    /// The room a shared bar takes across itself, planned against an estimate of its length: the
+    /// share of the figure its group covers, less the gutters a panel typically takes.
+    let private sharedBarSize (theme: Theme) (extent: Extent<px>) (fig: Figure) (bar: SharedBar) (m: ITextMeasurer) : Extent<px> =
+        match colorbarSpecOf theme (unify bar.First) with
+        | None -> { Width = 0.0<px>; Height = 0.0<px> }
+        | Some(spec, _) ->
+            let barTheme = colorbarTheme theme bar.First
+            let shown = colorShownOf bar.First.ColorAxis
+            let share (n: int) = float (bar.Until - bar.From + 1) / float (max 1 n)
+
+            if bar.Below then
+                let length = extent.Width * share fig.Cols * 0.78 * bar.First.Colorbar.Length
+                let plan = Colorbar.planTicksSide m barTheme true length spec
+                { Width = 0.0<px>; Height = Colorbar.measureSide m barTheme true shown spec plan }
+            else
+                let length = extent.Height * share fig.Rows * 0.72 * bar.First.Colorbar.Length
+                let plan = Colorbar.planTicksSide m barTheme false length spec
+                { Width = Colorbar.measureSide m barTheme false shown spec plan; Height = 0.0<px> }
+
     let private sharedLegend (fig: Figure) =
         match fig.Legend with
         | Some placement when (figureEntries fig).Length > 0 -> Some placement
@@ -2927,11 +3203,16 @@ module Figure =
     ///
     /// `head` overrides the measured head height when it is `Some`, which is how the union takes
     /// the tallest head of the shot rather than each frame's own.
-    let private outerGrid (head: float<px> option) (fig: Figure) =
+    let private outerGrid (extent: Extent<px>) (head: float<px> option) (fig: Figure) =
         let theme = fig.Theme
         let rows = max 1 fig.Rows
         let cols = max 1 fig.Cols
         let shared = sharedLegend fig
+        let bars = sharedBarsOf theme fig
+        let barRight = bars |> Array.exists (fun b -> not b.Below)
+        let barBelow = bars |> Array.exists (fun b -> b.Below)
+        let rightBars = if barRight then 1 else 0
+        let belowBars = if barBelow then 1 else 0
 
         let headHeight (measurer: ITextMeasurer) =
             match head with
@@ -2953,14 +3234,20 @@ module Figure =
 
         // A shared legend is one more column, or one more row, of the figure's own grid.
         // A figure without one keeps the grid it had: a track of zero would still take a gap.
+        // A shared colour bar is one more column, or one more row, between the panels and a
+        // shared legend; a figure without one keeps the grid it had.
         let trackRows =
             Array.concat
                 [ [| Track.Content 0.0<px> |]
                   Array.init rows (fun i -> Track.Frac(weightOf fig.RowWeights i))
+                  (if barBelow then [| Track.Content 0.0<px> |] else [||])
                   (if shared = Some FigureLegendBottom then [| Track.Content 0.0<px> |] else [||]) ]
 
         let trackCols =
-            Array.append (Array.init cols (fun i -> Track.Frac(weightOf fig.ColWeights i))) (if shared = Some FigureLegendRight then [| Track.Content 0.0<px> |] else [||])
+            Array.concat
+                [ Array.init cols (fun i -> Track.Frac(weightOf fig.ColWeights i))
+                  (if barRight then [| Track.Content 0.0<px> |] else [||])
+                  (if shared = Some FigureLegendRight then [| Track.Content 0.0<px> |] else [||]) ]
 
         let legendSize (mm: ITextMeasurer) = Legend.measure mm theme (figureEntries fig)
 
@@ -2973,9 +3260,15 @@ module Figure =
                        Layout.fill (sprintf "panel-%d-%d" p.Row p.Col) (1 + max 0 p.Row) (max 0 p.Col)
                        |> Layout.spanning p.RowSpan p.ColSpan
 
+               for b in bars do
+                   if b.Below then
+                       yield Layout.cell b.Key (1 + rows) b.From (sharedBarSize theme extent fig b) |> Layout.spanning 1 (b.Until - b.From + 1)
+                   else
+                       yield Layout.cell b.Key (1 + b.From) cols (sharedBarSize theme extent fig b) |> Layout.spanning (b.Until - b.From + 1) 1
+
                match shared with
-               | Some FigureLegendRight -> yield Layout.cell "flegend" 1 cols legendSize |> Layout.spanning rows 1
-               | Some FigureLegendBottom -> yield Layout.cell "flegend" (1 + rows) 0 legendSize |> Layout.spanning 1 cols
+               | Some FigureLegendRight -> yield Layout.cell "flegend" 1 (cols + rightBars) legendSize |> Layout.spanning rows 1
+               | Some FigureLegendBottom -> yield Layout.cell "flegend" (1 + rows + belowBars) 0 legendSize |> Layout.spanning 1 cols
                | None -> () |]
 
         Layout.grid trackRows trackCols cells
@@ -3039,12 +3332,15 @@ module Figure =
     /// panel's region is the span of its three and its plot lands on the middle one. The gaps
     /// between panels become tracks of their own, since `Layout`'s gap would also fall between a
     /// gutter and its plot.
-    let private alignedGrid (head: float<px> option) (fig: Figure) (lefts: float<px>[], rights: float<px>[], tops: float<px>[], bottoms: float<px>[]) =
+    let private alignedGrid (extent: Extent<px>) (head: float<px> option) (fig: Figure) (lefts: float<px>[], rights: float<px>[], tops: float<px>[], bottoms: float<px>[]) =
         let theme = fig.Theme
         let rows = max 1 fig.Rows
         let cols = max 1 fig.Cols
         let shared = sharedLegend fig
         let gap = Track.Fixed theme.PanelGap
+        let bars = sharedBarsOf theme fig
+        let barRight = bars |> Array.exists (fun b -> not b.Below)
+        let barBelow = bars |> Array.exists (fun b -> b.Below)
 
         let headHeight (measurer: ITextMeasurer) =
             match head with
@@ -3077,10 +3373,14 @@ module Figure =
             Array.concat
                 [ [| Track.Content 0.0<px>; gap |]
                   lanes rows fig.RowWeights tops bottoms
+                  (if barBelow then [| gap; Track.Content 0.0<px> |] else [||])
                   (if shared = Some FigureLegendBottom then [| gap; Track.Content 0.0<px> |] else [||]) ]
 
         let trackCols =
-            Array.append (lanes cols fig.ColWeights lefts rights) (if shared = Some FigureLegendRight then [| gap; Track.Content 0.0<px> |] else [||])
+            Array.concat
+                [ lanes cols fig.ColWeights lefts rights
+                  (if barRight then [| gap; Track.Content 0.0<px> |] else [||])
+                  (if shared = Some FigureLegendRight then [| gap; Track.Content 0.0<px> |] else [||]) ]
 
         let legendSize (mm: ITextMeasurer) = Legend.measure mm theme (figureEntries fig)
         let panelRows = 4 * rows - 1
@@ -3095,9 +3395,24 @@ module Figure =
                        Layout.fill (sprintf "panel-%d-%d" p.Row p.Col) (2 + 4 * max 0 p.Row) (4 * max 0 p.Col)
                        |> Layout.spanning (4 * max 1 p.RowSpan - 1) (4 * max 1 p.ColSpan - 1)
 
+               // A shared bar's cell spans its group's lanes, gutters included; the bar itself is
+               // drawn along the group's plots.
+               for b in bars do
+                   if b.Below then
+                       yield
+                           Layout.cell b.Key (2 + panelRows + 1) (4 * b.From) (sharedBarSize theme extent fig b)
+                           |> Layout.spanning 1 (4 * (b.Until - b.From + 1) - 1)
+                   else
+                       yield
+                           Layout.cell b.Key (2 + 4 * b.From) (panelCols + 1) (sharedBarSize theme extent fig b)
+                           |> Layout.spanning (4 * (b.Until - b.From + 1) - 1) 1
+
+               let rightBars = if barRight then 2 else 0
+               let belowBars = if barBelow then 2 else 0
+
                match shared with
-               | Some FigureLegendRight -> yield Layout.cell "flegend" 2 (panelCols + 1) legendSize |> Layout.spanning panelRows 1
-               | Some FigureLegendBottom -> yield Layout.cell "flegend" (2 + panelRows + 1) 0 legendSize |> Layout.spanning 1 panelCols
+               | Some FigureLegendRight -> yield Layout.cell "flegend" 2 (panelCols + 1 + rightBars) legendSize |> Layout.spanning panelRows 1
+               | Some FigureLegendBottom -> yield Layout.cell "flegend" (2 + panelRows + 1 + belowBars) 0 legendSize |> Layout.spanning 1 panelCols
                | None -> () |]
 
         Layout.grid trackRows trackCols cells |> Layout.withPadding theme.FigurePadding
@@ -3163,7 +3478,7 @@ module Figure =
         let _, needed, _ = compilePanelKeyed key m theme extent (insetRegion rect first) (Some { first with Probe = probe }) (None, None, None, None) 0.0<px> ip
         let l = needed ()
 
-        if l.BarW > 0.0<px> || l.LegendW > 0.0<px> || l.LegendH > 0.0<px> then
+        if l.BarW > 0.0<px> || l.BarBelowH > 0.0<px> || l.LegendW > 0.0<px> || l.LegendH > 0.0<px> then
             failwith "Marey: an inset draws no colorbar and no legend outside itself; give it an inside corner, or no colour scale."
 
         { l with Probe = probe }
@@ -3450,7 +3765,7 @@ module Figure =
         // corner: a legend brought in stays in, and each round brings in at least one.
         let rec place (layouts: (string * PanelLayout)[]) (rounds: int) =
             let gutters, slackened = align fig layouts
-            let outer2 = Layout.arrange m extent (alignedGrid head fig gutters) |> fun o -> placeProportionally fig o gutters
+            let outer2 = Layout.arrange m extent (alignedGrid extent head fig gutters) |> fun o -> placeProportionally fig o gutters
 
             let probed =
                 slackened
@@ -3600,7 +3915,7 @@ module Figure =
     /// and `arrangement` computed a *second* one for inspection. Both are now this function.
     let internal arrangeFor (m: ITextMeasurer) (extent: Extent<px>) (fig: Figure) : Shot =
         let fig = prepare fig
-        let outer = Layout.arrange m extent (outerGrid None fig)
+        let outer = Layout.arrange m extent (outerGrid extent None fig)
 
         let panels =
             fig.Panels
@@ -3703,7 +4018,7 @@ module Figure =
                     |> Array.collect (fun f -> f.Panels)
                     |> Array.distinctBy (fun p -> p.Row, p.Col) }
 
-        let outer = Layout.arrange m extent (outerGrid (Some head) template)
+        let outer = Layout.arrange m extent (outerGrid extent (Some head) template)
 
         // Then every panel of every state, unioned by key. `Array.choose` rather than an
         // exception when a key is missing: a state that lacks a panel another state has
@@ -4190,6 +4505,64 @@ module Figure =
                     |> Option.map (letterAt i p))
                 |> Array.choose id
 
+        // Each colour share group's one bar, in the column or row the outer grid kept for it,
+        // drawn along the group's plots: from the top of the highest to the bottom of the lowest
+        // (left to right, below), as the plots stand once they are lined up.
+        let colourBars =
+            sharedBarsOf theme fig
+            |> Array.choose (fun b ->
+                let plotOf (p: Panel) =
+                    let key = sprintf "panel-%d-%d" p.Row p.Col
+
+                    match Layout.tryFindPx key shot.Outer, shot.Panels |> Array.tryPick (fun (k, l) -> if k = key then Some l else None) with
+                    | Some region, Some l -> Some(Layout.findPx "plot" (innerGrid m extent region l))
+                    | _ -> None
+
+                let plots = b.Members |> Array.choose plotOf
+                let drawn (p: Panel) = unify (pinned shot.ColourDomains shot.QuiverKeys shot.ColourClips (ownLegend fig p))
+
+                match Layout.tryFindPx b.Key shot.Outer, colorbarSpecOf theme (drawn b.First) with
+                | Some cell, Some(spec, fill) when plots.Length > 0 ->
+                    let barTheme = colorbarTheme theme b.First
+                    let shown = colorShownOf b.First.ColorAxis
+
+                    let column: Rect<px> =
+                        if b.Below then
+                            { X0 = plots |> Array.map (fun r -> r.X0) |> Array.min
+                              X1 = plots |> Array.map (fun r -> r.X1) |> Array.max
+                              Y0 = cell.Y0
+                              Y1 = cell.Y1 }
+                        else
+                            { X0 = cell.X0
+                              X1 = cell.X1
+                              Y0 = plots |> Array.map (fun r -> r.Y0) |> Array.min
+                              Y1 = plots |> Array.map (fun r -> r.Y1) |> Array.max }
+
+                    let length = (if b.Below then Rect.width column else Rect.height column) * b.First.Colorbar.Length
+                    let plan = Colorbar.planTicksSide m barTheme b.Below length spec
+
+                    let clips () =
+                        b.Members
+                        |> Array.map (drawn >> colourClips)
+                        |> Array.fold (fun (l, h) (l', h') -> l || l', h || h') (false, false)
+
+                    // Over a shot, an end any state of any member clips.
+                    let ends =
+                        match b.First.Colorbar.Extend with
+                        | ColorExtend.Auto when shot.ColourClips.Length > 0 ->
+                            b.Members
+                            |> Array.choose (fun p -> shot.ColourClips |> Array.tryPick (fun (k, c) -> if k = panelKey p then Some c else None))
+                            |> Array.fold (fun (l, h) (l', h') -> l || l', h || h') (false, false)
+                        | e -> extentEnds e clips
+
+                    Some(
+                        Keyed(
+                            Keys.figureColorbar b.Key,
+                            Colorbar.compileSide m barTheme extent b.Below b.First.Colorbar.Length column shown ends spec plan fill
+                        )
+                    )
+                | _ -> None)
+
         // The figure's shared legend, in the column or row the outer grid kept for it.
         let shared =
             match sharedLegend fig, Layout.tryFindPx "flegend" shot.Outer with
@@ -4209,7 +4582,7 @@ module Figure =
         Scene.prune (
             Keyed(
                 Keys.figure,
-                Group(Array.concat [ [| background; head |]; panels; letters; shared ])
+                Group(Array.concat [ [| background; head |]; panels; letters; colourBars; shared ])
             )
         )
 

@@ -276,6 +276,15 @@ type FigureExtensions =
     static member WithColorbarProportional(fig: Figure) = Chart.withColorbarProportional fig
 
     [<Extension>]
+    static member WithColorbarBelow(fig: Figure) = Chart.withColorbarBelow fig
+
+    [<Extension>]
+    static member WithColorbarLength(fig: Figure, fraction: float) = Chart.withColorbarLength fraction fig
+
+    [<Extension>]
+    static member ShareColor(fig: Figure) = Chart.shareColor fig
+
+    [<Extension>]
     static member WithColorOutside(fig: Figure, outside: Outside) = Chart.withColorOutside outside fig
 
     [<Extension>]

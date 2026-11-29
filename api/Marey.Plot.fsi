@@ -10,6 +10,8 @@ namespace Marey
 
         val figureLegend: Key
 
+        val figureColorbar: group: string -> Key
+
         val panel: row: int -> col: int -> Key
 
         val layer: panelKey: Key -> ordinal: int -> Key
@@ -743,9 +745,23 @@ namespace Marey
 
         | Proportional
 
+    type ColorbarPlacement =
+
+        | ColorbarRight
+
+        | ColorbarBelow
+
+        | ColorbarNone
+
     [<NoComparison>]
     type ColorbarConfig =
         {
+
+          Placement: ColorbarPlacement
+
+          Length: float
+
+          Thickness: float<px> option
 
           Extend: ColorExtend
 
@@ -786,6 +802,8 @@ namespace Marey
           ColorAxis: AxisConfig
 
           Colorbar: ColorbarConfig
+
+          ColorShare: int
         }
 
     and [<NoComparison>] Inset =
@@ -1101,6 +1119,12 @@ namespace Marey
 
         val withColorBinsColored:
           edges: float seq -> colors: Color seq -> fig: Figure -> Figure
+
+        val withColorbarBelow: fig: Figure -> Figure
+
+        val withColorbarLength: fraction: float -> fig: Figure -> Figure
+
+        val shareColor: fig: Figure -> Figure
 
         val withColorbarProportional: fig: Figure -> Figure
 
@@ -2813,6 +2837,9 @@ namespace Marey.CSharp
         static member ShareAxes: fig: Marey.Figure -> Marey.Figure
 
         [<System.Runtime.CompilerServices.Extension>]
+        static member ShareColor: fig: Marey.Figure -> Marey.Figure
+
+        [<System.Runtime.CompilerServices.Extension>]
         static member ShareX: fig: Marey.Figure -> Marey.Figure
 
         [<System.Runtime.CompilerServices.Extension>]
@@ -2987,6 +3014,14 @@ namespace Marey.CSharp
           WithColorbar: fig: Marey.Figure *
                         f: System.Func<Marey.ColorbarConfig,Marey.ColorbarConfig> ->
                           Marey.Figure
+
+        [<System.Runtime.CompilerServices.Extension>]
+        static member WithColorbarBelow: fig: Marey.Figure -> Marey.Figure
+
+        [<System.Runtime.CompilerServices.Extension>]
+        static member
+          WithColorbarLength: fig: Marey.Figure * fraction: float ->
+                                Marey.Figure
 
         [<System.Runtime.CompilerServices.Extension>]
         static member
