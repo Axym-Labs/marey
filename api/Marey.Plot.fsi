@@ -134,6 +134,10 @@ namespace Marey
 
         val magma: Ramp
 
+        val inferno: Ramp
+
+        val plasma: Ramp
+
         val sequential: Ramp array
 
         val divergingBetween:
@@ -145,6 +149,12 @@ namespace Marey
         val diverging: Ramp
 
         val divergingGreenPurple: Ramp
+
+        val redBlue: Ramp
+
+        val coolWarm: Ramp
+
+        val cyclic: Ramp
 
         val simulate: kind: Cvd -> c: Color -> Color
 
@@ -161,6 +171,8 @@ namespace Marey
         val validate: background: Color -> cs: Color seq -> PaletteReport
 
         val isLightnessMonotone: tolerance: float -> r: Ramp -> bool
+
+        val isCyclic: r: Ramp -> bool
 
         val lightnessRange: r: Ramp -> float * float
 

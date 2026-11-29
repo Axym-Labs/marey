@@ -722,3 +722,44 @@ module Sharing =
         Assert.Equal("T [K]", (colorbarSemantics s).Value.Label)
         // The union runs to 30 °C, 303.15 K.
         Assert.Contains("300", barTicks s)
+
+// ---- Gate 6: ramps ----------------------------------------------------------------------------
+
+module Ramps =
+
+    /// Every sequential ramp passes the jet test.
+    ///
+    /// **Break:** append a stop to inferno that turns back down; the validator fails it.
+    [<Fact>]
+    let ``every sequential ramp is monotone in lightness`` () =
+        for r in Palette.sequential do
+            Assert.True(Palette.isLightnessMonotone 0.005 r, r.Name)
+
+        let broken = { Palette.inferno with Stops = Array.append (Palette.inferno.Stops |> Array.map (fun (p, c) -> p * 0.9, c)) [| 1.0, Color.ofHex "#202020" |] }
+        Assert.False(Palette.isLightnessMonotone 0.005 broken)
+
+    /// Both new diverging ramps are symmetric in lightness about the middle, to ΔL 0.015. They
+    /// are quoted tables, not built: RdBu's ends differ by 0.014 in Oklab L and cool-warm's arms
+    /// by up to 0.012, so a tighter bound would fail the published data rather than a defect.
+    [<Fact>]
+    let ``the new diverging ramps are symmetric in lightness`` () =
+        for r in [ Palette.redBlue; Palette.coolWarm ] do
+            for i in 0..32 do
+                let t = float i / 64.0
+                let a = (Color.toOklab (Ramp.at r t)).L
+                let b = (Color.toOklab (Ramp.at r (1.0 - t))).L
+                Assert.True(abs (a - b) <= 0.015, sprintf "%s at %g: %g against %g" r.Name t a b)
+
+    /// The cyclic ramp comes back to where it starts, is symmetric in lightness, and is darkest
+    /// at the middle; a sequential one is not cyclic.
+    [<Fact>]
+    let ``the cyclic ramp is cyclic`` () =
+        Assert.True(Palette.isCyclic Palette.cyclic)
+        Assert.False(Palette.isCyclic Palette.viridis)
+        let l (t: float) = (Color.toOklab (Ramp.at Palette.cyclic t)).L
+
+        for i in 0..32 do
+            let t = float i / 64.0
+            Assert.True(abs (l t - l (1.0 - t)) <= 0.005)
+
+        Assert.True(l 0.5 < l 0.25 && l 0.25 < l 0.0)
