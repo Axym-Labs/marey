@@ -28,6 +28,13 @@ type ChannelMap =
     | ColorByValue of scale: PackedScale * ramp: Ramp
     /// Marker diameter interpolated between two device sizes over a dimensioned scale.
     | SizeByValue of scale: PackedScale * smallest: float<px> * largest: float<px>
+    /// **One colour per bin between stated edges** (matplotlib's `BoundaryNorm`): a value takes
+    /// the colour of the bin it falls in, found exactly, with no quantiser in between. A value
+    /// on an edge is in the bin above it; one below the first edge is in the first bin and one
+    /// above the last in the last, unless the channel drops it. `colors.[i]` is the bin from
+    /// `edges.[i]` to `edges.[i + 1]`, so there is one colour fewer than there are edges. The
+    /// scale, raw in its unit, gives the bar its axis and its kind.
+    | ColorByBins of scale: PackedScale * edges: float[] * colors: Color[]
 
 /// **What a continuous channel does with a finite value beyond its domain.**
 ///
@@ -154,6 +161,27 @@ module internal Channel =
         | ShapeByLevel(_, shapes) -> max 1 shapes.Length
         | ColorByValue _ -> ColorSteps
         | SizeByValue(_, _, largest) -> int (ceil (largest / SizeStep)) + 1
+        | ColorByBins(_, _, colors) -> max 1 colors.Length
+
+    /// **The bin `v` is in**, between ascending `edges`, by binary search: an edge belongs to the
+    /// bin above it, and a value past either end to the end bin. Exact, which is the point: a
+    /// stepped ramp through the 256-step quantiser put 0.99 in the bin from 1 to 2.
+    let binOf (edges: float[]) (v: float) : int =
+        let bins = edges.Length - 1
+
+        if bins <= 0 then 0
+        elif v < edges.[1] then 0
+        elif v >= edges.[bins - 1] then bins - 1
+        else
+            // edges.[lo] <= v < edges.[hi], with lo the answer once they are adjacent.
+            let mutable lo = 1
+            let mutable hi = bins - 1
+
+            while hi - lo > 1 do
+                let mid = (lo + hi) / 2
+                if v < edges.[mid] then hi <- mid else lo <- mid
+
+            lo
 
     /// **The bucketing function for a mapping**, with everything scale-dependent computed once.
     ///
@@ -208,6 +236,18 @@ module internal Channel =
                 match projected erased v with
                 | None -> -1
                 | Some t -> int (quantiseSize (sizeAt smallest largest t) / SizeStep)
+        | ColorByBins(scale, edges, colors) ->
+            let erased = erasedScale scale
+            let n = colors.Length
+            let first, last = edges.[0], edges.[edges.Length - 1]
+
+            fun v ->
+                if not (finite v) || not (finite (float (erased.Project v))) || n = 0 then
+                    -1
+                elif outside = Drop && (v < first || v > last) then
+                    -1
+                else
+                    binOf edges v
 
     /// `bucketerWith Clamp`: the mapping alone, for a caller with no channel in hand.
     let bucketer (map: ChannelMap) : float -> int = bucketerWith Clamp map
@@ -240,6 +280,7 @@ module internal Channel =
             | SizeByValue _ ->
                 { st with
                     MarkerSize = float bucket * SizeStep }
+            | ColorByBins(_, _, colors) -> { st with Color = colors.[min bucket (colors.Length - 1)] }
 
     /// **The ramp with its middle moved to `tc`**, a position in [0, 1]: each half of the ramp
     /// stretched over its side of the centre, so `t = tc` takes the colour `t = 0.5` had and the
@@ -265,8 +306,7 @@ module internal Channel =
         match ch.Map with
         | ColorByLevel(levels, _)
         | ShapeByLevel(levels, _) -> Some levels
-        | ColorByValue _
-        | SizeByValue _ -> None
+        | _ -> None
 
     let isCategorical (ch: Channel) = (levelsOf ch).IsSome
 
@@ -399,6 +439,26 @@ module internal Channel =
           Map = ColorByValue(Erase.packScale scale, ramp)
           Outside = Clamp
           Centre = None }
+
+    /// The colours a ramp gives `bins` uniform bins: each bin's midpoint along the bar, coloured
+    /// through the quantiser a continuous channel uses, so a bin and a continuous mark at its
+    /// midpoint are one colour.
+    let binColors (ramp: Ramp) (bins: int) : Color[] =
+        Array.init bins (fun i ->
+            let t = (float i + 0.5) / float bins
+            let bucket = min (ColorSteps - 1) (int (t * float ColorSteps))
+            Ramp.at ramp (stepMidpoint ColorSteps bucket))
+
+    /// Edges that ascend, finite and at least two of them, or a refusal that says which.
+    let checkEdges (edges: float[]) =
+        if edges.Length < 2 then
+            invalidArg "edges" "Marey: colour bins need at least two edges."
+
+        if edges |> Array.exists (fun e -> not (finite e)) then
+            invalidArg "edges" "Marey: colour bin edges must be finite numbers."
+
+        if edges |> Array.pairwise |> Array.exists (fun (a, b) -> not (b > a)) then
+            invalidArg "edges" (sprintf "Marey: colour bin edges must ascend, and %A do not." edges)
 
     /// A continuous size channel, between two device diameters.
     let sizeByValue

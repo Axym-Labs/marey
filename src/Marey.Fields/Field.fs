@@ -343,6 +343,8 @@ module Field =
         layerOf ux uy (FieldBands(raw levels)) g
         |> Chart.withStyle (fun st -> { st with FillOpacity = 1.0 })
         |> Marey.UnitsOfMeasure.Chart.colorByWithIn ramp uv g.Values
+        // One colour per band, the bar one strip per band ticked at the levels: a band is a bin.
+        |> fun fig -> if levels.Length >= 2 then Chart.withColorBins (raw levels) fig else fig
 
     let internal bands<[<Measure>] 'x, [<Measure>] 'y, [<Measure>] 'v>
         (ux: U<'x>)

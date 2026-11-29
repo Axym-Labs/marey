@@ -67,9 +67,41 @@ module internal Colorbar =
             | "y" -> ""
             | l -> l
 
+    /// **What the strip is painted with**: a ramp, in as many strips as the bar has device
+    /// pixels up to the quantiser's 256, or bins, one strip each between bar positions.
+    [<NoComparison>]
+    type Fill =
+        | RampFill of Ramp
+        /// `positions` are the n + 1 edges' places along the bar, in [0, 1]; `colors` the n bins'.
+        | BinFill of positions: float[] * colors: Color[]
+
+    /// The colour of the bar's low end and of its high end: what a value clamped there is drawn in.
+    let private endColors (fill: Fill) =
+        match fill with
+        | RampFill ramp ->
+            Ramp.at ramp (Channel.stepMidpoint Channel.ColorSteps 0),
+            Ramp.at ramp (Channel.stepMidpoint Channel.ColorSteps (Channel.ColorSteps - 1))
+        | BinFill(_, colors) -> colors.[0], colors.[colors.Length - 1]
+
+    /// The place along the bar of a value of a binned channel: piecewise linear between the
+    /// edges' places, so a tick between two edges sits between them in proportion.
+    let private alongBins (edges: float[]) (positions: float[]) (v: float) : float =
+        let last = edges.Length - 1
+
+        if v <= edges.[0] then positions.[0]
+        elif v >= edges.[last] then positions.[last]
+        else
+            let i = Channel.binOf edges v
+            let f = (v - edges.[i]) / (edges.[i + 1] - edges.[i])
+            positions.[i] + f * (positions.[i + 1] - positions.[i])
+
     /// The axis spec for a continuous colour channel, or `None` for any other channel: its
     /// ticks, minor ticks, format and prefix as the colour axis states them, and its title the
     /// colour axis's label, else the channel's, else the conventional name of its dimension.
+    ///
+    /// A binned channel is ticked at its edges unless ticks are stated, and its bins are spaced
+    /// along the bar as `uniform` says: every bin the same length, with the ticks moved to match,
+    /// or each in proportion to the scale.
     let specOf
         (ticks: TickSpec)
         (minor: MinorSpec)
@@ -78,15 +110,38 @@ module internal Colorbar =
         (style: UnitStyle)
         (tickCount: int)
         (label: string option)
+        (uniform: bool)
         (ch: Channel)
-        : (AxisSpec * Ramp) option =
+        : (AxisSpec * Fill) option =
         match ch.Map with
         | ColorByValue(scale, ramp) ->
             let name = match label with Some l -> l | None -> labelOf ch.Label scale
-            Some(Axes.specTicked ticks minor format pin style tickCount (Some name) AxisRight scale, ramp)
-        | ColorByLevel _
-        | ShapeByLevel _
-        | SizeByValue _ -> None
+            Some(Axes.specTicked ticks minor format pin style tickCount (Some name) AxisRight scale, RampFill ramp)
+        | ColorByBins(scale, edges, colors) ->
+            let name = match label with Some l -> l | None -> labelOf ch.Label scale
+            let erased = Channel.erasedScale scale
+
+            let ticks =
+                match ticks with
+                | TicksAuto -> TicksAt edges
+                | stated -> stated
+
+            let spec = Axes.specTicked ticks minor format pin style tickCount (Some name) AxisRight scale
+
+            if not uniform then
+                Some(spec, BinFill(edges |> Array.map (fun e -> float (erased.Project e)), colors))
+            else
+                let n = edges.Length - 1
+                let positions = Array.init edges.Length (fun i -> float i / float n)
+                let place (p: float<nd>) = alongBins edges positions (erased.Invert p) * 1.0<nd>
+
+                Some(
+                    { spec with
+                        Ticks = spec.Ticks |> Array.map (fun t -> { t with Position = place t.Position })
+                        Minor = spec.Minor |> Array.map place },
+                    BinFill(positions, colors)
+                )
+        | _ -> None
 
     /// The tick plan for a bar of a given height. The bar's own axis, planned against its own
     /// length, exactly as a y axis is.
@@ -119,7 +174,7 @@ module internal Colorbar =
         (ends: bool * bool)
         (spec: AxisSpec)
         (plan: TickPlan)
-        (ramp: Ramp)
+        (fill: Fill)
         : Node =
         let height = Rect.height column
 
@@ -136,7 +191,7 @@ module internal Colorbar =
             let n = steps height
             let span = strip.Y1 - strip.Y0
 
-            let bands =
+            let rampBands (ramp: Ramp) =
                 [| for i in 0 .. n - 1 do
                        let t0 = float i / float n
                        let t1 = float (i + 1) / float n
@@ -155,6 +210,25 @@ module internal Colorbar =
                                  X1 = strip.X1
                                  Y1 = strip.Y0 + span * (t1 + bleed) } |]
 
+            // One strip per bin, between its edges' places, with the same hairline of overlap.
+            let binBands (positions: float[]) (colors: Color[]) =
+                [| for i in 0 .. colors.Length - 1 do
+                       let bleed = if i = colors.Length - 1 then 0.0 else 0.35 / float n
+
+                       yield
+                           Scene.rect
+                               None
+                               (Some(Solid colors.[i]))
+                               { X0 = strip.X0
+                                 Y0 = strip.Y0 + span * positions.[i]
+                                 X1 = strip.X1
+                                 Y1 = strip.Y0 + span * (positions.[i + 1] + bleed) } |]
+
+            let bands =
+                match fill with
+                | RampFill ramp -> rampBands ramp
+                | BinFill(positions, colors) -> binBands positions colors
+
             let frame =
                 Scene.rect (Some(Stroke.solid theme.AxisColor theme.AxisWidth)) None strip
 
@@ -167,8 +241,8 @@ module internal Colorbar =
             let triangle (atTop: bool) =
                 let baseY = if atTop then column.Y0 else column.Y1
                 let apexY = if atTop then column.Y0 - tip else column.Y1 + tip
-                let bucket = if atTop then Channel.ColorSteps - 1 else 0
-                let colour = Ramp.at ramp (Channel.stepMidpoint Channel.ColorSteps bucket)
+                let lowColour, highColour = endColors fill
+                let colour = if atTop then highColour else lowColour
 
                 Scene.polygon
                     (Some(Stroke.solid theme.AxisColor theme.AxisWidth))

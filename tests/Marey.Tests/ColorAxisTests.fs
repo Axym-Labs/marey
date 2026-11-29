@@ -444,3 +444,122 @@ module Extend =
         Assert.Equal(None, extendOf s)
         // 21 points from −5 to 9 K in steps of 0.7 K: only 0.6 K is inside 0 … 1 K.
         Assert.Equal<int list>([ 20 ], unmappedCounts s)
+
+// ---- Gate 3: bins -----------------------------------------------------------------------------
+
+module Bins =
+
+    let private edges = [| 0.0; 1.0; 2.0; 5.0; 10.0; 20.0; 50.0 |]
+    let private colours = [| "#e41a1c"; "#377eb8"; "#4daf4a"; "#984ea3"; "#ff7f00"; "#a65628" |] |> Array.map Color.ofHex
+
+    let private probe (v: float) =
+        Chart.scatterIn U.metre U.metre [| 0.0<m> |] [| 0.0<m> |]
+        |> Chart.colorByIn U.metre [| v * 1.0<m> |]
+        |> Chart.withColorBinsColored U.metre (edges |> Array.map (fun e -> e * 1.0<m>)) colours
+
+    /// K3's fourteen probes, each in its bin's colour exactly, 0.99 included.
+    ///
+    /// **Break:** bucket through the 256-step quantiser along the bar, as a stepped ramp does;
+    /// 0.99 goes to the bin from 1 to 2.
+    [<Fact>]
+    let ``every probe is in its bin's colour`` () =
+        let probes = [| 0.5; 0.95; 0.99; 1.01; 1.05; 1.95; 2.05; 4.9; 5.1; 9.95; 10.05; 19.9; 20.1; 49.0 |]
+        let expected (v: float) = colours.[edges |> Array.findIndexBack (fun e -> e <= v) |> min 5]
+
+        let wrong =
+            probes |> Array.filter (fun v -> batchColours (scene (probe v)) <> [ expected v ])
+
+        Assert.Empty(wrong)
+
+    /// A value on an edge is in the bin above it, and one past either end in the end bin.
+    [<Fact>]
+    let ``an edge belongs to the bin above it`` () =
+        Assert.Equal<Color list>([ colours.[1] ], batchColours (scene (probe 1.0)))
+        Assert.Equal<Color list>([ colours.[0] ], batchColours (scene (probe -3.0)))
+        Assert.Equal<Color list>([ colours.[5] ], batchColours (scene (probe 50.0)))
+        Assert.Equal<Color list>([ colours.[5] ], batchColours (scene (probe 80.0)))
+        Assert.Equal(0, Channel.binOf edges 0.0)
+        Assert.Equal(1, Channel.binOf edges 1.0)
+        Assert.Equal(2, Channel.binOf edges 4.999)
+        Assert.Equal(5, Channel.binOf edges 20.0)
+
+    /// The bar's strips: their places along it, low end first.
+    let private strips (node: Node) =
+        let rec find (n: Node) =
+            match n with
+            | Annotated(sem, body) when isColorbar sem -> Some body
+            | Group cs -> cs |> Array.tryPick find
+            | Transform(_, c)
+            | Clip(_, c)
+            | Opacity(_, c)
+            | Keyed(_, c)
+            | Annotated(_, c) -> find c
+            | _ -> None
+
+        match find node with
+        | None -> []
+        | Some body ->
+            collect
+                (function
+                | Path(segs, None, Some(Solid c), _) ->
+                    let ys = segs |> Array.choose (function MoveTo p | LineTo p -> Some(float p.Y) | _ -> None)
+                    Some(Array.min ys, Array.max ys, c)
+                | _ -> None)
+                body
+
+    /// Six bins on a uniform bar: six strips of one length, ticked at the seven edges.
+    [<Fact>]
+    let ``a binned bar is one strip per bin, equally spaced, ticked at the edges`` () =
+        let values = Array.init 50 (fun i -> float i * 1.0<m>)
+        let t = Array.init 50 (fun i -> float i * 1.0<s>)
+
+        let fig =
+            Chart.scatterIn U.second U.metre t values
+            |> Chart.colorByIn U.metre values
+            |> Chart.withColorBins U.metre (edges |> Array.map (fun e -> e * 1.0<m>))
+
+        let s = scene fig
+        let bars = strips s
+        Assert.Equal(6, bars.Length)
+        let lengths = bars |> List.map (fun (lo, hi, _) -> hi - lo)
+        // The last strip has no overlap; the others a hairline of it.
+        let nominal = lengths |> List.last
+        Assert.True(lengths |> List.forall (fun l -> abs (l - nominal) < 0.01 * nominal), sprintf "%A" lengths)
+        Assert.Equal<string[]>([| "0"; "1"; "2"; "5"; "10"; "20"; "50" |], barTicks s)
+
+    /// Proportional spacing gives each bin its share of the scale.
+    [<Fact>]
+    let ``a proportional binned bar spaces the bins by the scale`` () =
+        let values = Array.init 50 (fun i -> float i * 1.0<m>)
+        let t = Array.init 50 (fun i -> float i * 1.0<s>)
+
+        let fig =
+            Chart.scatterIn U.second U.metre t values
+            |> Chart.colorByIn U.metre values
+            |> Chart.withColorBins U.metre (edges |> Array.map (fun e -> e * 1.0<m>))
+            |> Chart.withColorbarProportional
+
+        let bars = strips (scene fig)
+        let lengths = bars |> List.map (fun (lo, hi, _) -> hi - lo) |> List.toArray
+        // 30 m of 50 against 1 m of 50, the hairline aside.
+        Assert.InRange(lengths.[5] / lengths.[0], 28.0, 31.0)
+
+    /// Field bands are bins at their levels: the bar is one strip per band.
+    [<Fact>]
+    let ``field bands draw a bar of one strip per band`` () =
+        let xs = Grid.linear 0.0<m> 1.0<m> 9
+        let g = ScalarGrid.sample xs xs (fun x y -> float (x + y) * 1.0<K>)
+        let levels = [| 0.0<K>; 0.5<K>; 1.0<K>; 1.5<K>; 2.0<K> |]
+        let fig = Field.bandsWith Theme.initial.Sequential levels U.metre U.metre U.kelvin g
+        Assert.Equal(4, (strips (scene fig)).Length)
+
+    /// Edges that do not ascend, too few, or a colour count that does not match are refused.
+    [<Fact>]
+    let ``bad edges are refused`` () =
+        let fig = probe 1.0
+        Assert.Throws<System.ArgumentException>(fun () -> Chart.withColorBins U.metre [ 1.0<m> ] fig |> ignore) |> ignore
+        Assert.Throws<System.ArgumentException>(fun () -> Chart.withColorBins U.metre [ 2.0<m>; 1.0<m> ] fig |> ignore) |> ignore
+
+        Assert.Throws<System.ArgumentException>(fun () ->
+            Chart.withColorBinsColored U.metre [ 0.0<m>; 1.0<m>; 2.0<m> ] [ Color.ofHex "#000000" ] fig |> ignore)
+        |> ignore

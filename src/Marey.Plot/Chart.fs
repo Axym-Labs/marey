@@ -1118,7 +1118,8 @@ module Chart =
                         l.Channels
                         |> Array.map (fun c ->
                             match c.Map with
-                            | ColorByValue _ -> { c with Label = label }
+                            | ColorByValue _
+                            | ColorByBins _ -> { c with Label = label }
                             | _ -> c) })
             fig
         |> mapLast (fun p -> { p with ColorAxis = { p.ColorAxis with Label = Some label } })
@@ -1220,7 +1221,8 @@ module Chart =
                 l.Channels
                 |> Array.tryPick (fun c ->
                     match c.Map with
-                    | ColorByValue(scale, _) -> Some(Channel.erasedScale scale)
+                    | ColorByValue(scale, _)
+                    | ColorByBins(scale, _, _) -> Some(Channel.erasedScale scale)
                     | _ -> None))
 
     /// Refuse a unit in another dimension than the colour channel's, both named.
@@ -1284,7 +1286,8 @@ module Chart =
                         l.Channels
                         |> Array.map (fun c ->
                             match c.Map with
-                            | ColorByValue _ -> { c with Outside = outside }
+                            | ColorByValue _
+                            | ColorByBins _ -> { c with Outside = outside }
                             | _ -> c) })
             fig
 
@@ -1341,6 +1344,72 @@ module Chart =
                                 { c with Map = ColorByValue(widened, ramp) }
                             | _ -> c) })
             fig
+
+    /// The last layer's continuous colour channel binned at `edges`, converted from `u` into the
+    /// channel's unit when both state one, coloured by `colors` or by its ramp.
+    let internal withColorBinsIn (u: IUnit) (edges: float[]) (colors: Color[] option) (fig: Figure) : Figure =
+        checkColourUnit "colour bin edges" u fig
+        Channel.checkEdges edges
+
+        match colors with
+        | Some cs when cs.Length <> edges.Length - 1 ->
+            invalidArg
+                "colors"
+                (sprintf "Marey: %d colour bin edges make %d bins, and %d colours were given." edges.Length (edges.Length - 1) cs.Length)
+        | _ -> ()
+
+        mapLastLayer
+            (fun l ->
+                { l with
+                    Channels =
+                        l.Channels
+                        |> Array.map (fun c ->
+                            // A channel binned before is binned again from the theme's ramp: its
+                            // own ramp went when it was first binned.
+                            let continuous =
+                                match c.Map with
+                                | ColorByValue(scale, ramp) -> Some(scale, ramp)
+                                | ColorByBins(scale, _, _) -> Some(scale, fig.Theme.Sequential)
+                                | _ -> None
+
+                            match continuous with
+                            | Some(scale, ramp) ->
+                                let s = Channel.erasedScale scale
+
+                                let into (v: float) =
+                                    if u.Stated && s.Stated then (v * u.ToSI + u.OffsetSI - s.OffsetSI) / s.ToSI else v
+
+                                let edges = edges |> Array.map into
+
+                                let rescaled =
+                                    scale.Accept
+                                        { new IScaleConsumer<PackedScale> with
+                                            member _.Apply<[<Measure>] 'c>(sc: Scale<'c>) =
+                                                Erase.packScale (
+                                                    Scale.ofKind sc.Kind sc.Unit (tag<'c> edges.[0], tag<'c> edges.[edges.Length - 1])
+                                                ) }
+
+                                let colours = defaultArg colors (Channel.binColors ramp (edges.Length - 1))
+                                { c with Map = ColorByBins(rescaled, edges, colours) }
+                            | _ -> c) })
+            fig
+
+    /// **Bins at stated edges** (matplotlib's `BoundaryNorm`): the last layer's colour channel
+    /// takes one colour per bin, sampled from its ramp at each bin's middle along the bar, and a
+    /// value takes its bin's exactly. `withColorBins [ 0.0; 1.0; 2.0; 5.0; 10.0; 20.0; 50.0 ]`
+    /// is six bins, the bar six equal bands ticked at the edges. A value on an edge is in the bin
+    /// above it; one beyond the edges is drawn in the end bin's colour and the bar gets a
+    /// triangle there, unless `withColorOutside Drop`. Raw, in the channel's own numbers.
+    let withColorBins (edges: seq<float>) (fig: Figure) : Figure =
+        withColorBinsIn (U.unspecified :> IUnit) (Array.ofSeq edges) None fig
+
+    /// Bins at stated edges, each in a colour given: one fewer colour than edges.
+    let withColorBinsColored (edges: seq<float>) (colors: seq<Color>) (fig: Figure) : Figure =
+        withColorBinsIn (U.unspecified :> IUnit) (Array.ofSeq edges) (Some(Array.ofSeq colors)) fig
+
+    /// Space a binned colorbar's bins in proportion to the scale rather than equally.
+    let withColorbarProportional (fig: Figure) : Figure =
+        mapLast (fun p -> { p with Colorbar = { p.Colorbar with Spacing = ColorbarSpacing.Proportional } }) fig
 
     /// Whether the last panel's colorbar draws a triangle at an end: `ColorExtend.Auto` (where
     /// the data is clipped, the default), `Neither`, `Min`, `Max` or `Both`.
@@ -2485,6 +2554,17 @@ type Chart =
     /// dimension is refused.
     static member WithColorCentre(value: float, [<Optional; DefaultParameterValue(null: IUnit)>] unit: IUnit) : Figure -> Figure =
         Chart.withColorCentreIn (U.erase unit :> IUnit) value
+
+    /// Bins at stated edges on the last layer's colour channel, in `unit` when one is given,
+    /// coloured from its ramp.
+    static member WithColorBins(edges: seq<float>, [<Optional; DefaultParameterValue(null: IUnit)>] unit: IUnit) : Figure -> Figure =
+        Chart.withColorBinsIn (U.erase unit :> IUnit) (Array.ofSeq edges) None
+
+    /// Bins at stated edges, each in a colour given: one fewer colour than edges.
+    static member WithColorBins
+        (edges: seq<float>, colors: seq<Color>, [<Optional; DefaultParameterValue(null: IUnit)>] unit: IUnit)
+        : Figure -> Figure =
+        Chart.withColorBinsIn (U.erase unit :> IUnit) (Array.ofSeq edges) (Some(Array.ofSeq colors))
 
     static member SizeBy(values: seq<float>, [<Optional; DefaultParameterValue(null: IUnit)>] unit: IUnit) : Figure -> Figure =
         Chart.sizeBy (U.erase unit) (Array.ofSeq values)

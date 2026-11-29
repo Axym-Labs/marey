@@ -169,10 +169,21 @@ type ColorExtend =
 
 /// **The colorbar's own settings**: where it stands and how it is drawn. Its ticks, title
 /// and look are the colour axis's (`Panel.ColorAxis`).
+/// **How a binned colour channel's bins share the bar.**
+[<RequireQualifiedAccess>]
+type ColorbarSpacing =
+    /// Every bin the same length: 0, 1, 2, 5, 10, 20, 50 as six equal bands, ticked at the
+    /// edges. The default, and the one that can be read when the edges grow geometrically.
+    | Uniform
+    /// Each bin as long as its share of the bar's scale.
+    | Proportional
+
 [<NoComparison>]
 type ColorbarConfig =
     { /// Whether the bar draws a triangle at an end. `ColorExtend.Auto` derives it from the data.
-      Extend: ColorExtend }
+      Extend: ColorExtend
+      /// How a binned channel's bins share the bar. A continuous channel ignores it.
+      Spacing: ColorbarSpacing }
 
 /// One panel: its layers, axes, coordinate system, legend, and place on the figure's grid.
 [<NoComparison>]
@@ -923,7 +934,9 @@ module Figure =
         | AxisHidden -> shown false false false false
 
     /// The colorbar with nothing configured: triangles where the data is clipped.
-    let internal colorbarConfig: ColorbarConfig = { Extend = ColorExtend.Auto }
+    let internal colorbarConfig: ColorbarConfig =
+        { Extend = ColorExtend.Auto
+          Spacing = ColorbarSpacing.Uniform }
 
     let internal panelOf (layers: Layer[]) : Panel =
         { Title = ""
@@ -1203,6 +1216,10 @@ module Figure =
                             | None -> lo, hi
 
                     { c with Map = ColorByValue(rescaleAs k scale domain, ramp) }
+                // Bins keep their edges; the kind is the bar's axis, and the spacing a
+                // proportional bar gives them.
+                | ColorByBins(scale, edges, colors) when (Channel.erasedScale scale).Kind <> k ->
+                    { c with Map = ColorByBins(rescaleAs k scale (edges.[0], edges.[edges.Length - 1]), edges, colors) }
                 | _ -> c
 
             { p with
@@ -1330,6 +1347,11 @@ module Figure =
                             if finite t then
                                 if t < -1e-9 then low <- true
                                 if t > 1.0 + 1e-9 then high <- true
+                | ColorByBins(_, edges, _) when c.Outside = Clamp ->
+                    for v in c.Values do
+                        if finite v then
+                            if v < edges.[0] then low <- true
+                            if v > edges.[edges.Length - 1] then high <- true
                 | _ -> ()
 
         low, high
@@ -1744,9 +1766,7 @@ module Figure =
                                 t.Label + " " + spec.UnitText
                           Color = l.Style.Color
                           Mark = LegendSizedMarker(l.Style.Shape, size) })
-                | ColorByLevel _
-                | ShapeByLevel _
-                | ColorByValue _ -> [||])
+                | _ -> [||])
 
         let own =
             if l.ShowInLegend && not (isEmpty l.Name) && levelEntries.Length = 0 then
@@ -2197,7 +2217,8 @@ module Figure =
                         l.Channels
                         |> Array.tryPick (fun c ->
                             match c.Map with
-                            | ColorByValue(scale, _) ->
+                            | ColorByValue(scale, _)
+                            | ColorByBins(scale, _, _) ->
                                 Colorbar.specOf
                                     (statedTicksOn "colour" colorCfg (Channel.erasedScale scale))
                                     colorCfg.Minor
@@ -2206,6 +2227,7 @@ module Figure =
                                     (defaultArg colorCfg.Style theme.UnitStyle)
                                     theme.TickCount
                                     colorCfg.Label
+                                    (p.Colorbar.Spacing = ColorbarSpacing.Uniform)
                                     c
                             | _ -> None))
 
@@ -2599,7 +2621,8 @@ module Figure =
                                             l.Channels
                                             |> Array.tryFind (fun c ->
                                                 match c.Map with
-                                                | ColorByValue _ -> true
+                                                | ColorByValue _
+                                                | ColorByBins _ -> true
                                                 | _ -> false)
                                         with
                                         | Some c ->

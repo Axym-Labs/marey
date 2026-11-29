@@ -263,6 +263,19 @@ type FigureExtensions =
     static member WithColorSymmetric(fig: Figure) = Chart.withColorSymmetric fig
 
     [<Extension>]
+    static member WithColorBins(fig: Figure, edges: seq<float>, [<Optional; DefaultParameterValue(null: IUnit)>] unit: IUnit) =
+        Chart.WithColorBins(edges, unit) fig
+
+    [<Extension>]
+    static member WithColorBins
+        (fig: Figure, edges: seq<float>, colors: seq<Color>, [<Optional; DefaultParameterValue(null: IUnit)>] unit: IUnit)
+        =
+        Chart.WithColorBins(edges, colors, unit) fig
+
+    [<Extension>]
+    static member WithColorbarProportional(fig: Figure) = Chart.withColorbarProportional fig
+
+    [<Extension>]
     static member WithColorOutside(fig: Figure, outside: Outside) = Chart.withColorOutside outside fig
 
     [<Extension>]

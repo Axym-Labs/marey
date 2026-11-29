@@ -631,6 +631,15 @@ module Chart =
     let withColorCentre (u: U<'u>) (at: float<'u>) (fig: Figure) : Figure =
         Marey.Chart.withColorCentreIn (u :> IUnit) (float at) fig
 
+    /// Bins at stated edges on the last layer's colour channel, checked against its unit and
+    /// converted into it. See `Marey.Chart.withColorBins`.
+    let withColorBins (u: U<'u>) (edges: seq<float<'u>>) (fig: Figure) : Figure =
+        Marey.Chart.withColorBinsIn (u :> IUnit) (edges |> Seq.map float |> Array.ofSeq) None fig
+
+    /// Bins at stated edges, each in a colour given: one fewer colour than edges.
+    let withColorBinsColored (u: U<'u>) (edges: seq<float<'u>>) (colors: seq<Color>) (fig: Figure) : Figure =
+        Marey.Chart.withColorBinsIn (u :> IUnit) (edges |> Seq.map float |> Array.ofSeq) (Some(Array.ofSeq colors)) fig
+
     // ---- The shadows -------------------------------------------------------------------------
 
     [<Obsolete("Marey.UnitsOfMeasure is open, so an annotation takes a witness per axis: Chart.annotate or Chart.annotation. Chart.Annotation(…) is the unit-optional spelling, for code that does not open this namespace.", true)>]
@@ -728,6 +737,9 @@ module Chart =
 
     [<Obsolete("Marey.UnitsOfMeasure is open, so a chart takes a witness per axis: Chart.withColorDomain. Chart.WithColorDomain(…) is the unit-optional spelling, for code that does not open this namespace.", true)>]
     let WithColorDomain (_: obj) : Figure = invalidOp "Marey: unreachable — an error-obsolete shadow."
+
+    [<Obsolete("Marey.UnitsOfMeasure is open, so colour bins take a witness: Chart.withColorBins. Chart.WithColorBins(…) is the unit-optional spelling, for code that does not open this namespace.", true)>]
+    let WithColorBins (_: obj) : Figure = invalidOp "Marey: unreachable — an error-obsolete shadow."
 
     [<Obsolete("Marey.UnitsOfMeasure is open, so a colour centre takes a witness: Chart.withColorCentre. Chart.WithColorCentre(…) is the unit-optional spelling, for code that does not open this namespace.", true)>]
     let WithColorCentre (_: obj) : Figure = invalidOp "Marey: unreachable — an error-obsolete shadow."

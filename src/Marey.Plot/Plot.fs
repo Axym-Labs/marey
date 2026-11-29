@@ -423,10 +423,7 @@ module private PlotCompile =
         let labelled (c: Channel) =
             match c.Map with
             | ColorByValue _ when not (System.String.IsNullOrEmpty spec.ColorLabel) -> { c with Label = spec.ColorLabel }
-            | ColorByValue _
-            | ColorByLevel _
-            | ShapeByLevel _
-            | SizeByValue _ -> c
+            | _ -> c
 
         let channels =
             spec.Channels |> List.map (fun mk -> labelled (mk theme)) |> List.toArray

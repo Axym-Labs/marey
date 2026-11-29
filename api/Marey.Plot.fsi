@@ -602,6 +602,9 @@ namespace Marey
         | SizeByValue of
           scale: PackedScale * smallest: float<px> * largest: float<px>
 
+        | ColorByBins of
+          scale: PackedScale * edges: float array * colors: Color array
+
     type Outside =
 
         | Clamp
@@ -733,11 +736,20 @@ namespace Marey
 
         | Both
 
+    [<RequireQualifiedAccess>]
+    type ColorbarSpacing =
+
+        | Uniform
+
+        | Proportional
+
     [<NoComparison>]
     type ColorbarConfig =
         {
 
           Extend: ColorExtend
+
+          Spacing: ColorbarSpacing
         }
 
     [<NoComparison>]
@@ -1084,6 +1096,13 @@ namespace Marey
         val withColorOutside: outside: Outside -> fig: Figure -> Figure
 
         val withColorSymmetric: fig: Figure -> Figure
+
+        val withColorBins: edges: float seq -> fig: Figure -> Figure
+
+        val withColorBinsColored:
+          edges: float seq -> colors: Color seq -> fig: Figure -> Figure
+
+        val withColorbarProportional: fig: Figure -> Figure
 
         val withColorExtend: extend: ColorExtend -> fig: Figure -> Figure
 
@@ -1548,6 +1567,18 @@ namespace Marey
                  [<System.Runtime.InteropServices.Optional;
                    System.Runtime.InteropServices.DefaultParameterValue
                    ((null :> obj))>] unit: IUnit -> Figure
+
+        static member
+          WithColorBins: edges: float seq *
+                         [<System.Runtime.InteropServices.Optional;
+                           System.Runtime.InteropServices.DefaultParameterValue
+                           ((null :> obj))>] unit: IUnit -> (Figure -> Figure)
+
+        static member
+          WithColorBins: edges: float seq * colors: Color seq *
+                         [<System.Runtime.InteropServices.Optional;
+                           System.Runtime.InteropServices.DefaultParameterValue
+                           ((null :> obj))>] unit: IUnit -> (Figure -> Figure)
 
         static member
           WithColorCentre: value: float *
@@ -2415,6 +2446,15 @@ namespace Marey.UnitsOfMeasure
         val withColorCentre:
           u: Marey.U<'u> -> at: float<'u> -> fig: Marey.Figure -> Marey.Figure
 
+        val withColorBins:
+          u: Marey.U<'u> ->
+            edges: float<'u> seq -> fig: Marey.Figure -> Marey.Figure
+
+        val withColorBinsColored:
+          u: Marey.U<'u> ->
+            edges: float<'u> seq ->
+            colors: Marey.Color seq -> fig: Marey.Figure -> Marey.Figure
+
         [<System.Obsolete
           ("Marey.UnitsOfMeasure is open, so an annotation takes a witness per axis: Chart.annotate or Chart.annotation. Chart.Annotation(…) is the unit-optional spelling, for code that does not open this namespace.",
            true)>]
@@ -2574,6 +2614,11 @@ namespace Marey.UnitsOfMeasure
           ("Marey.UnitsOfMeasure is open, so a chart takes a witness per axis: Chart.withColorDomain. Chart.WithColorDomain(…) is the unit-optional spelling, for code that does not open this namespace.",
            true)>]
         val WithColorDomain: obj -> Marey.Figure
+
+        [<System.Obsolete
+          ("Marey.UnitsOfMeasure is open, so colour bins take a witness: Chart.withColorBins. Chart.WithColorBins(…) is the unit-optional spelling, for code that does not open this namespace.",
+           true)>]
+        val WithColorBins: obj -> Marey.Figure
 
         [<System.Obsolete
           ("Marey.UnitsOfMeasure is open, so a colour centre takes a witness: Chart.withColorCentre. Chart.WithColorCentre(…) is the unit-optional spelling, for code that does not open this namespace.",
@@ -2826,6 +2871,21 @@ namespace Marey.CSharp
 
         [<System.Runtime.CompilerServices.Extension>]
         static member
+          WithColorBins: fig: Marey.Figure * edges: float seq *
+                         [<System.Runtime.InteropServices.Optional;
+                           System.Runtime.InteropServices.DefaultParameterValue
+                           ((null :> obj))>] unit: Marey.IUnit -> Marey.Figure
+
+        [<System.Runtime.CompilerServices.Extension>]
+        static member
+          WithColorBins: fig: Marey.Figure * edges: float seq *
+                         colors: Marey.Color seq *
+                         [<System.Runtime.InteropServices.Optional;
+                           System.Runtime.InteropServices.DefaultParameterValue
+                           ((null :> obj))>] unit: Marey.IUnit -> Marey.Figure
+
+        [<System.Runtime.CompilerServices.Extension>]
+        static member
           WithColorCentre: fig: Marey.Figure * value: float *
                            [<System.Runtime.InteropServices.Optional;
                              System.Runtime.InteropServices.DefaultParameterValue
@@ -2927,6 +2987,10 @@ namespace Marey.CSharp
           WithColorbar: fig: Marey.Figure *
                         f: System.Func<Marey.ColorbarConfig,Marey.ColorbarConfig> ->
                           Marey.Figure
+
+        [<System.Runtime.CompilerServices.Extension>]
+        static member
+          WithColorbarProportional: fig: Marey.Figure -> Marey.Figure
 
         [<System.Runtime.CompilerServices.Extension>]
         static member
