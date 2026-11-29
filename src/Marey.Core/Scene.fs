@@ -199,7 +199,7 @@ type MarkerShape =
 /// **The outlines of the shapes every backend draws from one table**, in device space (y down)
 /// about the mark's centre, for a mark `size` across.
 ///
-/// The shapes M1 drew are written out in each backend; the seven added since are computed here
+/// The first seven shapes are written out in each backend; the seven added since are computed here
 /// once, so six backends cannot draw six different stars. Their vertices are on the circle of
 /// radius `size / 2`, as the triangles' and the diamond's are, and the two bars are a plus's arms:
 /// filled, `size / 3` thick, so they take a fill and an edge like every other shape.
