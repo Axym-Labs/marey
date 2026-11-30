@@ -210,7 +210,10 @@ jobs:
 
       # Packaging is part of what CI protects. It has broken on its own before -- a package
       # reference with only prereleases raised NU5104, which TreatWarningsAsErrors turned into
-      # a pack failure that a build-and-test workflow would never have seen.
+      # a pack failure that a build-and-test workflow would never have seen. The pack also compares
+      # each package's assembly with 1.0.0's from nuget.org (package validation), which sees what
+      # api/ cannot: a type that stops being comparable, a constructor gone. What the 1.x statement
+      # allows is recorded in a project's CompatibilitySuppressions.xml; anything else fails here.
       - name: Pack
         run: dotnet pack Marey.slnx --configuration Release --no-build -o artifacts -p:Version=0.0.0-ci
 

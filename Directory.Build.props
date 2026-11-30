@@ -9,7 +9,8 @@
     <LangVersion>latest</LangVersion>
     <Deterministic>true</Deterministic>
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
-    <EnablePackageValidation>false</EnablePackageValidation>
+    <EnablePackageValidation>true</EnablePackageValidation>
+    <PackageValidationBaselineVersion>1.0.0</PackageValidationBaselineVersion>
 
     <!-- Unused-variable and implicit-obsolete warnings are off by default in F#. -->
     <OtherFlags>$(OtherFlags) --warnon:1182 --warnon:3390</OtherFlags>

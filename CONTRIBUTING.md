@@ -111,6 +111,19 @@ dotnet fsi tools/api/listing.fsx
 The diff of `api/` is then the change to the API, for review, as a golden's diff is the change to
 the picture.
 
+`dotnet pack` also compares each package's assembly with the same package at 1.0.0 from nuget.org
+(`EnablePackageValidation`, baseline in `Directory.Build.props`). It sees what a signature does not
+print: a union or record that stops being comparable or equatable, a constructor that changes. A
+difference the 1.x statement allows (a new field in one of the records it names) is recorded by
+packing once with
+
+```
+dotnet pack Marey.slnx -c Release --no-build -o artifacts -p:ApiCompatGenerateSuppressionFile=true
+```
+
+and committing the project's `CompatibilitySuppressions.xml`, after reading every entry it gained.
+Anything the statement does not allow is fixed instead.
+
 ## What the layering rules are
 
 Four constraints hold across the whole tree, and a change that breaks one needs to argue for it

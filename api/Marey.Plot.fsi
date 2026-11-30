@@ -428,12 +428,17 @@ namespace Marey
           Seed: uint64
         }
 
-    and ContourLabels =
+    and [<CustomEquality; CustomComparison>] ContourLabels =
         {
           Texts: string array
           Unit: U<1>
           Format: TickFormat
         }
+        interface System.IComparable
+
+        override Equals: other: obj -> bool
+
+        override GetHashCode: unit -> int
 
     and QuiverKey =
         {

@@ -1225,3 +1225,17 @@ module ContourLabels =
     let ``a label format writes the numbers its way`` () =
         let _, runs, _, _ = parts (labelled () |> Field.withContourLabelFormat (FormatFixed 1))
         Assert.Contains("5.0 mm", runs |> List.map (fun r -> r.Text))
+
+    /// A field mark compares structurally, as in 1.0, a labelled one by the texts it writes.
+    [<Fact>]
+    let ``a labelled contour mark keeps FieldMark comparable`` () =
+        let labels texts unit =
+            { Texts = texts; Unit = U.erase unit; Format = FormatAuto }
+
+        let a = FieldContoursLabelled([| 1.0 |], labels [| "1 mm" |] U.metre)
+        let b = FieldContoursLabelled([| 1.0 |], labels [| "1 mm" |] U.metre)
+        let c = FieldContoursLabelled([| 1.0 |], labels [| "2 mm" |] U.metre)
+        Assert.Equal(a, b)
+        Assert.Equal(0, compare a b)
+        Assert.True(compare a c < 0)
+        Assert.Equal(4, Set.ofList [ a; b; c; FieldContours [| 1.0 |]; FieldDirections ] |> Set.count)

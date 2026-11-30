@@ -65,10 +65,29 @@ and LicOptions =
 
 /// What a labelled contour mark writes: one text per level, unit included (`5 mm`), and the
 /// unit and format they were written from, so a later format can write them again.
-and ContourLabels =
+///
+/// Two labellings are equal, and ordered, by what they write: the texts, then the unit's symbol.
+/// A witness and a format compare by neither, and `FieldMark` compared structurally in 1.0, so
+/// this record says how to.
+and [<CustomEquality; CustomComparison>] ContourLabels =
     { Texts: string[]
       Unit: U<1>
       Format: TickFormat }
+
+    member private l.Key = l.Texts, l.Unit.Symbol
+
+    override l.Equals(other: obj) =
+        match other with
+        | :? ContourLabels as m -> l.Key = m.Key
+        | _ -> false
+
+    override l.GetHashCode() = hash l.Key
+
+    interface System.IComparable with
+        member l.CompareTo(other: obj) =
+            match other with
+            | :? ContourLabels as m -> compare l.Key m.Key
+            | _ -> invalidArg "other" "A contour labelling compares only with another."
 
 /// What one arrow length means: a round value of the magnitude and its label, prefix and
 /// unit included, both decided from the data when the layer is built, and the magnitude the
