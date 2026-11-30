@@ -122,7 +122,9 @@ dotnet pack Marey.slnx -c Release --no-build -o artifacts -p:ApiCompatGenerateSu
 ```
 
 and committing the project's `CompatibilitySuppressions.xml`, after reading every entry it gained.
-Anything the statement does not allow is fixed instead.
+Anything the statement does not allow is fixed instead. A pack that builds at a version below
+1.0.0 (`-p:Version=0.0.0-ci` without `--no-build`) writes assemblies older than the baseline's, which
+validation refuses (CP0003); such a pack is a local feed, and passes `-p:EnablePackageValidation=false`.
 
 ## What the layering rules are
 

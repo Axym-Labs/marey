@@ -405,12 +405,15 @@ jobs:
       # 1.0, G15: and through the `Marey` metapackage, which the test project references in place
       # of the packages themselves. So Fable follows a package with no code to the sources of what
       # it gathers, and passes over Tikz and Html, which it gathers too and which have none.
+      #
+      # Built at 0.0.0, so each assembly's version is 0.0.0.0, which package validation refuses
+      # beside 1.0.0's; the build job's Pack validated these assemblies already.
       - name: Pack the Fable projects and the metapackage
         run: |
           for p in Core Units Anim Plot Fields Interact Backend.Svg Backend.Web Sim Uncertainty Backend.Tikz Html; do
-            dotnet pack src/Marey.$p --configuration Release -o fable-packages -p:Version=0.0.0-fable
+            dotnet pack src/Marey.$p --configuration Release -o fable-packages -p:Version=0.0.0-fable -p:EnablePackageValidation=false
           done
-          dotnet pack src/Marey --configuration Release -o fable-packages -p:Version=0.0.0-fable
+          dotnet pack src/Marey --configuration Release -o fable-packages -p:Version=0.0.0-fable -p:EnablePackageValidation=false
 
       - name: Compile with Fable from the packages
         env:

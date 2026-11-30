@@ -171,7 +171,7 @@ package the metapackage gathers, so a package missing from the set does not comp
 cell's figure must come back drawn. CI runs it as the `verso` job. Locally:
 
 ```
-dotnet pack Marey.slnx -c Release -o artifacts -p:Version=0.0.0-ci
+dotnet pack Marey.slnx -c Release -o artifacts -p:Version=0.0.0-ci -p:EnablePackageValidation=false
 dotnet tool install Verso.Cli --version 1.2.3 --tool-path .verso
 unzip -j artifacts/Marey.Verso.0.0.0-ci.nupkg 'lib/net8.0/Marey.Verso.dll' -d .verso/extensions
 cd tests/Verso && ../../.verso/verso run metapackage.dib --extensions ../../.verso/extensions
