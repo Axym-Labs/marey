@@ -123,3 +123,42 @@ printfn "oscillator.pdf: %d bytes" (System.IO.FileInfo "oscillator.pdf").Length
 ```
 
 `TikzBackend.Preamble` is the four `\usepackage` lines the document needs.
+
+## Dense layers
+
+A scatter of 10⁵ points is 10⁵ paths in a PDF, 16 MB of them. `Chart.withRasterized 300.0` draws
+the last layer as one image at 300 dots per inch inside the vector figure, as matplotlib's
+`rasterized=True` does: the same scatter is about 1 MB, and the axes, the text and every other
+layer stay vector. The Skia backend's PDF does it by itself. An SVG or TikZ figure goes through
+`SkiaBackend.rasterizeMarked` before its renderer, in .NET; an SVG embeds the image uncompressed,
+so a lower resolution suits it better. Under Fable, and through any other path, the layer is drawn
+as vectors.
+
+```fsharp
+let denseX = Array.init 20000 (fun i -> float (i % 199) / 199.0 * 1.0<m>)
+let denseY = Array.init 20000 (fun i -> float ((i * 37) % 211) / 211.0 * 1.0<m>)
+
+let denseCloud =
+    Chart.scatterIn U.metre U.metre denseX denseY
+    |> Chart.withOpacity 0.2
+    |> Chart.withRasterized 300.0
+
+denseCloud |> Chart.toFileBytes SkiaBackend.renderPdf "cloud.pdf" size
+
+denseCloud
+|> Chart.toFile (fun e n -> SvgBackend.render e (SkiaBackend.rasterizeMarked e n)) "cloud.svg" size
+
+printfn "cloud.pdf: %d bytes, its points one image" (System.IO.FileInfo "cloud.pdf").Length
+```
+
+## EPS
+
+A journal that asks for EPS gets one from the PDF: `SkiaBackend.renderEpsToFile` converts it with
+Ghostscript, or with Poppler's `pdftops` where Ghostscript is missing, and with neither installed
+says so, naming both. The fonts stay embedded and the bounding box is the figure's page. EPS has no
+transparency, so a translucent region is flattened against white: Ghostscript composites it, and
+`pdftops` draws it as an image.
+
+```fsharp
+paperFigure |> Chart.toScene paperSize |> SkiaBackend.renderEpsToFile "oscillator.eps" paperSize
+```

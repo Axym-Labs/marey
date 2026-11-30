@@ -471,7 +471,8 @@ module private PlotCompile =
                   // them the same way. The fit below draws two points of its own and has none.
                   RowKeys = defaultArg spec.Keys [||]
                   InDomain = (true, true)
-                  SecondaryY = false })
+                  SecondaryY = false
+                  Rasterize = None })
 
         // **The error bars are layers of their own, and they go first.** Under the marks, as
         // `Chart.errorbar` draws them, and ahead of the block's layers so that the last layer is
@@ -497,7 +498,8 @@ module private PlotCompile =
                   Addressed = [||]
                   RowKeys = [||]
                   InDomain = (true, true)
-                  SecondaryY = false })
+                  SecondaryY = false
+                  Rasterize = None })
 
         let layers = errorLayers @ layers
 
@@ -523,7 +525,8 @@ module private PlotCompile =
                       Addressed = [||]
                       RowKeys = [||]
                       InDomain = (true, true)
-                      SecondaryY = false } ]
+                      SecondaryY = false
+                      Rasterize = None } ]
             | _ -> layers
 
         let panel =

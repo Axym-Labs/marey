@@ -21,6 +21,8 @@
     <Compile Include="Prefix.fs" />
     <Compile Include="UnitDisplay.fs" />
     <Compile Include="Axis.fs" />
+    <!-- After Si.fs, for the second its instants are counted in. -->
+    <Compile Include="Time.fs" />
     <!-- U.parse, the UDUNITS-2 syntax. After every witness it can name. -->
     <Compile Include="Parse.fs" />
     <!-- The C# surface, `using Marey.CSharp`. Last: it names every witness and constant above. -->

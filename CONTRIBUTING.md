@@ -71,7 +71,7 @@ The package list and the reason for each entry are in `.github/tex-packages.txt`
 
 ## Golden baselines
 
-The baselines are tracked under `tests/Marey.Tests/golden/`, 40 in SVG and 42 in `tikzpicture`
+The baselines are tracked under `tests/Marey.Tests/golden/`, 46 in SVG and 48 in `tikzpicture`
 source. They
 are text, meant to be reviewed as a diff, which is why both formats were chosen.
 

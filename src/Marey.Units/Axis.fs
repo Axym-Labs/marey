@@ -70,6 +70,12 @@ type TickSpec =
     /// These values, each with the label given — `X`, `Γ`, `X` under a wave-vector axis. The
     /// title keeps its unit; the collision ladder may tilt them and never drops one.
     | TicksNamed of ticks: (float * string)[]
+    /// On a time axis, every `count` calendar units counted from the start of the next unit up,
+    /// in the axis's zone: `TicksCalendar (6, CalendarUnit.Hour)` at 00:00, 06:00, 12:00 and 18:00
+    /// of every day, `TicksCalendar (1, CalendarUnit.Month)` on every 1st. A day is a calendar
+    /// day, 23 or 25 hours long across a change to or from summer time, where `TicksEvery 86400`
+    /// would land an hour off.
+    | TicksCalendar of count: int * unit: CalendarUnit
 
 /// Where an axis's minor ticks go. They carry no labels and never take part in the
 /// collision ladder.
@@ -86,6 +92,8 @@ type MinorSpec =
     | MinorEvery of step: float
     /// Each major interval in `count`.
     | MinorCount of count: int
+    /// On a time axis, every `count` calendar units, placed as `TicksCalendar` places majors.
+    | MinorCalendar of count: int * unit: CalendarUnit
 
 /// A tick label written by the caller's own function, kept out of structural equality so
 /// that a figure carrying one is still a value. It compares by reference, and it does not survive
@@ -115,6 +123,10 @@ type TickFormat =
     | FormatScientific
     /// The caller's function, of the number the label would show (after the prefix).
     | FormatCustom of TickFormatter
+    /// On a time axis, a stated pattern of the instant in the axis's zone: `yyyy`, `MMM` (`Mar`,
+    /// in English whatever the culture), `MM`, `dd`, `HH`, `mm`, `ss` and `fff`, with every other
+    /// character other than a letter written as it is. Any other letter raises, naming it.
+    | FormatDate of pattern: string
 
 /// Building tick formats.
 [<RequireQualifiedAccess; CompilationRepresentation(CompilationRepresentationFlags.ModuleSuffix)>]
@@ -204,10 +216,19 @@ module Axis =
         // Its ticks are decades of the base on both sides of zero, and a prefix chosen from
         // the outermost would write the inner ones as fractions of it.
         | ScaleKind.Symlog _ -> Prefix.none
+        | ScaleKind.Asinh w when Ticks.isWideAsinh w domain -> Prefix.none
+        // An instant has no prefix (a gigasecond since 1970 is not a reading of a date), and a
+        // probability is written as itself.
+        | ScaleKind.Time _
+        | ScaleKind.Logit -> Prefix.none
         | _ -> select domain
 
     let private intText (n: int) =
         n.ToString(System.Globalization.CultureInfo.InvariantCulture)
+
+    /// A label whose powers of ten are each in `$…$`, set as one formula: `$1-10^{-4}$`.
+    let private texMath (label: string) =
+        "$" + label.Replace("$", "") + "$"
 
     /// A log tick as a power of ten in `style`. `Unicode` is `Ticks.formatPower`'s `2×10⁻⁸`;
     /// `Ascii` spells it `2x10^-8`, the caret `UnitDisplay` uses for `m.s^-2`; both TeX styles
@@ -259,6 +280,22 @@ module Axis =
             values
             |> Array.map (fun v -> signed (plainCounterpart style) v, (if isTexStyle style then Some(signed style v) else None))
         | ScaleKind.Symlog _ -> values |> Array.map (fun v -> Ticks.formatOwn v, None)
+        | ScaleKind.Logit when Ticks.logitInDecades values ->
+            let label (s: UnitStyle) =
+                Ticks.logitLabelWith (powerText s) (match s with Unicode -> "−" | _ -> "-")
+
+            values
+            |> Array.map (fun v ->
+                let plain = label (plainCounterpart style) v
+                let tex = if isTexStyle style && plain.Contains "10" then Some(texMath (label style v)) else None
+                plain, tex)
+        | ScaleKind.Asinh _ when Ticks.asinhInDecades values ->
+            let inPowers = Ticks.asinhInPowers values
+
+            values
+            |> Array.map (fun v ->
+                Ticks.asinhLabelWith (powerText (plainCounterpart style)) inPowers v,
+                (if isTexStyle style && inPowers && v <> 0.0 then Some(texMath (Ticks.asinhLabelWith (powerText style) inPowers v)) else None))
         | _ ->
             let decimals = Ticks.decimalsFor step
             values |> Array.map (fun v -> Ticks.format decimals v, None)
@@ -306,6 +343,11 @@ module Axis =
         | TicksNamed named ->
             let kept = named |> Array.map fst |> Array.filter within |> Array.sort
             kept, minGap kept
+        | TicksCalendar(n, u) ->
+            failwithf
+                "Marey: ticks every %d %A are calendar ticks, which only a time axis has. Make the axis one with Chart.withXTime or Chart.withYTime, or state a step in its own numbers."
+                n
+                u
 
     /// `ofScalePinnedWith` with the ticks stated. `TicksAuto` is that function exactly.
     /// The most minor ticks an axis draws. Past it a minor step is so fine against the domain that
@@ -342,10 +384,37 @@ module Axis =
             let near (x: float) = abs (mantissa - x) < 1e-6
             if near 1.0 || near 5.0 || near 10.0 then 5 else 4
 
+        // The minor ticks of a decade axis: 2 … 9 in each decade, on both sides of zero for
+        // asinh, and toward 0 and toward 1 for logit, where the decades toward 1 are 1 − 10⁻ᵏ.
+        let decadeSides () =
+            match kind with
+            | ScaleKind.Logit ->
+                let low = Ticks.decadeMinors lo (min hi 0.1) |> Array.filter (fun v -> v < 0.1)
+                let high = Ticks.decadeMinors (1.0 - hi) (min (1.0 - lo) 0.1) |> Array.filter (fun v -> v < 0.1) |> Array.map (fun v -> 1.0 - v)
+                let middle = [| 0.2; 0.3; 0.4; 0.6; 0.7; 0.8 |] |> Array.filter (fun v -> v > lo && v < hi)
+                Array.concat [ low; middle; high ] |> Array.sort |> Array.filter (fun v -> notMajor v (min v (1.0 - v)))
+            | ScaleKind.Asinh _ ->
+                let k0 = majors |> Array.filter (fun v -> v > 0.0) |> Array.fold min System.Double.PositiveInfinity
+                let pos = Ticks.decadeMinors k0 hi
+                let neg = Ticks.decadeMinors k0 (-lo) |> Array.map (fun v -> -v)
+                Array.append (Array.rev neg) pos |> Array.filter (fun v -> notMajor v (abs v))
+            | _ -> [||]
+
         match minor, kind, step with
         | MinorOff, _, _
         | _, ScaleKind.Ordinal _, _ -> [||]
+        | MinorCalendar(n, u), _, _ ->
+            failwithf
+                "Marey: minor ticks every %d %A are calendar ticks, which only a time axis has. Make the axis one with Chart.withXTime or Chart.withYTime."
+                n
+                u
         | MinorEvery sub, _, _ -> multiples sub
+        | (MinorAuto | MinorCount _), (ScaleKind.Logit | ScaleKind.Asinh _), _ when
+            (match kind with
+             | ScaleKind.Logit -> Ticks.logitInDecades majors
+             | _ -> Ticks.asinhInDecades majors)
+            ->
+            decadeSides ()
         | (MinorAuto | MinorCount _), ScaleKind.Log b, _ when b = 10.0 && lo > 0.0 ->
             // 2 … 9 in each decade, up to twelve decades.
             let d0 = floor (log10 lo)
@@ -366,7 +435,146 @@ module Axis =
         | MinorCount n, _, Some major when n > 1 -> multiples (major / float n)
         | _ -> [||]
 
-    let internal ofScaleTicked<[<Measure>] 'u>
+    /// **A time axis's spec**: calendar ticks in the zone's wall clock, written concisely, the
+    /// zone in the title's bracket and what every instant has in common after the label:
+    /// `t, Mar 2026 [Europe/Berlin]` over 27 … 31. No prefix and no power of ten.
+    ///
+    /// `context` is the domain the title's context is read from, when it is not the axis's own:
+    /// a shot's union, so that a pan across midnight keeps one title.
+    let private ofTimeTicked<[<Measure>] 'u>
+        (context: (float * float) option)
+        (ticks: TickSpec)
+        (minor: MinorSpec)
+        (format: TickFormat)
+        (style: UnitStyle)
+        (tickCount: int)
+        (label: string)
+        (zone: TimeZone)
+        (scale: Scale<'u>)
+        : AxisSpec =
+        let lo, hi = scale.Domain
+        let domain = float lo, float hi
+
+        let stated (values: float[]) =
+            let sorted = Array.sort values
+            let gaps = sorted |> Array.pairwise |> Array.map (fun (a, b) -> b - a) |> Array.filter (fun g -> g > 0.0)
+            if gaps.Length = 0 then Calendar.Days else Calendar.levelOfSeconds (Array.min gaps)
+
+        let step, values, level =
+            match ticks with
+            | TicksAuto ->
+                let step = Calendar.choose tickCount (snd domain - fst domain)
+                Some step, Calendar.ticks zone step domain, Calendar.levelOf step
+            | TicksCalendar(n, u) ->
+                if n < 1 then
+                    invalidArg "ticks" (sprintf "Marey: calendar ticks every %d %A: the count must be at least 1." n u)
+
+                let step = Calendar.Every(n, u)
+
+                match Calendar.ticksUpTo MaxStatedTicks zone step domain with
+                | Some values -> Some step, values, Calendar.levelOf step
+                | None ->
+                    failwithf
+                        "Marey: a tick every %d %A on the axis '%s' would be more than %d ticks. State a coarser step."
+                        n
+                        u
+                        label
+                        MaxStatedTicks
+            | stated' ->
+                let values, gap = statedTicks stated' domain "s"
+
+                let level =
+                    match stated', gap with
+                    | TicksEvery s, _ -> Calendar.levelOfSeconds s
+                    | _ -> stated values
+
+                None, values, level
+
+        let civil (v: float) = Calendar.civilAt zone v
+
+        let labels =
+            let written =
+                match format with
+                | FormatDate pattern -> values |> Array.map (fun v -> Calendar.pattern pattern (civil v))
+                | FormatCustom f -> values |> Array.map f.Format
+                | _ -> values |> Array.map (fun v -> Calendar.concise level (civil v))
+
+            match ticks with
+            | TicksNamed named ->
+                values
+                |> Array.mapi (fun i v ->
+                    match named |> Array.tryFind (fun (value, _) -> value = v) with
+                    | Some(_, name) -> name
+                    | None -> written.[i])
+            | _ -> written
+
+        let majors = values
+
+        let minorValues =
+            let between (sub: Calendar.Step) =
+                match Calendar.ticksUpTo MaxMinorTicks zone sub domain with
+                | Some vs -> vs |> Array.filter (fun v -> not (Array.contains v majors))
+                | None -> [||]
+
+            match minor with
+            | MinorOff -> [||]
+            | MinorAuto ->
+                match step |> Option.bind Calendar.minorOf with
+                | Some sub -> between sub
+                | None -> [||]
+            | MinorCalendar(n, u) when n >= 1 -> between (Calendar.Every(n, u))
+            | MinorCalendar _ -> [||]
+            | MinorEvery sub ->
+                if not (sub > 0.0) || System.Double.IsInfinity sub then
+                    [||]
+                else
+                    let a, b = min (fst domain) (snd domain), max (fst domain) (snd domain)
+                    let first = ceil (a / sub - 1e-9)
+                    let last = floor (b / sub + 1e-9)
+                    let count = int (last - first) + 1
+
+                    if count <= 0 || count > MaxMinorTicks then [||]
+                    else Array.init count (fun k -> (first + float k) * sub) |> Array.filter (fun v -> not (Array.contains v majors))
+            | MinorCount n when n > 1 ->
+                // Each interval between majors cut evenly in seconds: a month is not a multiple
+                // of anything below it, so the parts of each month are its own.
+                majors
+                |> Array.sort
+                |> Array.pairwise
+                |> Array.collect (fun (a, b) -> Array.init (n - 1) (fun k -> a + (b - a) * float (k + 1) / float n))
+            | MinorCount _ -> [||]
+
+        let context =
+            match format, ticks with
+            | (FormatDate _ | FormatCustom _), _
+            | _, TicksNamed _ -> None
+            | _ -> Calendar.contextOf zone level (defaultArg context domain)
+
+        let shownLabel =
+            match context with
+            | Some c when System.String.IsNullOrEmpty label -> c
+            | Some c -> label + ", " + c
+            | None -> label
+
+        let unitText = zone.Id
+        let unitTextTex = if isTexStyle style then Some(Tex.escape zone.Id) else None
+
+        { Title = title shownLabel unitText
+          Label = label
+          UnitText = unitText
+          TitleTex = unitTextTex |> Option.map (title (Tex.escape shownLabel))
+          UnitTextTex = unitTextTex
+          Prefix = Prefix.none
+          Power = 0
+          Ticks =
+            Array.init values.Length (fun i ->
+                { Value = values.[i]
+                  Position = scale.Forward(LanguagePrimitives.FloatWithMeasure<'u> values.[i])
+                  Label = labels.[i]
+                  LabelTex = None })
+          Minor = minorValues |> Array.map (fun v -> scale.Forward(LanguagePrimitives.FloatWithMeasure<'u> v)) }
+
+    let private ofScaleTickedPlain<[<Measure>] 'u>
         (ticks: TickSpec)
         (minor: MinorSpec)
         (format: TickFormat)
@@ -439,6 +647,8 @@ module Axis =
                     let decimals = Ticks.decimalsFor (step / power)
                     rescaled |> Array.map (fun v -> Ticks.format decimals (v / power), None)
                 | FormatCustom f, _ -> rescaled |> Array.map (fun v -> f.Format v, None)
+                // Refused before this is reached: only a time axis has dates.
+                | FormatDate _, _ -> tickLabels style scale.Kind domain step rescaled
 
             match ticks with
             | TicksNamed named ->
@@ -507,6 +717,42 @@ module Axis =
           Power = exponent
           Ticks = ticks
           Minor = minorPositions }
+
+    /// `ofScaleTicked` with the context of a time axis's title read from `context`, when it is
+    /// given: a shot's union domain.
+    let internal ofScaleTickedIn<[<Measure>] 'u>
+        (context: (float * float) option)
+        (ticks: TickSpec)
+        (minor: MinorSpec)
+        (format: TickFormat)
+        (pin: Prefix option)
+        (style: UnitStyle)
+        (registry: UnitRegistry)
+        (tickCount: int)
+        (label: string)
+        (scale: Scale<'u>)
+        : AxisSpec =
+        match scale.Kind, format with
+        | ScaleKind.Time zone, _ -> ofTimeTicked context ticks minor format style tickCount label zone scale
+        | _, FormatDate pattern ->
+            failwithf
+                "Marey: the axis '%s' is written as dates ('%s'), and only a time axis has dates. Make it one with Chart.withXTime or Chart.withYTime."
+                label
+                pattern
+        | _ -> ofScaleTickedPlain ticks minor format pin style registry tickCount label scale
+
+    let internal ofScaleTicked<[<Measure>] 'u>
+        (ticks: TickSpec)
+        (minor: MinorSpec)
+        (format: TickFormat)
+        (pin: Prefix option)
+        (style: UnitStyle)
+        (registry: UnitRegistry)
+        (tickCount: int)
+        (label: string)
+        (scale: Scale<'u>)
+        : AxisSpec =
+        ofScaleTickedIn None ticks minor format pin style registry tickCount label scale
 
     /// The full form, with the prefix decided somewhere else, as an animation does.
     ///
@@ -577,6 +823,24 @@ module Axis =
                 member _.Apply<[<Measure>] 'u>(s: Scale<'u>) =
                     ofScalePinnedWith pin style registry tickCount label s }
 
+    /// `ofPackedTicked` with a time axis's context read from `context`.
+    let internal ofPackedTickedIn
+        (context: (float * float) option)
+        (ticks: TickSpec)
+        (minor: MinorSpec)
+        (format: TickFormat)
+        (pin: Prefix option)
+        (style: UnitStyle)
+        (registry: UnitRegistry)
+        (tickCount: int)
+        (label: string)
+        (packed: PackedScale)
+        =
+        packed.Accept
+            { new IScaleConsumer<AxisSpec> with
+                member _.Apply<[<Measure>] 'u>(s: Scale<'u>) =
+                    ofScaleTickedIn context ticks minor format pin style registry tickCount label s }
+
     /// `ofPackedPinnedWith` with the ticks stated.
     let internal ofPackedTicked
         (ticks: TickSpec)
@@ -635,7 +899,7 @@ module Axis =
     ///
     /// Labels are recomputed from `TickLabel.Value` rather than reused, because the erased
     /// labels were formatted before any prefix was chosen.
-    let internal ofErasedWith
+    let private ofErasedPlain
         (style: UnitStyle)
         (registry: UnitRegistry)
         (tickCount: int)
@@ -686,6 +950,38 @@ module Axis =
           Power = 0
           Ticks = ticks
           Minor = [||] }
+
+    /// The reloaded-figure path, a time axis included: its ticks' labels are the erased scale's
+    /// own, which `Erase.scale` writes concisely in the zone.
+    let internal ofErasedWith
+        (style: UnitStyle)
+        (registry: UnitRegistry)
+        (tickCount: int)
+        (label: string)
+        (scale: IScaleErased)
+        : AxisSpec =
+        match scale.Kind with
+        | ScaleKind.Time zone ->
+            let lo, hi = scale.Domain
+            let level = Calendar.levelOf (Calendar.choose tickCount (hi - lo))
+
+            let shown =
+                match Calendar.contextOf zone level scale.Domain with
+                | Some c -> if System.String.IsNullOrEmpty label then c else label + ", " + c
+                | None -> label
+
+            let unitTextTex = if isTexStyle style then Some(Tex.escape zone.Id) else None
+
+            { Title = title shown zone.Id
+              Label = label
+              UnitText = zone.Id
+              TitleTex = unitTextTex |> Option.map (title (Tex.escape shown))
+              UnitTextTex = unitTextTex
+              Prefix = Prefix.none
+              Power = 0
+              Ticks = scale.Ticks tickCount
+              Minor = [||] }
+        | _ -> ofErasedPlain style registry tickCount label scale
 
     let internal ofErased (style: UnitStyle) (label: string) (scale: IScaleErased) =
         ofErasedWith style UnitRegistry.si DefaultTickCount label scale

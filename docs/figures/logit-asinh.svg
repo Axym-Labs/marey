@@ -1,0 +1,100 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="720" height="560" viewBox="0 0 720 560">
+  <defs>
+    <clipPath id="qc" clipPathUnits="userSpaceOnUse"><path d="M70.357 508.567L344.01 508.567L344.01 72.583L70.357 72.583Z"/></clipPath>
+    <clipPath id="qc-2" clipPathUnits="userSpaceOnUse"><path d="M427.013 508.567L700.666 508.567L700.666 72.583L427.013 72.583Z"/></clipPath>
+  </defs>
+  <g id="figure">
+    <path d="M0 560L720 560L720 0L0 0Z" fill="#ffffff"/>
+    <g role="note" data-marey-role="annotation" aria-label="A logit axis and an asinh axis">
+      <text x="360" y="14" font-family="Inter, -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, Helvetica Neue, Arial, sans-serif" font-size="17.333" font-weight="600" text-anchor="middle" dominant-baseline="hanging" fill="#14181f">A logit axis and an asinh axis</text>
+    </g>
+    <g id="figure_panel-0-0">
+      <g role="graphics-object" data-marey-role="other:panel" aria-label="panel" data-row="0" data-col="0" data-layers="1" data-x-tick-rule="all" data-y-tick-rule="all">
+        <g id="figure_panel-0-0_grid">
+          <g role="presentation" data-marey-role="decoration" aria-hidden="true" data-lines="7">
+            <path d="M70.357 499.688L344.01 499.688M70.357 429.7L344.01 429.7M70.357 357.1L344.01 357.1M70.357 290.575L344.01 290.575M70.357 224.05L344.01 224.05M70.357 151.45L344.01 151.45M70.357 81.462L344.01 81.462" fill="none" stroke="#e7e9ed" stroke-width="1"/>
+          </g>
+        </g>
+        <g clip-path="url(#qc)">
+          <g id="figure_panel-0-0_layer-0">
+            <g role="graphics-object" data-marey-role="series" aria-label="series" data-series="" data-points="81">
+              <path d="M82.796 508.567L85.906 503.117L89.015 497.667L92.125 492.217L95.235 486.768L98.345 481.318L101.454 475.868L104.564 470.418L107.674 464.968L110.783 459.519L113.893 454.069L117.003 448.619L120.112 443.169L123.222 437.719L126.332 432.27L129.441 426.82L132.551 421.37L135.661 415.92L138.771 410.47L141.88 405.021L144.99 399.571L148.1 394.121L151.209 388.671L154.319 383.221L157.429 377.772L160.538 372.322L163.648 366.872L166.758 361.422L169.867 355.973L172.977 350.523L176.087 345.073L179.196 339.623L182.306 334.173L185.416 328.724L188.526 323.274L191.635 317.824L194.745 312.374L197.855 306.924L200.964 301.475L204.074 296.025L207.184 290.575L210.293 285.125L213.403 279.675L216.513 274.226L219.622 268.776L222.732 263.326L225.842 257.876L228.951 252.426L232.061 246.977L235.171 241.527L238.281 236.077L241.39 230.627L244.5 225.178L247.61 219.728L250.719 214.278L253.829 208.828L256.939 203.378L260.048 197.929L263.158 192.479L266.268 187.029L269.377 181.579L272.487 176.129L275.597 170.68L278.707 165.23L281.816 159.78L284.926 154.33L288.036 148.88L291.145 143.431L294.255 137.981L297.365 132.531L300.474 127.081L303.584 121.631L306.694 116.182L309.803 110.732L312.913 105.282L316.023 99.832L319.132 94.383L322.242 88.933L325.352 83.483L328.462 78.033L331.571 72.583" fill="none" stroke="#0072b2" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+            </g>
+          </g>
+        </g>
+        <g id="figure_panel-0-0_axis-x">
+          <g role="graphics-object" data-marey-role="axis" aria-label="V [V]" data-side="bottom" data-unit="V" data-prefix="" data-ticks="5" data-tick-rule="all">
+            <path d="M70.357 508.567L344.01 508.567" fill="none" stroke="#39414d" stroke-width="0.9"/>
+            <path d="M82.796 508.567L82.796 511.567M144.99 508.567L144.99 511.567M207.184 508.567L207.184 511.567M269.377 508.567L269.377 511.567M331.571 508.567L331.571 511.567" fill="none" stroke="#39414d" stroke-width="0.9"/>
+            <text x="82.796" y="515.567" font-family="Inter, -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, Helvetica Neue, Arial, sans-serif" font-size="12" text-anchor="middle" dominant-baseline="hanging" fill="#14181f">-4</text>
+            <text x="144.99" y="515.567" font-family="Inter, -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, Helvetica Neue, Arial, sans-serif" font-size="12" text-anchor="middle" dominant-baseline="hanging" fill="#14181f">-2</text>
+            <text x="207.184" y="515.567" font-family="Inter, -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, Helvetica Neue, Arial, sans-serif" font-size="12" text-anchor="middle" dominant-baseline="hanging" fill="#14181f">0</text>
+            <text x="269.377" y="515.567" font-family="Inter, -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, Helvetica Neue, Arial, sans-serif" font-size="12" text-anchor="middle" dominant-baseline="hanging" fill="#14181f">2</text>
+            <text x="331.571" y="515.567" font-family="Inter, -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, Helvetica Neue, Arial, sans-serif" font-size="12" text-anchor="middle" dominant-baseline="hanging" fill="#14181f">4</text>
+            <text x="207.184" y="533.667" font-family="Inter, -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, Helvetica Neue, Arial, sans-serif" font-size="13.333" font-weight="500" text-anchor="middle" dominant-baseline="hanging" fill="#14181f">V [V]</text>
+          </g>
+        </g>
+        <g id="figure_panel-0-0_axis-y">
+          <g role="graphics-object" data-marey-role="axis" aria-label="efficiency" data-side="left" data-unit="" data-prefix="" data-ticks="7" data-tick-rule="all">
+            <path d="M70.357 508.567L70.357 72.583" fill="none" stroke="#39414d" stroke-width="0.9"/>
+            <path d="M70.357 499.688L67.357 499.688M70.357 429.7L67.357 429.7M70.357 357.1L67.357 357.1M70.357 290.575L67.357 290.575M70.357 224.05L67.357 224.05M70.357 151.45L67.357 151.45M70.357 81.462L67.357 81.462" fill="none" stroke="#39414d" stroke-width="0.9"/>
+            <text x="63.357" y="499.688" font-family="Inter, -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, Helvetica Neue, Arial, sans-serif" font-size="12" text-anchor="end" dominant-baseline="central" fill="#14181f">0.001</text>
+            <text x="63.357" y="429.7" font-family="Inter, -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, Helvetica Neue, Arial, sans-serif" font-size="12" text-anchor="end" dominant-baseline="central" fill="#14181f">0.01</text>
+            <text x="63.357" y="357.1" font-family="Inter, -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, Helvetica Neue, Arial, sans-serif" font-size="12" text-anchor="end" dominant-baseline="central" fill="#14181f">0.1</text>
+            <text x="63.357" y="290.575" font-family="Inter, -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, Helvetica Neue, Arial, sans-serif" font-size="12" text-anchor="end" dominant-baseline="central" fill="#14181f">0.5</text>
+            <text x="63.357" y="224.05" font-family="Inter, -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, Helvetica Neue, Arial, sans-serif" font-size="12" text-anchor="end" dominant-baseline="central" fill="#14181f">0.9</text>
+            <text x="63.357" y="151.45" font-family="Inter, -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, Helvetica Neue, Arial, sans-serif" font-size="12" text-anchor="end" dominant-baseline="central" fill="#14181f">0.99</text>
+            <text x="63.357" y="81.462" font-family="Inter, -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, Helvetica Neue, Arial, sans-serif" font-size="12" text-anchor="end" dominant-baseline="central" fill="#14181f">0.999</text>
+            <text x="26.333" y="290.575" transform="rotate(-90 26.333 290.575)" font-family="Inter, -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, Helvetica Neue, Arial, sans-serif" font-size="13.333" font-weight="500" text-anchor="middle" fill="#14181f">efficiency</text>
+          </g>
+        </g>
+      </g>
+    </g>
+    <g id="figure_panel-0-1">
+      <g role="graphics-object" data-marey-role="other:panel" aria-label="panel" data-row="0" data-col="1" data-layers="1" data-x-tick-rule="all" data-y-tick-rule="all">
+        <g id="figure_panel-0-1_grid">
+          <g role="presentation" data-marey-role="decoration" aria-hidden="true" data-lines="11">
+            <path d="M427.013 484.699L700.666 484.699M427.013 439.565L700.666 439.565M427.013 394.431L700.666 394.431M427.013 349.345L700.666 349.345M427.013 307.851L700.666 307.851M427.013 290.575L700.666 290.575M427.013 273.299L700.666 273.299M427.013 231.805L700.666 231.805M427.013 186.719L700.666 186.719M427.013 141.585L700.666 141.585M427.013 96.451L700.666 96.451" fill="none" stroke="#e7e9ed" stroke-width="1"/>
+          </g>
+        </g>
+        <g clip-path="url(#qc-2)">
+          <g id="figure_panel-0-1_layer-0">
+            <g role="graphics-object" data-marey-role="series" aria-label="series" data-series="" data-points="81">
+              <path d="M439.452 506.698L442.562 504.217L445.671 501.671L448.781 499.058L451.891 496.372L455.001 493.611L458.11 490.77L461.22 487.844L464.33 484.829L467.439 481.717L470.549 478.503L473.659 475.181L476.768 471.741L479.878 468.177L482.988 464.478L486.097 460.634L489.207 456.633L492.317 452.462L495.427 448.106L498.536 443.546L501.646 438.765L504.756 433.737L507.865 428.438L510.975 422.836L514.085 416.895L517.194 410.57L520.304 403.808L523.414 396.545L526.523 388.7L529.633 380.174L532.743 370.836L535.852 360.52L538.962 349.011L542.072 336.064L545.182 321.61L548.291 306.971L551.401 296.506L554.511 292.003L557.62 290.763L560.73 290.581L563.84 290.575L566.949 290.569L570.059 290.387L573.169 289.147L576.278 284.644L579.388 274.179L582.498 259.54L585.607 245.086L588.717 232.139L591.827 220.63L594.937 210.314L598.046 200.976L601.156 192.45L604.266 184.605L607.375 177.342L610.485 170.58L613.595 164.255L616.704 158.314L619.814 152.712L622.924 147.413L626.033 142.385L629.143 137.604L632.253 133.044L635.363 128.688L638.472 124.517L641.582 120.516L644.692 116.672L647.801 112.973L650.911 109.409L654.021 105.969L657.13 102.647L660.24 99.433L663.35 96.321L666.459 93.306L669.569 90.38L672.679 87.539L675.788 84.778L678.898 82.092L682.008 79.479L685.118 76.933L688.227 74.452" fill="none" stroke="#0072b2" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+            </g>
+          </g>
+        </g>
+        <g id="figure_panel-0-1_axis-x">
+          <g role="graphics-object" data-marey-role="axis" aria-label="V [V]" data-side="bottom" data-unit="V" data-prefix="" data-ticks="5" data-tick-rule="all">
+            <path d="M427.013 508.567L700.666 508.567" fill="none" stroke="#39414d" stroke-width="0.9"/>
+            <path d="M439.452 508.567L439.452 511.567M501.646 508.567L501.646 511.567M563.84 508.567L563.84 511.567M626.033 508.567L626.033 511.567M688.227 508.567L688.227 511.567" fill="none" stroke="#39414d" stroke-width="0.9"/>
+            <text x="439.452" y="515.567" font-family="Inter, -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, Helvetica Neue, Arial, sans-serif" font-size="12" text-anchor="middle" dominant-baseline="hanging" fill="#14181f">-4</text>
+            <text x="501.646" y="515.567" font-family="Inter, -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, Helvetica Neue, Arial, sans-serif" font-size="12" text-anchor="middle" dominant-baseline="hanging" fill="#14181f">-2</text>
+            <text x="563.84" y="515.567" font-family="Inter, -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, Helvetica Neue, Arial, sans-serif" font-size="12" text-anchor="middle" dominant-baseline="hanging" fill="#14181f">0</text>
+            <text x="626.033" y="515.567" font-family="Inter, -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, Helvetica Neue, Arial, sans-serif" font-size="12" text-anchor="middle" dominant-baseline="hanging" fill="#14181f">2</text>
+            <text x="688.227" y="515.567" font-family="Inter, -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, Helvetica Neue, Arial, sans-serif" font-size="12" text-anchor="middle" dominant-baseline="hanging" fill="#14181f">4</text>
+            <text x="563.84" y="533.667" font-family="Inter, -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, Helvetica Neue, Arial, sans-serif" font-size="13.333" font-weight="500" text-anchor="middle" dominant-baseline="hanging" fill="#14181f">V [V]</text>
+          </g>
+        </g>
+        <g id="figure_panel-0-1_axis-y">
+          <g role="graphics-object" data-marey-role="axis" aria-label="I [A]" data-side="left" data-unit="A" data-prefix="" data-ticks="11" data-tick-rule="all">
+            <path d="M427.013 508.567L427.013 72.583" fill="none" stroke="#39414d" stroke-width="0.9"/>
+            <path d="M427.013 484.699L424.013 484.699M427.013 439.565L424.013 439.565M427.013 394.431L424.013 394.431M427.013 349.345L424.013 349.345M427.013 307.851L424.013 307.851M427.013 290.575L424.013 290.575M427.013 273.299L424.013 273.299M427.013 231.805L424.013 231.805M427.013 186.719L424.013 186.719M427.013 141.585L424.013 141.585M427.013 96.451L424.013 96.451" fill="none" stroke="#39414d" stroke-width="0.9"/>
+            <text x="420.013" y="484.699" font-family="Inter, -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, Helvetica Neue, Arial, sans-serif" font-size="12" text-anchor="end" dominant-baseline="central" fill="#14181f">-10⁴</text>
+            <text x="420.013" y="439.565" font-family="Inter, -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, Helvetica Neue, Arial, sans-serif" font-size="12" text-anchor="end" dominant-baseline="central" fill="#14181f">-10³</text>
+            <text x="420.013" y="394.431" font-family="Inter, -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, Helvetica Neue, Arial, sans-serif" font-size="12" text-anchor="end" dominant-baseline="central" fill="#14181f">-10²</text>
+            <text x="420.013" y="349.345" font-family="Inter, -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, Helvetica Neue, Arial, sans-serif" font-size="12" text-anchor="end" dominant-baseline="central" fill="#14181f">-10¹</text>
+            <text x="420.013" y="307.851" font-family="Inter, -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, Helvetica Neue, Arial, sans-serif" font-size="12" text-anchor="end" dominant-baseline="central" fill="#14181f">-10⁰</text>
+            <text x="420.013" y="290.575" font-family="Inter, -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, Helvetica Neue, Arial, sans-serif" font-size="12" text-anchor="end" dominant-baseline="central" fill="#14181f">0</text>
+            <text x="420.013" y="273.299" font-family="Inter, -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, Helvetica Neue, Arial, sans-serif" font-size="12" text-anchor="end" dominant-baseline="central" fill="#14181f">10⁰</text>
+            <text x="420.013" y="231.805" font-family="Inter, -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, Helvetica Neue, Arial, sans-serif" font-size="12" text-anchor="end" dominant-baseline="central" fill="#14181f">10¹</text>
+            <text x="420.013" y="186.719" font-family="Inter, -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, Helvetica Neue, Arial, sans-serif" font-size="12" text-anchor="end" dominant-baseline="central" fill="#14181f">10²</text>
+            <text x="420.013" y="141.585" font-family="Inter, -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, Helvetica Neue, Arial, sans-serif" font-size="12" text-anchor="end" dominant-baseline="central" fill="#14181f">10³</text>
+            <text x="420.013" y="96.451" font-family="Inter, -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, Helvetica Neue, Arial, sans-serif" font-size="12" text-anchor="end" dominant-baseline="central" fill="#14181f">10⁴</text>
+            <text x="391.677" y="290.575" transform="rotate(-90 391.677 290.575)" font-family="Inter, -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, Helvetica Neue, Arial, sans-serif" font-size="13.333" font-weight="500" text-anchor="middle" fill="#14181f">I [A]</text>
+          </g>
+        </g>
+      </g>
+    </g>
+  </g>
+</svg>

@@ -1,0 +1,53 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="640" height="360" viewBox="0 0 640 360">
+  <defs>
+    <clipPath id="qc" clipPathUnits="userSpaceOnUse"><path d="M53.677 308.567L610.988 308.567L610.988 72.583L53.677 72.583Z"/></clipPath>
+  </defs>
+  <g id="figure">
+    <path d="M0 360L640 360L640 0L0 0Z" fill="#ffffff"/>
+    <g role="note" data-marey-role="annotation" aria-label="An afternoon at UTC+01:00">
+      <text x="320" y="14" font-family="Inter, -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, Helvetica Neue, Arial, sans-serif" font-size="17.333" font-weight="600" text-anchor="middle" dominant-baseline="hanging" fill="#14181f">An afternoon at UTC+01:00</text>
+    </g>
+    <g id="figure_panel-0-0">
+      <g role="graphics-object" data-marey-role="other:panel" aria-label="panel" data-row="0" data-col="0" data-layers="1" data-x-tick-rule="all" data-y-tick-rule="all">
+        <g id="figure_panel-0-0_grid">
+          <g role="presentation" data-marey-role="decoration" aria-hidden="true" data-lines="5">
+            <path d="M53.677 279.963L610.988 279.963M53.677 235.269L610.988 235.269M53.677 190.575L610.988 190.575M53.677 145.881L610.988 145.881M53.677 101.187L610.988 101.187" fill="none" stroke="#e7e9ed" stroke-width="1"/>
+          </g>
+        </g>
+        <g clip-path="url(#qc)">
+          <g id="figure_panel-0-0_layer-0">
+            <g role="graphics-object" data-marey-role="series" aria-label="series" data-series="" data-points="73">
+              <path d="M79.01 297.84L86.046 285.922L93.083 274.003L100.12 262.085L107.157 250.167L114.193 238.248L121.23 226.33L128.267 214.412L135.304 202.493L142.34 190.575L149.377 178.657L156.414 166.738L163.451 154.82L170.487 142.902L177.524 130.983L184.561 119.065L191.598 107.147L198.634 95.228L205.671 83.31L212.708 95.228L219.745 107.147L226.781 119.065L233.818 130.983L240.855 142.902L247.892 154.82L254.928 166.738L261.965 178.657L269.002 190.575L276.039 202.493L283.075 214.412L290.112 226.33L297.149 238.248L304.186 250.167L311.222 262.085L318.259 274.003L325.296 285.922L332.333 297.84L339.369 285.922L346.406 274.003L353.443 262.085L360.48 250.167L367.516 238.248L374.553 226.33L381.59 214.412L388.627 202.493L395.663 190.575L402.7 178.657L409.737 166.738L416.774 154.82L423.81 142.902L430.847 130.983L437.884 119.065L444.921 107.147L451.957 95.228L458.994 83.31L466.031 95.228L473.068 107.147L480.104 119.065L487.141 130.983L494.178 142.902L501.215 154.82L508.251 166.738L515.288 178.657L522.325 190.575L529.362 202.493L536.398 214.412L543.435 226.33L550.472 238.248L557.509 250.167L564.545 262.085L571.582 274.003L578.619 285.922L585.656 297.84" fill="none" stroke="#0072b2" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+            </g>
+          </g>
+        </g>
+        <g id="figure_panel-0-0_axis-x">
+          <g role="graphics-object" data-marey-role="axis" aria-label="t, 12 Jun 2026 [UTC+01:00]" data-side="bottom" data-unit="UTC+01:00" data-prefix="" data-ticks="7" data-tick-rule="all">
+            <path d="M53.677 308.567L610.988 308.567" fill="none" stroke="#39414d" stroke-width="0.9"/>
+            <path d="M79.01 308.567L79.01 311.567M163.451 308.567L163.451 311.567M247.892 308.567L247.892 311.567M332.333 308.567L332.333 311.567M416.774 308.567L416.774 311.567M501.215 308.567L501.215 311.567M585.656 308.567L585.656 311.567M57.899 308.567L57.899 310.367M100.12 308.567L100.12 310.367M121.23 308.567L121.23 310.367M142.34 308.567L142.34 310.367M184.561 308.567L184.561 310.367M205.671 308.567L205.671 310.367M226.781 308.567L226.781 310.367M269.002 308.567L269.002 310.367M290.112 308.567L290.112 310.367M311.222 308.567L311.222 310.367M353.443 308.567L353.443 310.367M374.553 308.567L374.553 310.367M395.663 308.567L395.663 310.367M437.884 308.567L437.884 310.367M458.994 308.567L458.994 310.367M480.104 308.567L480.104 310.367M522.325 308.567L522.325 310.367M543.435 308.567L543.435 310.367M564.545 308.567L564.545 310.367M606.766 308.567L606.766 310.367" fill="none" stroke="#39414d" stroke-width="0.9"/>
+            <text x="79.01" y="315.567" font-family="Inter, -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, Helvetica Neue, Arial, sans-serif" font-size="12" text-anchor="middle" dominant-baseline="hanging" fill="#14181f">12:00</text>
+            <text x="163.451" y="315.567" font-family="Inter, -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, Helvetica Neue, Arial, sans-serif" font-size="12" text-anchor="middle" dominant-baseline="hanging" fill="#14181f">13:00</text>
+            <text x="247.892" y="315.567" font-family="Inter, -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, Helvetica Neue, Arial, sans-serif" font-size="12" text-anchor="middle" dominant-baseline="hanging" fill="#14181f">14:00</text>
+            <text x="332.333" y="315.567" font-family="Inter, -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, Helvetica Neue, Arial, sans-serif" font-size="12" text-anchor="middle" dominant-baseline="hanging" fill="#14181f">15:00</text>
+            <text x="416.774" y="315.567" font-family="Inter, -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, Helvetica Neue, Arial, sans-serif" font-size="12" text-anchor="middle" dominant-baseline="hanging" fill="#14181f">16:00</text>
+            <text x="501.215" y="315.567" font-family="Inter, -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, Helvetica Neue, Arial, sans-serif" font-size="12" text-anchor="middle" dominant-baseline="hanging" fill="#14181f">17:00</text>
+            <text x="585.656" y="315.567" font-family="Inter, -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, Helvetica Neue, Arial, sans-serif" font-size="12" text-anchor="middle" dominant-baseline="hanging" fill="#14181f">18:00</text>
+            <text x="332.333" y="333.667" font-family="Inter, -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, Helvetica Neue, Arial, sans-serif" font-size="13.333" font-weight="500" text-anchor="middle" dominant-baseline="hanging" fill="#14181f">t, 12 Jun 2026 [UTC+01:00]</text>
+          </g>
+        </g>
+        <g id="figure_panel-0-0_axis-y">
+          <g role="graphics-object" data-marey-role="axis" aria-label="P [W]" data-side="left" data-unit="W" data-prefix="" data-ticks="5" data-tick-rule="all">
+            <path d="M53.677 308.567L53.677 72.583" fill="none" stroke="#39414d" stroke-width="0.9"/>
+            <path d="M53.677 279.963L50.677 279.963M53.677 235.269L50.677 235.269M53.677 190.575L50.677 190.575M53.677 145.881L50.677 145.881M53.677 101.187L50.677 101.187" fill="none" stroke="#39414d" stroke-width="0.9"/>
+            <text x="46.677" y="279.963" font-family="Inter, -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, Helvetica Neue, Arial, sans-serif" font-size="12" text-anchor="end" dominant-baseline="central" fill="#14181f">30</text>
+            <text x="46.677" y="235.269" font-family="Inter, -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, Helvetica Neue, Arial, sans-serif" font-size="12" text-anchor="end" dominant-baseline="central" fill="#14181f">35</text>
+            <text x="46.677" y="190.575" font-family="Inter, -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, Helvetica Neue, Arial, sans-serif" font-size="12" text-anchor="end" dominant-baseline="central" fill="#14181f">40</text>
+            <text x="46.677" y="145.881" font-family="Inter, -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, Helvetica Neue, Arial, sans-serif" font-size="12" text-anchor="end" dominant-baseline="central" fill="#14181f">45</text>
+            <text x="46.677" y="101.187" font-family="Inter, -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, Helvetica Neue, Arial, sans-serif" font-size="12" text-anchor="end" dominant-baseline="central" fill="#14181f">50</text>
+            <text x="26.333" y="190.575" transform="rotate(-90 26.333 190.575)" font-family="Inter, -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, Helvetica Neue, Arial, sans-serif" font-size="13.333" font-weight="500" text-anchor="middle" fill="#14181f">P [W]</text>
+          </g>
+        </g>
+      </g>
+    </g>
+  </g>
+</svg>

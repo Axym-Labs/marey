@@ -209,6 +209,15 @@ module Erase =
                         let lo, hi = s.Domain
                         Ticks.logLabels (float lo, float hi) (vs |> Array.map float)
                     | ScaleKind.Symlog _ -> Ticks.symlogLabels (vs |> Array.map float)
+                    | ScaleKind.Time zone ->
+                        let lo, hi = s.Domain
+                        let level = Calendar.levelOf (Calendar.choose n (float hi - float lo))
+                        vs |> Array.map (fun v -> Calendar.concise level (Calendar.civilAt zone (float v)))
+                    | ScaleKind.Logit when Ticks.logitInDecades (vs |> Array.map float) ->
+                        vs |> Array.map (fun v -> Ticks.logitLabelWith Ticks.formatPower "−" (float v))
+                    | ScaleKind.Asinh _ when Ticks.asinhInDecades (vs |> Array.map float) ->
+                        let inPowers = Ticks.asinhInPowers (vs |> Array.map float)
+                        vs |> Array.map (fun v -> Ticks.asinhLabelWith Ticks.formatPower inPowers (float v))
                     | _ ->
                         let label = Ticks.format (Ticks.decimalsFor (Ticks.linearStep n s.Domain))
                         vs |> Array.map (fun v -> label (float v))

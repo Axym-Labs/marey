@@ -32,6 +32,11 @@ let pdflatex: Lazy<ResolvedTool> =
 let pdftoppm: Lazy<ResolvedTool> =
     lazy Toolchain.resolve "poppler-utils (see .github/tex-packages.txt)" "pdftoppm"
 
+/// The converter behind the EPS gate where Ghostscript is absent, as on CI: poppler's, beside
+/// `pdftoppm`. `Eps.ofPdf` tries Ghostscript first; this suite requires the one CI has.
+let pdftops: Lazy<ResolvedTool> =
+    lazy Toolchain.resolve "poppler-utils (see .github/tex-packages.txt)" "pdftops"
+
 /// The DVI engine and the DVI-to-paths converter behind `Marey.Tools.Tex`.
 ///
 /// `latex` rather than `pdflatex`, which is a *different* entry from the one above and
@@ -60,6 +65,7 @@ let dotnet: Lazy<ResolvedTool> =
 let report () : string =
     [| Toolchain.report "the TeX gates did not run" (pdflatex.Force())
        Toolchain.report "the ink gates did not run" (pdftoppm.Force())
+       Toolchain.report "the EPS gate did not run" (pdftops.Force())
        Toolchain.report "the typesetting gates did not run" (latex.Force())
        Toolchain.report "the typesetting gates did not run" (dvisvgm.Force())
        Toolchain.report "the guide and example gates did not run" (dotnet.Force()) |]

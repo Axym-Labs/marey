@@ -30,6 +30,8 @@
 
   <ItemGroup>
     <ProjectReference Include="..\Marey.Core\Marey.Core.fsproj" />
+    <!-- For EPS, converted from the PDF by Ghostscript or pdftops. Toolchain takes no dependencies. -->
+    <ProjectReference Include="..\Marey.Toolchain\Marey.Toolchain.fsproj" />
   </ItemGroup>
 
   <ItemGroup>

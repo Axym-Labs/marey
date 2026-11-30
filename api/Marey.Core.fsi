@@ -653,6 +653,35 @@ namespace Marey
 
 namespace Marey
 
+    type TimeZone =
+        { Id: string }
+
+    [<RequireQualifiedAccess>]
+    type CalendarUnit =
+        | Second
+        | Minute
+        | Hour
+        | Day
+        | Week
+        | Month
+        | Year
+
+    [<RequireQualifiedAccess;
+      CompilationRepresentation (enum<CompilationRepresentationFlags> (4))>]
+    module TimeZone =
+
+        val utc: TimeZone
+
+        val offset: hours: int * minutes: int -> TimeZone
+
+        val named: id: string -> TimeZone
+
+        val local: TimeZone
+
+        val offsetAt: zone: TimeZone -> t: float -> float
+
+namespace Marey
+
     [<RequireQualifiedAccess>]
     type ScaleKind =
         | Linear
@@ -666,6 +695,12 @@ namespace Marey
         | Reciprocal
 
         | Ordinal of levels: string array
+
+        | Time of zone: TimeZone
+
+        | Logit
+
+        | Asinh of linearWidth: float
 
     type Scale<[<Measure>] 'u> =
         {
@@ -702,6 +737,14 @@ namespace Marey
         val symlog:
           b: float ->
             linthresh: float -> u: U<'u> -> float<'u> * float<'u> -> Scale<'u>
+
+        val time:
+          zone: TimeZone -> u: U<'u> -> float<'u> * float<'u> -> Scale<'u>
+
+        val logit: u: U<'u> -> float<'u> * float<'u> -> Scale<'u>
+
+        val asinh:
+          linearWidth: float -> u: U<'u> -> float<'u> * float<'u> -> Scale<'u>
 
         val levelLabel: levels: string array -> v: float -> string
 

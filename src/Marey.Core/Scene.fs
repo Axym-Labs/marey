@@ -375,6 +375,11 @@ module Stroke =
 [<RequireQualifiedAccess>]
 module Scene =
 
+    /// The `Semantics.Data` entry, reserved, that marks a subtree to be drawn as one image at the
+    /// resolution its value states, in dots per inch: a dense layer a vector output keeps
+    /// light. A backend that cannot rasterise draws the subtree as it is.
+    let internal RasterizeMark = "marey:rasterize"
+
     /// The identity of the `Group` monoid, and the right answer for "draw nothing".
     let empty = Group [||]
 

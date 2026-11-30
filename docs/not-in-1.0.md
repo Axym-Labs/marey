@@ -7,12 +7,12 @@ new field on a record built with `with`, a new case of an open union (see
 **Marks.** A 2-D histogram; triangulated data, and fields on non-uniform grids; a hollow mark for
 some levels of a category and a filled one for others.
 
-**Axes.** Dates and times on an axis; logit and asinh scales; a twin x axis; equal aspect on log
-axes; a legend marker for a side of a twin axis with several series.
+**Axes.** A twin x axis; equal aspect on log axes; a legend marker for a side of a twin axis with
+several series.
 
 **Composition.** An inset with its own legend or colorbar.
 
-**Output.** Rasterised layers inside a vector figure, EPS, and TeX in annotations.
+**Output.** TeX in annotations.
 
 **Interaction.** Picking a datum under the pointer; a raster in a live figure's bytes on the wire;
 the window on macOS.

@@ -75,6 +75,79 @@ module Num =
         elif t % 2.0 = 0.0 then t
         else t + float (sign x)
 
+    /// **The natural logarithm, the same in every runtime**: fdlibm's `__ieee754_log`, in
+    /// additions, multiplications and divisions IEEE 754 rounds alike everywhere, and the bits of
+    /// the double read directly. `Math.Log` under .NET and `Math.log` under JavaScript are each
+    /// within an ulp and differ in the last bit on some inputs, which a scene on the wire, carrying
+    /// whole doubles, shows. A scale whose projection is a logarithm of the data (logit, asinh)
+    /// projects through this, so a figure compiles to the same bytes under Node as under .NET.
+    let internal ln (x: float) : float =
+        let two54 = 1.80143985094819840000e+16
+        let ln2Hi = 6.93147180369123816490e-01
+        let ln2Lo = 1.90821492927058770002e-10
+        let lg1 = 6.666666666666735130e-01
+        let lg2 = 3.999999999940941908e-01
+        let lg3 = 2.857142874366239149e-01
+        let lg4 = 2.222219843214978396e-01
+        let lg5 = 1.818357216161805012e-01
+        let lg6 = 1.531383769920937332e-01
+        let lg7 = 1.479819860511658591e-01
+
+        let hi (v: float) = int (BitConverter.DoubleToInt64Bits v >>> 32)
+        let lo (v: float) = BitConverter.DoubleToInt64Bits v &&& 0xFFFFFFFFL
+
+        let withHi (v: float) (h: int) =
+            BitConverter.Int64BitsToDouble((int64 h <<< 32) ||| lo v)
+
+        if Double.IsNaN x || x < 0.0 then
+            Double.NaN
+        elif x = 0.0 then
+            Double.NegativeInfinity
+        elif Double.IsPositiveInfinity x then
+            x
+        else
+            let mutable x = x
+            let mutable k = 0
+            let mutable hx = hi x
+
+            if hx < 0x00100000 then
+                // Subnormal: scale up by 2⁵⁴.
+                k <- k - 54
+                x <- x * two54
+                hx <- hi x
+
+            k <- k + ((hx >>> 20) - 1023)
+            hx <- hx &&& 0x000fffff
+            let i = (hx + 0x95f64) &&& 0x100000
+            // Normalise x or x/2 into [√2/2, √2).
+            x <- withHi x (hx ||| (i ^^^ 0x3ff00000))
+            k <- k + (i >>> 20)
+            let f = x - 1.0
+            let dk = float k
+
+            if (0x000fffff &&& (2 + hx)) < 3 then
+                // |f| < 2⁻²⁰
+                if f = 0.0 then
+                    if k = 0 then 0.0 else dk * ln2Hi + dk * ln2Lo
+                else
+                    let r = f * f * (0.5 - 0.33333333333333333 * f)
+                    if k = 0 then f - r else dk * ln2Hi - ((r - dk * ln2Lo) - f)
+            else
+                let s = f / (2.0 + f)
+                let z = s * s
+                let w = z * z
+                let t1 = w * (lg2 + w * (lg4 + w * lg6))
+                let t2 = z * (lg1 + w * (lg3 + w * (lg5 + w * lg7)))
+                let r = t2 + t1
+
+                if ((hx - 0x6147a) ||| (0x6b851 - hx)) > 0 then
+                    let hfsq = 0.5 * f * f
+                    if k = 0 then f - (hfsq - s * (hfsq + r)) else dk * ln2Hi - ((hfsq - (s * (hfsq + r) + dk * ln2Lo)) - f)
+                else if k = 0 then
+                    f - s * (f - r)
+                else
+                    dk * ln2Hi - ((s * (f - r) - dk * ln2Lo) - f)
+
     /// The most decimal places `at` will honour. Requests above this are clamped rather than
     /// rejected: a caller asking for more precision than a document needs wants the finest
     /// available, not an exception.

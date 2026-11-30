@@ -115,6 +115,16 @@ let private uncertaintyFailures: string list =
     printfn "the uncertainty gate: %s" (if found.IsEmpty then "holds" else "fails")
     found
 
+// Time axes: calendar arithmetic, a naive DateTime, and a named zone through `Intl`.
+let private timeFailures =
+    let found = TimeGate.check ()
+
+    for f in found do
+        printfn "  FAIL  time: %s" f
+
+    printfn "the time gate: %s" (if found.IsEmpty then "holds" else "fails")
+    found
+
 if
     not (
         failures.IsEmpty
@@ -123,6 +133,7 @@ if
         && fontFailures.IsEmpty
         && simFailures.IsEmpty
         && uncertaintyFailures.IsEmpty
+        && timeFailures.IsEmpty
     )
 then
     setExitCode 1

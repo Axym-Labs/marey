@@ -161,12 +161,22 @@ namespace Marey
         val renderPngToFile:
           path: string -> extent: Extent<px> -> node: Node -> unit
 
+        val rasterizeMarkedWith:
+          options: SkiaOptions -> extent: Extent<px> -> node: Node -> Node
+
+        val rasterizeMarked: extent: Extent<px> -> node: Node -> Node
+
         val renderPdf: extent: Extent<px> -> node: Node -> byte array
 
         val renderPdfWith:
           options: SkiaOptions -> extent: Extent<px> -> node: Node -> byte array
 
         val renderPdfToFile:
+          path: string -> extent: Extent<px> -> node: Node -> unit
+
+        val renderEps: extent: Extent<px> -> node: Node -> byte array
+
+        val renderEpsToFile:
           path: string -> extent: Extent<px> -> node: Node -> unit
 
 namespace Marey.CSharp
@@ -180,6 +190,13 @@ namespace Marey.CSharp
 
     [<AbstractClass; Sealed; Class>]
     type PdfRenderer =
+
+        static member
+          Render: extent: Marey.Extent<Marey.px> * node: Marey.Node ->
+                    byte array
+
+    [<AbstractClass; Sealed; Class>]
+    type EpsRenderer =
 
         static member
           Render: extent: Marey.Extent<Marey.px> * node: Marey.Node ->

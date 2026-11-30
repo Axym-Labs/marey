@@ -352,3 +352,140 @@ module internal Ticks =
     let internal symlogLabels (values: float[]) : string[] =
         let label = if symlogInPowers values then formatSignedPower else formatOwn
         values |> Array.map label
+
+    // ---- logit and asinh ---------------------------------------------------------------
+
+    /// The decades, as literals rather than powers, so that both runtimes read the same doubles:
+    /// `10.0 ** -5.0` need not be the double `1e-5` is.
+    let decades: float[] =
+        [| 1e-15; 1e-14; 1e-13; 1e-12; 1e-11; 1e-10; 1e-9; 1e-8; 1e-7; 1e-6; 1e-5; 1e-4; 1e-3; 1e-2; 1e-1
+           1.0; 1e1; 1e2; 1e3; 1e4; 1e5; 1e6; 1e7; 1e8; 1e9; 1e10; 1e11; 1e12; 1e13; 1e14; 1e15 |]
+
+    /// At most `2 · target + 1` of `values`, a stride apart and `keep` among them.
+    let private thinned (target: int) (keep: int) (values: float[]) =
+        let most = 2 * max 1 target + 1
+
+        if values.Length <= most then
+            values
+        else
+            let stride = (values.Length + most - 1) / most
+            values |> Array.indexed |> Array.filter (fun (i, _) -> (i - keep) % stride = 0) |> Array.map snd
+
+    let private oriented (lo: float, hi: float) (values: float[]) = if hi < lo then Array.rev values else values
+
+    /// One half, the decades below it and their complements above, in order.
+    let private logitDecades: float[] =
+        let small = decades |> Array.filter (fun d -> d < 1.0)
+        Array.concat [ small; [| 0.5 |]; small |> Array.rev |> Array.map (fun d -> 1.0 - d) ]
+
+    /// The probabilities a logit axis is ticked at: one half, then a tenth and nine tenths, then a
+    /// hundredth and ninety-nine hundredths, …, as the domain reaches them. A domain that reaches
+    /// fewer than three is ticked as a linear one.
+    let logit<[<Measure>] 'u> (target: int) (lo: float<'u>, hi: float<'u>) : float<'u>[] =
+        let a, b = min (float lo) (float hi), max (float lo) (float hi)
+        let slack = 1e-9 * (b - a)
+        let inside = logitDecades |> Array.filter (fun p -> p >= a - slack && p <= b + slack)
+
+        let values =
+            if inside.Length >= 3 then
+                let half = inside |> Array.tryFindIndex (fun p -> p = 0.5) |> Option.defaultValue 0
+                thinned target half inside
+            else
+                linear target (a, b) |> Array.filter (fun p -> p > 0.0 && p < 1.0)
+
+        oriented (float lo, float hi) values |> Array.map LanguagePrimitives.FloatWithMeasure<'u>
+
+    /// Whether logit ticks are its decades, as `logit` places them, rather than a linear axis's.
+    let logitInDecades (values: float[]) =
+        values.Length >= 3 && values |> Array.forall (fun p -> Array.contains p logitDecades)
+
+    /// `asinh x`, written out: `ln(|x| + √(x² + 1))` with its sign, and the series near zero, where
+    /// the logarithm's argument is too close to one to carry the digits. Through `Num.ln`, so that
+    /// a projection is the same double under .NET and under JavaScript.
+    let asinh (x: float) =
+        let a = abs x
+        let v = if a < 1e-4 then a - a * a * a / 6.0 else Num.ln (a + sqrt (a * a + 1.0))
+        if x < 0.0 then -v else v
+
+    let sinh (y: float) =
+        let a = abs y
+        let v = if a < 1e-4 then a + a * a * a / 6.0 else (exp a - exp -a) / 2.0
+        if y < 0.0 then -v else v
+
+    /// The decades of an asinh axis: zero and ±10ᵏ from the decade of the linear width out, as the
+    /// domain reaches them (matplotlib's `AsinhLocator` keeps the same values). A domain that
+    /// reaches fewer than three is ticked as a linear one.
+    let asinhTicks<[<Measure>] 'u> (w: float) (target: int) (lo: float<'u>, hi: float<'u>) : float<'u>[] =
+        let a, b = min (float lo) (float hi), max (float lo) (float hi)
+        let slack = 1e-9 * (b - a)
+        let k0 = int (floor (System.Math.Log10 w + 1e-9))
+        let outward = decades |> Array.filter (fun d -> System.Math.Log10 d >= float k0 - 1e-9)
+
+        let inside =
+            Array.concat [ outward |> Array.rev |> Array.map (fun d -> -d); [| 0.0 |]; outward ]
+            |> Array.filter (fun v -> v >= a - slack && v <= b + slack)
+
+        let values =
+            if inside.Length >= 3 then
+                let zero = inside |> Array.tryFindIndex (fun v -> v = 0.0)
+
+                match zero with
+                | Some z ->
+                    // Thinned outwards from zero, the same decades on both sides.
+                    let neg = inside.[.. z - 1] |> Array.rev
+                    let pos = inside.[z + 1 ..]
+                    let most = max 1 target
+                    let stride = (max neg.Length pos.Length + most - 1) / most
+                    let pick (xs: float[]) = xs |> Array.indexed |> Array.filter (fun (i, _) -> (i + 1) % stride = 0 || stride = 1) |> Array.map snd
+                    Array.concat [ pick neg |> Array.rev; [| 0.0 |]; pick pos ]
+                | None -> thinned target 0 inside
+            else
+                linear target (a, b)
+
+        oriented (float lo, float hi) values |> Array.map LanguagePrimitives.FloatWithMeasure<'u>
+
+    /// Whether asinh ticks are its decades rather than a linear axis's.
+    let asinhInDecades (values: float[]) =
+        values.Length >= 3
+        && values |> Array.forall (fun v -> v = 0.0 || Array.contains (abs v) decades)
+
+    /// The minor ticks of a decade axis's side: 2 … 9 times each decade in `[lo, hi]`, none on
+    /// a decade, up to twelve decades.
+    let decadeMinors (lo: float) (hi: float) : float[] =
+        if not (lo > 0.0) || not (hi > lo) || System.Math.Log10 hi - System.Math.Log10 lo > 12.0 then
+            [||]
+        else
+            [| for d in decades do
+                   for m in 2.0..9.0 do
+                       let v = m * d
+                       if v > lo * (1.0 + 1e-9) && v < hi * (1.0 - 1e-9) then
+                           yield v |]
+
+    /// A logit tick's label in decades: fixed point to three nines or three zeros (`0.001`,
+    /// `0.999`), past them a power of ten (`10⁻⁴`, `1−10⁻⁴`, matplotlib's `LogitFormatter`).
+    /// `power` writes the power and `minus` the operator, for each unit style.
+    let logitLabelWith (power: float -> string) (minus: string) (p: float) : string =
+        let brief (x: float) = x >= 1e-3 * (1.0 - 1e-9)
+
+        if p <= 0.5 then
+            if brief p then format (decimalsFor p) p else power p
+        else
+            let q = 1.0 - p
+            if brief q then format (decimalsFor q) p else "1" + minus + power q
+
+    /// Whether an asinh axis's ticks are written in powers of ten: when a tick is outside
+    /// [10⁻³, 10³] in magnitude, the rule `logInPowers` keeps for a log axis.
+    let asinhInPowers (values: float[]) =
+        not (values |> Array.forall (fun v -> v = 0.0 || (abs v >= 1e-3 * (1.0 - 1e-9) && abs v <= 1e3 * (1.0 + 1e-9))))
+
+    /// Whether an asinh axis spans more than `WideLogDecades` beyond its linear width, and so
+    /// takes no prefix, as a wide log axis takes none.
+    let isWideAsinh (w: float) (lo: float, hi: float) =
+        let top = max (abs lo) (abs hi)
+        top > 0.0 && w > 0.0 && System.Math.Log10(top / w) > WideLogDecades + 1e-9
+
+    /// An asinh tick's label: its own decimals, or a signed power of ten.
+    let asinhLabelWith (power: float -> string) (inPowers: bool) (v: float) : string =
+        if v = 0.0 then "0"
+        elif inPowers then (if v < 0.0 then "-" else "") + power (abs v)
+        else formatOwn v

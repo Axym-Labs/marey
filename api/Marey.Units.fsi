@@ -590,6 +590,8 @@ namespace Marey
 
         | TicksNamed of ticks: (float * string) array
 
+        | TicksCalendar of count: int * unit: CalendarUnit
+
     type MinorSpec =
 
         | MinorAuto
@@ -598,6 +600,8 @@ namespace Marey
         | MinorEvery of step: float
 
         | MinorCount of count: int
+
+        | MinorCalendar of count: int * unit: CalendarUnit
 
     [<Sealed>]
     type TickFormatter =
@@ -621,6 +625,8 @@ namespace Marey
 
         | FormatCustom of TickFormatter
 
+        | FormatDate of pattern: string
+
     [<RequireQualifiedAccess;
       CompilationRepresentation (enum<CompilationRepresentationFlags> (4))>]
     module TickFormat =
@@ -637,6 +643,29 @@ namespace Marey
 
         val auto:
           style: UnitStyle -> label: string -> scale: Scale<'u> -> AxisSpec
+
+namespace Marey
+
+    [<RequireQualifiedAccess>]
+    module Time =
+
+        [<CompiledName ("OfDate")>]
+        val ofDate: d: System.DateTime -> float<s>
+
+        [<CompiledName ("OfDates")>]
+        val ofDates: dates: System.DateTime seq -> Q<s>
+
+        [<CompiledName ("OfOffsets")>]
+        val ofOffsets: dates: System.DateTimeOffset seq -> Q<s>
+
+        [<CompiledName ("InZone")>]
+        val inZone: zone: TimeZone -> dates: System.DateTime seq -> Q<s>
+
+        [<CompiledName ("Seconds")>]
+        val seconds: dates: System.DateTime seq -> float array
+
+        [<CompiledName ("ToDateTimeOffset")>]
+        val toDateTimeOffset: t: float<s> -> System.DateTimeOffset
 
 namespace Marey
 
@@ -897,3 +926,14 @@ namespace Marey.CSharp
         static member VacuumPermittivity: Marey.Quantity<Marey.F/Marey.m>
 
         static member WienDisplacement: Marey.Quantity<Marey.K Marey.m>
+
+    [<AbstractClass; Sealed; Class>]
+    type TimeZones =
+
+        static member Named: id: string -> Marey.TimeZone
+
+        static member Offset: hours: int * minutes: int -> Marey.TimeZone
+
+        static member Local: Marey.TimeZone
+
+        static member Utc: Marey.TimeZone

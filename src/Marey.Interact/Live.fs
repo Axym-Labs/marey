@@ -793,7 +793,7 @@ module Live =
     /// A zoom with new domains for some axes of one panel, each replacing that panel's earlier
     /// entry for the axis. A categorical axis has no domain to state (`Scale.withDomain`), and a
     /// domain with no finite width, or narrower than nine significant digits can label, is not
-    /// taken. `None` when no axis is left.
+    /// taken; on a time axis, narrower than a microsecond. `None` when no axis is left.
     ///
     /// An entry may say where on the view's own coord its axis is drawn (`LiveZoom.Span`); one
     /// that does not, a pan, keeps what the entry it replaces said.
@@ -806,6 +806,10 @@ module Live =
 
             match scale.Kind with
             | ScaleKind.Ordinal _ -> false
+            // An instant is a large number whose last digits are the reading: nine significant
+            // digits of seconds since 1970 stop a zoom at 1.77 s. A microsecond is four steps
+            // of a double there, and calendar labels write the seconds' decimals themselves.
+            | ScaleKind.Time _ -> finite lo && finite hi && hi - lo >= 1e-6
             | _ -> finite lo && finite hi && hi - lo > 1e-9 * max (abs lo) (abs hi)
 
         match entries |> List.filter (fun (axis, d, _) -> usable axis d) with

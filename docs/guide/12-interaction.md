@@ -86,6 +86,14 @@ printfn "a message for no control changes nothing: %b" (obj.ReferenceEquals(Live
 The figure is laid out once, against the states its controls reach at their extremes, so the plot
 area holds still while the reader drags.
 
+A time axis (§4) zooms as any other, down to a microsecond: seconds since 1970 are ten digits
+before the point, so the guard that keeps nine significant digits on other axes is absolute here.
+Its ticks step down the calendar as it narrows, from days to hours to the seconds' decimals, and
+the pointer reads an instant in the axis's zone to what one pixel resolves, `t = 2026-06-09
+14:03 [UTC+01:00]`, with seconds and their decimals as the zoom deepens. In a film, a pan through
+midnight keeps one title: what every frame's ticks share is read from the whole shot, as the
+prefix of a quantity is.
+
 ## Recorded
 
 Because the step is pure, a session is its messages. `Live.recorder` keeps what a reader did, with
