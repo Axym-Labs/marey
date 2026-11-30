@@ -72,6 +72,49 @@ type FigureExtensions =
     static member WithOpacity(fig: Figure, opacity: float) = Chart.withOpacity opacity fig
 
     [<Extension>]
+    static member WithEdge(fig: Figure, color: Color, width: float) = Chart.withEdge color (width * 1.0<px>) fig
+
+    [<Extension>]
+    static member WithHollow(fig: Figure) = Chart.withHollow fig
+
+    [<Extension>]
+    static member Horizontal(fig: Figure) = Chart.horizontal fig
+
+    [<Extension>]
+    static member WithHatch(fig: Figure, hatch: Hatch) = Chart.withHatch hatch fig
+
+    /// Label the last layer's contour lines, the levels written in `unit` when given.
+    [<Extension>]
+    static member WithContourLabels(fig: Figure, [<Optional; DefaultParameterValue(null: IUnit)>] unit: IUnit) =
+        Chart.withContourLabelsIn (U.erase unit :> IUnit) fig
+
+    [<Extension>]
+    static member WithContourLabelFormat(fig: Figure, format: TickFormat) = Chart.withContourLabelFormat format fig
+
+    [<Extension>]
+    static member HatchByKey(fig: Figure, keys: seq<'k>) = Chart.hatchByKey keys fig
+
+    /// Each bar's value written by it, in each value's own decimals.
+    [<Extension>]
+    static member AddBarLabels(fig: Figure) = Chart.addBarLabels FormatAuto fig
+
+    /// Each bar's value written by it, as `format` writes it.
+    [<Extension>]
+    static member AddBarLabels(fig: Figure, format: TickFormat) = Chart.addBarLabels format fig
+
+    [<Extension>]
+    static member AddErrorbarsBy
+        (
+            fig: Figure,
+            keys: seq<'k>,
+            groups: seq<'g>,
+            values: seq<float>,
+            errors: seq<float>,
+            [<Optional; DefaultParameterValue(null: IUnit)>] yUnit: IUnit
+        ) =
+        Chart.Category.AddErrorbarsBy(keys, groups, values, errors, yUnit) fig
+
+    [<Extension>]
     static member WithDomainIncluded(fig: Figure) = Chart.withDomainIncluded fig
 
     [<Extension>]
@@ -207,6 +250,91 @@ type FigureExtensions =
         (fig: Figure, lo: float, hi: float, [<Optional; DefaultParameterValue(null: IUnit)>] unit: IUnit)
         =
         Chart.WithColorDomain(lo, hi, unit) fig
+
+    /// The norm of the last panel's colour channels: `ScaleKind.NewLog(10.0)`,
+    /// `ScaleKind.NewSymlog(10.0, 1.0)`, `ScaleKind.NewPower(0.5)`.
+    [<Extension>]
+    static member WithColorScaleKind(fig: Figure, kind: ScaleKind) = Chart.withColorScaleKind kind fig
+
+    [<Extension>]
+    static member WithColorLog(fig: Figure) = Chart.withColorLog fig
+
+    [<Extension>]
+    static member WithColorSymlog(fig: Figure, logBase: float, linthresh: float) = Chart.withColorSymlog logBase linthresh fig
+
+    [<Extension>]
+    static member WithColorPower(fig: Figure, p: float) = Chart.withColorPower p fig
+
+    [<Extension>]
+    static member WithColorTicksEvery(fig: Figure, step: float, [<Optional; DefaultParameterValue(null: IUnit)>] unit: IUnit) =
+        Chart.withColorTickSpec (TicksEvery step) (U.erase unit) fig
+
+    [<Extension>]
+    static member WithColorTicksAt(fig: Figure, values: seq<float>, [<Optional; DefaultParameterValue(null: IUnit)>] unit: IUnit) =
+        Chart.withColorTickSpec (TicksAt(Array.ofSeq values)) (U.erase unit) fig
+
+    [<Extension>]
+    static member WithColorTicksNamed
+        (fig: Figure, values: seq<float>, labels: seq<string>, [<Optional; DefaultParameterValue(null: IUnit)>] unit: IUnit)
+        =
+        Chart.withColorTickSpec (TicksNamed(Array.zip (Array.ofSeq values) (Array.ofSeq labels))) (U.erase unit) fig
+
+    [<Extension>]
+    static member WithColorTickFormat(fig: Figure, format: TickFormat) = Chart.withColorTickFormat format fig
+
+    [<Extension>]
+    static member WithColorTickFormat(fig: Figure, format: Func<float, string>) =
+        Chart.withColorTickFormat (TickFormat.custom (fun v -> format.Invoke v)) fig
+
+    [<Extension>]
+    static member WithColorPrefix(fig: Figure, prefix: Prefix) = Chart.withColorPrefix prefix fig
+
+    [<Extension>]
+    static member WithColorMinorTicks(fig: Figure, minor: MinorSpec) = Chart.withColorMinorTicks minor fig
+
+    [<Extension>]
+    static member WithColorLook(fig: Figure, look: AxisLook) = Chart.withColorLook look fig
+
+    [<Extension>]
+    static member WithColorAxis(fig: Figure, axis: AxisConfig) = Chart.withColorAxis axis fig
+
+    [<Extension>]
+    static member WithColorCentre(fig: Figure, value: float, [<Optional; DefaultParameterValue(null: IUnit)>] unit: IUnit) =
+        Chart.WithColorCentre(value, unit) fig
+
+    [<Extension>]
+    static member WithColorSymmetric(fig: Figure) = Chart.withColorSymmetric fig
+
+    [<Extension>]
+    static member WithColorBins(fig: Figure, edges: seq<float>, [<Optional; DefaultParameterValue(null: IUnit)>] unit: IUnit) =
+        Chart.WithColorBins(edges, unit) fig
+
+    [<Extension>]
+    static member WithColorBins
+        (fig: Figure, edges: seq<float>, colors: seq<Color>, [<Optional; DefaultParameterValue(null: IUnit)>] unit: IUnit)
+        =
+        Chart.WithColorBins(edges, colors, unit) fig
+
+    [<Extension>]
+    static member WithColorbarProportional(fig: Figure) = Chart.withColorbarProportional fig
+
+    [<Extension>]
+    static member WithColorbarBelow(fig: Figure) = Chart.withColorbarBelow fig
+
+    [<Extension>]
+    static member WithColorbarLength(fig: Figure, fraction: float) = Chart.withColorbarLength fraction fig
+
+    [<Extension>]
+    static member ShareColor(fig: Figure) = Chart.shareColor fig
+
+    [<Extension>]
+    static member WithColorOutside(fig: Figure, outside: Outside) = Chart.withColorOutside outside fig
+
+    [<Extension>]
+    static member WithColorExtend(fig: Figure, extend: ColorExtend) = Chart.withColorExtend extend fig
+
+    [<Extension>]
+    static member WithColorbar(fig: Figure, f: Func<ColorbarConfig, ColorbarConfig>) = Chart.withColorbar (fun c -> f.Invoke c) fig
 
     [<Extension>]
     static member SizeBy(fig: Figure, values: seq<float>, [<Optional; DefaultParameterValue(null: IUnit)>] unit: IUnit) =
@@ -518,6 +646,14 @@ type Category =
 
     static member Violin(keys: seq<'k>, values: seq<float>, [<Optional; DefaultParameterValue(null: IUnit)>] yUnit: IUnit) =
         Chart.Category.Violin(keys, values, yUnit)
+
+    /// Grouped bars: a bar per (key, group), the groups side by side in the key's band.
+    static member BarsBy(keys: seq<'k>, groups: seq<'g>, values: seq<float>, [<Optional; DefaultParameterValue(null: IUnit)>] yUnit: IUnit) =
+        Chart.Category.BarsBy(keys, groups, values, yUnit)
+
+    /// Stacked bars: a bar per key, its groups' parts on top of each other.
+    static member StackedBy(keys: seq<'k>, groups: seq<'g>, values: seq<float>, [<Optional; DefaultParameterValue(null: IUnit)>] yUnit: IUnit) =
+        Chart.Category.StackedBy(keys, groups, values, yUnit)
 
     /// One bar per key, as tall as the number of rows with that key.
     static member Count(keys: seq<'k>) = Chart.Category.count keys

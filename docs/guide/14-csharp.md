@@ -102,6 +102,26 @@ Console.WriteLine(g.Budget().Text());
 Console.WriteLine(g.Expanded(0.95).Report());  // (9.823 ± 0.041) m·s⁻² (k = 2.23, 95 %, ν = 10)
 ```
 
+§3's grouped bars, the last group hatched and edged, each bar's value written by it:
+
+```csharp
+string[] material = { "Si", "Si", "Ge", "Ge", "GaAs", "GaAs" };
+string[] temperature = { "300 K", "77 K", "300 K", "77 K", "300 K", "77 K" };
+double[] gap = { 1.12, 1.17, 0.66, 0.74, 1.42, 1.51 };
+
+var gaps = Category.BarsBy(material, temperature, gap, yUnit: Units.Electronvolt)
+    .WithHatch(Hatch.Of(HatchPattern.Diagonal))
+    .WithEdge(Palette.black, 0.8)
+    .AddBarLabels(TickFormat.NewFormatFixed(2))
+    .WithTitle("Band gaps");
+
+gaps.Save(SvgRenderer.Render, "gaps.svg", 720, 400);
+```
+
+The colour axis takes the x axis's spellings, `WithColorLog()`, `WithColorTicksAt(…)`,
+`WithColorCentre(0.0, Units.Kelvin)`, `WithColorbarBelow()`, and `ShareColor()` gives a composed
+figure one colour scale.
+
 The arithmetic is `Uncertain`'s own operators, and `Uncertain.Sqrt` and the rest its own static
 methods. A sum of metres and seconds throws, where F# would not compile it. `Uncertainty` also
 holds the fits, the Monte Carlo check and the charts, and `UncertainConstants` the measured

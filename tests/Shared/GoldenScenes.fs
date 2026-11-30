@@ -1,4 +1,4 @@
-/// The definitions behind the 28 SVG golden baselines, shared by the .NET suite and the Fable
+/// The definitions behind the SVG golden baselines, shared by the .NET suite and the Fable
 /// project in `tests/Marey.Fable`, so that "the same compiler under Node" is checked
 /// against the same scenes and figures rather than a copy of them.
 ///
@@ -1301,6 +1301,101 @@ module Fields =
         |> Chart.withYLabel "y"
         |> Chart.withTitle "Two line charges"
 
+/// Colour and categories: the colour axis, its norms and its bar, bins, the marker shapes, edges
+/// and hatching, grouped and stacked bars, and contour labels.
+module ColourAndCategories =
+
+    let surface: Extent<px> = { Width = 560.0<px>; Height = 340.0<px> }
+
+    let private grid (f: float -> float -> float) =
+        let xs = Grid.linear -1.0<m> 1.0<m> 41
+        ScalarGrid.sample xs xs (fun x y -> f (float x) (float y) * 1.0<K>)
+
+    /// Two charge densities over decades of both signs: a symlog norm, one bar for both panels.
+    let norms =
+        let blob (s: float) (x: float) (y: float) =
+            1000.0 * exp (-((x + 0.35) ** 2.0 + y * y) / (0.02 * s)) - 1000.0 * exp (-((x - 0.35) ** 2.0 + y * y) / 0.02)
+
+        let panel (title: string) (s: float) =
+            Field.heatmapWith Palette.redBlue false U.metre U.metre U.kelvin (grid (blob s))
+            |> Chart.withColorSymlog 10.0 1.0
+            |> Chart.withEqualAspect
+            |> Chart.withPanelTitle title
+
+        panel "even" 1.0 |> Chart.beside (panel "wide" 3.0) |> Chart.shareAxes |> Chart.shareColor
+
+    /// A diverging ramp centred on zero over an uneven domain, its bar below, clipped at the top.
+    let centre =
+        Field.heatmapWith Palette.coolWarm false U.metre U.metre U.kelvin (grid (fun x y -> 3.0 * x + y - 0.5))
+        |> Chart.withColorDomain U.kelvin -1.5<K> 2.5<K>
+        |> Chart.withColorCentre U.kelvin 0.0<K>
+        |> Chart.withColorbarBelow
+        |> Chart.withColorbarLength 0.8
+
+    /// Bands and binned station markers on one panel: one bar of six equal bins.
+    let bins =
+        // Arithmetic only, no `exp`: .NET and JavaScript round transcendental functions in their
+        // own ways, and a band's edge would move by a last bit between them.
+        let g = grid (fun x y -> 25.0 / (1.0 + 1.5 * (x * x + y * y)) * (1.0 + 0.6 * x))
+        let edges = [| 0.0<K>; 1.0<K>; 2.0<K>; 5.0<K>; 10.0<K>; 20.0<K>; 50.0<K> |]
+        let sx = [| -0.8<m>; -0.3<m>; 0.1<m>; 0.5<m>; 0.8<m> |]
+        let sy = [| 0.6<m>; -0.5<m>; 0.2<m>; -0.7<m>; 0.4<m> |]
+        let rain = [| 3.0<K>; 12.0<K>; 31.0<K>; 6.0<K>; 15.0<K> |]
+
+        Field.bandsWith Theme.initial.Sequential edges U.metre U.metre U.kelvin g
+        |> Chart.addScatterIn U.metre U.metre sx sy
+        |> Chart.colorByIn U.kelvin rain
+        |> Chart.withColorBins U.kelvin edges
+        |> Chart.withEdge (Color.rgb 0.0 0.0 0.0) 0.8<px>
+
+    /// All fourteen marker shapes: filled, hollow and edged.
+    let markers =
+        let shapes =
+            [| MarkCircle; MarkSquare; MarkDiamond; MarkTriangleUp; MarkTriangleDown; MarkCross; MarkPlus
+               MarkStar; MarkPentagon; MarkHexagon; MarkTriangleLeft; MarkTriangleRight; MarkVLine; MarkHLine |]
+
+        let row (y: float) (style: Figure -> Figure) (shape: int) (fig: Figure) =
+            fig
+            |> Chart.addScatterIn U.second U.metre [| float shape * 1.0<s> |] [| y * 1.0<m> |]
+            |> Chart.withMarker shapes.[shape]
+            |> Chart.withStyle (Geom.withMarkerSize 12.0<px>)
+            |> style
+
+        let first = Chart.scatterIn U.second U.metre [| 0.0<s> |] [| 2.0<m> |] |> Chart.withMarker MarkCircle |> Chart.withStyle (Geom.withMarkerSize 12.0<px>)
+
+        [ 1 .. shapes.Length - 1 ]
+        |> List.fold (fun f i -> row 2.0 id i f) first
+        |> fun f -> [ 0 .. shapes.Length - 1 ] |> List.fold (fun f i -> row 1.0 Chart.withHollow i f) f
+        |> fun f -> [ 0 .. shapes.Length - 1 ] |> List.fold (fun f i -> row 0.0 (Chart.withEdge (Color.rgb 0.0 0.0 0.0) 1.0<px>) i f) f
+        |> Chart.withYDomain -0.6 2.6
+
+    /// Grouped bars with error bars and hatching, beside stacked horizontal bars with labels.
+    let bars =
+        let keys = [| "Si"; "Si"; "Ge"; "Ge"; "GaAs"; "GaAs" |]
+        let groups = [| "300 K"; "77 K"; "300 K"; "77 K"; "300 K"; "77 K" |]
+        let gaps = [| 1.12<J>; 1.17<J>; 0.66<J>; 0.74<J>; 1.42<J>; 1.51<J> |]
+
+        let grouped =
+            Chart.Category.barsByIn U.joule keys groups gaps
+            |> Chart.withHatch (Hatch.ofPattern HatchPattern.Diagonal)
+            |> Chart.Category.addErrorbarsByIn U.joule keys groups gaps (gaps |> Array.map (fun g -> g * 0.04))
+            |> Chart.withLegend LegendTopLeft
+
+        let stacked =
+            Chart.Category.stackedByIn U.joule [| "a"; "a"; "b"; "b" |] [| "kinetic"; "potential"; "kinetic"; "potential" |] [| 2.0<J>; 1.0<J>; 1.5<J>; 2.5<J> |]
+            |> Chart.horizontal
+
+        grouped |> Chart.beside stacked
+
+    /// Contour lines labelled in millimetres over a heatmap.
+    let contourLabels =
+        let xs = Grid.linear -1.0<m> 1.0<m> 41
+        // Arithmetic only, for the reason `bins` gives.
+        let g = ScalarGrid.sample xs xs (fun x y -> 0.03 / (1.0 + (float x * float x + float y * float y) / 0.3) * (1.0 + 0.3 * float x) * 1.0<m>)
+
+        Field.heatmap U.metre U.metre U.metre g
+        |> Chart.overlay (Field.contoursAt [ 0.005<m>; 0.01<m>; 0.02<m> ] U.metre U.metre g |> Field.withContourLabels U.metre)
+
 /// Time axes, and the logit and asinh scales. No figure here uses a named zone or the machine's
 /// own: their offsets come from the machine's tz data, and these are compared byte for byte under
 /// Node, where the process's zone is set to differ from every one of them.
@@ -1475,6 +1570,12 @@ let scenesWith (m: ITextMeasurer) : (string * Extent<px> * Node) list =
         fig "figure-secondary" secondarySurface secondaryFigure
         fig "figure-aspect" aspectSurface aspectFigure
         fig "figure-inset" insetSurface insetFigure
+        fig "figure-color-norms" ColourAndCategories.surface ColourAndCategories.norms
+        fig "figure-color-centre" ColourAndCategories.surface ColourAndCategories.centre
+        fig "figure-color-bins" ColourAndCategories.surface ColourAndCategories.bins
+        fig "figure-markers" ColourAndCategories.surface ColourAndCategories.markers
+        fig "figure-bars" ColourAndCategories.surface ColourAndCategories.bars
+        fig "figure-contour-labels" ColourAndCategories.surface ColourAndCategories.contourLabels
         fig "figure-time-days" Time.surface Time.daysFigure
         fig "figure-time-offset" Time.surface Time.offsetFigure
         fig "figure-time-years" Time.yearsSurface Time.yearsFigure
@@ -1513,6 +1614,12 @@ let svg: (string * (unit -> string)) list =
         "figure-secondary", figureAt secondarySurface secondaryFigure
         "figure-aspect", figureAt aspectSurface aspectFigure
         "figure-inset", figureAt insetSurface insetFigure
+        "figure-color-norms", figureAt ColourAndCategories.surface ColourAndCategories.norms
+        "figure-color-centre", figureAt ColourAndCategories.surface ColourAndCategories.centre
+        "figure-color-bins", figureAt ColourAndCategories.surface ColourAndCategories.bins
+        "figure-markers", figureAt ColourAndCategories.surface ColourAndCategories.markers
+        "figure-bars", figureAt ColourAndCategories.surface ColourAndCategories.bars
+        "figure-contour-labels", figureAt ColourAndCategories.surface ColourAndCategories.contourLabels
         "figure-time-days", figureAt Time.surface Time.daysFigure
         "figure-time-offset", figureAt Time.surface Time.offsetFigure
         "figure-time-years", figureAt Time.yearsSurface Time.yearsFigure

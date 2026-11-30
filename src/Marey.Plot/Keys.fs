@@ -60,6 +60,9 @@ module Keys =
     /// The legend a figure shares among its panels.
     let figureLegend = child figure "legend"
 
+    /// The bar a colour share group draws once, beside its panels: `colorbar-<group>`.
+    let figureColorbar (group: string) = child figure group
+
     /// A panel, by its grid position. Not by its index in `Figure.Panels`: a panel's identity is
     /// where it sits, and `Chart.facet` may add or reorder the array without moving any panel.
     let panel (row: int) (col: int) =

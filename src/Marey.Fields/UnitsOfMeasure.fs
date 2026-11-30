@@ -30,6 +30,11 @@ module Field =
         : Figure =
         Marey.Field.heatmap ux uy uv g
 
+    /// **Label the last layer's contour lines** with their levels in `uv`, in the prefix an axis
+    /// over the levels would take (`5 mm`, `20 mm`), each on its line's straightest stretch, the
+    /// line cut under it.
+    let withContourLabels (uv: U<'v>) (fig: Figure) : Figure = Marey.Chart.withContourLabelsIn (uv :> IUnit) fig
+
     /// Contour lines at stated levels, in the theme's foreground colour.
     let contoursAt<[<Measure>] 'x, [<Measure>] 'y, [<Measure>] 'v>
         (levels: seq<float<'v>>)
@@ -190,6 +195,9 @@ module Field =
         Marey.Field.licBy ux uy uv g
 
     // ---- The shadows -------------------------------------------------------------------------
+
+    [<Obsolete("Marey.UnitsOfMeasure is open, so this takes the values' witness: Field.withContourLabels. Field.WithContourLabels(…) is the unit-optional spelling, for code that does not open this namespace.", true)>]
+    let WithContourLabels (_: obj) : Figure = invalidOp "Marey: unreachable — an error-obsolete shadow."
 
     [<Obsolete("Marey.UnitsOfMeasure is open, so this takes a witness per unit: Field.heatmapWith. Field.HeatmapWith(…) is the unit-optional spelling, for code that does not open this namespace.", true)>]
     let HeatmapWith (_: obj) : Figure = invalidOp "Marey: unreachable — an error-obsolete shadow."

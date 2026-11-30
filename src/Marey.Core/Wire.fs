@@ -220,9 +220,11 @@ type TextTable(entries: (FontSpec * string * TextMetrics)[]) =
 [<RequireQualifiedAccess>]
 module Wire =
 
-    /// The format version this build writes, and the newest it reads.
+    /// The newest format version this build reads, and the one it writes for a scene that needs
+    /// it. Version 2 added the marker shapes from the star on (bytes 7 to 13); a scene without
+    /// them is still written as version 1, byte for byte what it was.
     [<Literal>]
-    let Version = 1
+    let Version = 2
 
     let private magic = [| 0x4Duy; 0x52uy; 0x59uy; 0x53uy |] // "MRYS"
 
@@ -333,6 +335,13 @@ module Wire =
         | MarkTriangleDown -> 4uy
         | MarkCross -> 5uy
         | MarkPlus -> 6uy
+        | MarkStar -> 7uy
+        | MarkPentagon -> 8uy
+        | MarkHexagon -> 9uy
+        | MarkTriangleLeft -> 10uy
+        | MarkTriangleRight -> 11uy
+        | MarkVLine -> 12uy
+        | MarkHLine -> 13uy
 
     let private role (w: WireWriter) (r: SemanticRole) =
         match r with
@@ -471,9 +480,36 @@ module Wire =
         Seq.iter walk roots
         found.ToArray()
 
-    let private header (w: WireWriter) (body: int) (measured: (FontSpec * string * TextMetrics)[]) =
+    /// The version a scene needs: 2 when a marker batch uses a shape from the star on, 1
+    /// otherwise, so a scene version 1 could carry is written as version 1 carried it.
+    let private versionFor (roots: Node seq) =
+        let rec needs (n: Node) =
+            match n with
+            | Markers b ->
+                match b.Shape with
+                | MarkCircle
+                | MarkSquare
+                | MarkDiamond
+                | MarkTriangleUp
+                | MarkTriangleDown
+                | MarkCross
+                | MarkPlus -> false
+                | _ -> true
+            | Group cs -> Array.exists needs cs
+            | Transform(_, c)
+            | Clip(_, c)
+            | Opacity(_, c)
+            | Keyed(_, c)
+            | Annotated(_, c) -> needs c
+            | Path _
+            | Text _
+            | Raster _ -> false
+
+        if Seq.exists needs roots then 2 else 1
+
+    let private header (w: WireWriter) (version: int) (body: int) (measured: (FontSpec * string * TextMetrics)[]) =
         w.Bytes magic
-        w.U16 Version
+        w.U16 version
         w.U16 body
 
         if measured.Length = 0 then
@@ -505,13 +541,19 @@ module Wire =
 
     let private sceneBytes (measured: (FontSpec * string * TextMetrics)[]) (n: Node) =
         let w = WireWriter()
-        header w BodyScene measured
+        header w (versionFor [ n ]) BodyScene measured
         node w n
         w.ToArray()
 
     let private patchBytes (measured: (FontSpec * string * TextMetrics)[]) (p: Patch) =
         let w = WireWriter()
-        header w BodyPatch measured
+
+        let roots =
+            match p with
+            | Replace parts -> parts |> Array.map snd
+            | Whole n -> [| n |]
+
+        header w (versionFor roots) BodyPatch measured
 
         match p with
         | Replace parts ->
@@ -645,6 +687,13 @@ module Wire =
         | 4uy -> MarkTriangleDown
         | 5uy -> MarkCross
         | 6uy -> MarkPlus
+        | 7uy -> MarkStar
+        | 8uy -> MarkPentagon
+        | 9uy -> MarkHexagon
+        | 10uy -> MarkTriangleLeft
+        | 11uy -> MarkTriangleRight
+        | 12uy -> MarkVLine
+        | 13uy -> MarkHLine
         | b -> raise (WireError(sprintf "a marker shape of %d" b))
 
     let private readRole (r: WireReader) : SemanticRole =

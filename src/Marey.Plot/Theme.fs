@@ -28,6 +28,58 @@ type TickDirection =
     /// Across the spine, both ways.
     | TickInOut
 
+/// **The lines a hatch draws**: matplotlib's `hatch` strings `/`, `\`, `x`, `-`, `|` and `.`.
+///
+/// **An open union**: a minor release may add a case, for a new pattern, so a `match` over it
+/// keeps a wildcard case.
+[<RequireQualifiedAccess>]
+type HatchPattern =
+    /// Lines rising to the right, at 45 degrees on the page.
+    | Diagonal
+    /// Lines falling to the right.
+    | BackDiagonal
+    /// Both diagonals.
+    | Cross
+    | Horizontal
+    | Vertical
+    /// A square grid of dots.
+    | Dots
+
+/// **A hatch**: its pattern, the distance between its lines and their width, both in device
+/// pixels so a printed density is stated rather than inferred, and their colour (`None` takes the
+/// mark's edge, or a darker shade of its fill).
+[<NoComparison>]
+type Hatch =
+    { Pattern: HatchPattern
+      Spacing: float<px>
+      Width: float<px>
+      Color: Color option }
+
+    /// A pattern at 6 px between lines 0.75 px wide, in the mark's own colours: `Hatch.Of`
+    /// from C#, `Hatch.ofPattern` from F#.
+    static member Of(pattern: HatchPattern) : Hatch =
+        { Pattern = pattern
+          Spacing = 6.0<px>
+          Width = 0.75<px>
+          Color = None }
+
+/// Hatches.
+[<RequireQualifiedAccess>]
+module Hatch =
+
+    /// A pattern at 6 px between lines 0.75 px wide, in the mark's own colours.
+    let ofPattern (pattern: HatchPattern) : Hatch = Hatch.Of pattern
+
+    /// The cycle `hatchByKey` takes when the theme names none: each pattern once.
+    let cycle: Hatch[] =
+        [| HatchPattern.Diagonal
+           HatchPattern.BackDiagonal
+           HatchPattern.Cross
+           HatchPattern.Horizontal
+           HatchPattern.Vertical
+           HatchPattern.Dots |]
+        |> Array.map ofPattern
+
 /// Everything a figure's look depends on: fonts, colours, palettes, strokes, tick and grid
 /// conventions, spacing, and how units are written.
 [<NoComparison>]
@@ -117,6 +169,9 @@ type Theme =
       /// that makes a scatter readable in greyscale and under CVD — which is the whole reason
       /// `MarkerBatch` has a shape field.
       MarkerShapes: MarkerShape[]
+      /// Hatches, cycled by `Chart.hatchByKey` alongside `Categorical`. Empty in every built-in
+      /// theme, which then cycles `Hatch.cycle`; a theme for greyscale print may name its own.
+      Hatches: Hatch[]
 
       // ---- Ticks ---------------------------------------------------------
       TickDirection: TickDirection
@@ -236,6 +291,7 @@ module Theme =
           FillOpacity = 0.25
           TickCount = Axis.DefaultTickCount
           MarkerShapes = defaultShapes
+          Hatches = [||]
 
           // The physics-journal convention: a framed box, ticks inside on all four sides,
           // minor ticks between them.

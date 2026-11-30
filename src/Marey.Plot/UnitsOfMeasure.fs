@@ -74,6 +74,20 @@ module Chart =
     let area (x: Q<'ux>) (y: Q<'uy>) : Figure =
         areaIn x.Unit y.Unit x y
 
+    /// **Stacked areas** (matplotlib's `stackplot`): each named series filled on the ones before
+    /// it, one layer and one legend entry each, the legend top-down.
+    let stackAreaIn (ux: U<'ux>) (uy: U<'uy>) (x: seq<float<'ux>>) (series: seq<string * seq<float<'uy>>>) : Figure =
+        Marey.Chart.stackArea ux uy (Array.ofSeq x) (series |> Seq.map (fun (n, ys) -> n, Array.ofSeq ys) |> Array.ofSeq)
+
+    /// `stackAreaIn` with the witnesses the series carry.
+    let stackArea (x: Q<'ux>) (series: seq<string * Q<'uy>>) : Figure =
+        let series = Array.ofSeq series
+
+        if series.Length = 0 then
+            invalidArg "series" "Marey: a stacked area needs at least one series."
+
+        stackAreaIn x.Unit (snd series.[0]).Unit x (series |> Array.map (fun (n, q) -> n, q :> seq<float<'uy>>))
+
 
     /// Bars from zero — see `withZero`. The y domain is the data's, widened to reach the
     /// baseline the marks are measured from.
@@ -612,6 +626,34 @@ module Chart =
     let withYTicksNamed (u: U<'u>) (ticks: seq<float<'u> * string>) (fig: Figure) : Figure =
         Marey.Chart.withYTickSpec (TicksNamed(Array.ofSeq ticks |> Array.map (fun (v, n) -> float v, n))) (erased u) fig
 
+    /// A tick at every multiple of `step` on the last panel's colorbar, checked against the
+    /// colour channel's unit at the call and converted when it is another unit of its dimension:
+    /// `withColorTicksEvery U.degreeCelsius 5.0<degC>` on a kelvin channel.
+    let withColorTicksEvery (u: U<'u>) (step: float<'u>) (fig: Figure) : Figure =
+        Marey.Chart.withColorTickSpec (TicksEvery(float step)) (erased u) fig
+
+    /// Ticks at these values on the colorbar, checked against the channel's unit.
+    let withColorTicksAt (u: U<'u>) (values: seq<float<'u>>) (fig: Figure) : Figure =
+        Marey.Chart.withColorTickSpec (TicksAt(Array.ofSeq values |> Array.map float)) (erased u) fig
+
+    /// Ticks at these values on the colorbar, each with its own label: `-π`, `0`, `π`.
+    let withColorTicksNamed (u: U<'u>) (ticks: seq<float<'u> * string>) (fig: Figure) : Figure =
+        Marey.Chart.withColorTickSpec (TicksNamed(Array.ofSeq ticks |> Array.map (fun (v, n) -> float v, n))) (erased u) fig
+
+    /// The value the last layer's colour ramp puts its middle at, checked against the channel's
+    /// unit and converted into it: `withColorCentre U.degreeCelsius 0.0<degC>` on a kelvin channel.
+    let withColorCentre (u: U<'u>) (at: float<'u>) (fig: Figure) : Figure =
+        Marey.Chart.withColorCentreIn (u :> IUnit) (float at) fig
+
+    /// Bins at stated edges on the last layer's colour channel, checked against its unit and
+    /// converted into it. See `Marey.Chart.withColorBins`.
+    let withColorBins (u: U<'u>) (edges: seq<float<'u>>) (fig: Figure) : Figure =
+        Marey.Chart.withColorBinsIn (u :> IUnit) (edges |> Seq.map float |> Array.ofSeq) None fig
+
+    /// Bins at stated edges, each in a colour given: one fewer colour than edges.
+    let withColorBinsColored (u: U<'u>) (edges: seq<float<'u>>) (colors: seq<Color>) (fig: Figure) : Figure =
+        Marey.Chart.withColorBinsIn (u :> IUnit) (edges |> Seq.map float |> Array.ofSeq) (Some(Array.ofSeq colors)) fig
+
     /// The linear width of an asinh axis, stated in `u` and read in the numbers of the axis
     /// `pick` names on the last panel: checked against its dimension, converted when it is
     /// another unit of it.
@@ -674,6 +716,9 @@ module Chart =
 
     [<Obsolete("Marey.UnitsOfMeasure is open, so a chart takes a witness per axis: Chart.area. Chart.Area(…) is the unit-optional spelling, for code that does not open this namespace.", true)>]
     let Area (_: obj) : Figure = invalidOp "Marey: unreachable — an error-obsolete shadow."
+
+    [<Obsolete("Marey.UnitsOfMeasure is open, so a chart takes a witness per axis: Chart.stackArea. Chart.StackArea(…) is the unit-optional spelling, for code that does not open this namespace.", true)>]
+    let StackArea (_: obj) : Figure = invalidOp "Marey: unreachable — an error-obsolete shadow."
 
     [<Obsolete("Marey.UnitsOfMeasure is open, so a chart takes a witness per axis: Chart.bar. Chart.Bar(…) is the unit-optional spelling, for code that does not open this namespace.", true)>]
     let Bar (_: obj) : Figure = invalidOp "Marey: unreachable — an error-obsolete shadow."
@@ -744,6 +789,21 @@ module Chart =
     [<Obsolete("Marey.UnitsOfMeasure is open, so a chart takes a witness per axis: Chart.withColorDomain. Chart.WithColorDomain(…) is the unit-optional spelling, for code that does not open this namespace.", true)>]
     let WithColorDomain (_: obj) : Figure = invalidOp "Marey: unreachable — an error-obsolete shadow."
 
+    [<Obsolete("Marey.UnitsOfMeasure is open, so colour bins take a witness: Chart.withColorBins. Chart.WithColorBins(…) is the unit-optional spelling, for code that does not open this namespace.", true)>]
+    let WithColorBins (_: obj) : Figure = invalidOp "Marey: unreachable — an error-obsolete shadow."
+
+    [<Obsolete("Marey.UnitsOfMeasure is open, so a colour centre takes a witness: Chart.withColorCentre. Chart.WithColorCentre(…) is the unit-optional spelling, for code that does not open this namespace.", true)>]
+    let WithColorCentre (_: obj) : Figure = invalidOp "Marey: unreachable — an error-obsolete shadow."
+
+    [<Obsolete("Marey.UnitsOfMeasure is open, so the colour ticks take a witness: Chart.withColorTicksEvery. Chart.WithColorTicksEvery(…) is the unit-optional spelling, for code that does not open this namespace.", true)>]
+    let WithColorTicksEvery (_: obj) : Figure = invalidOp "Marey: unreachable — an error-obsolete shadow."
+
+    [<Obsolete("Marey.UnitsOfMeasure is open, so the colour ticks take a witness: Chart.withColorTicksAt. Chart.WithColorTicksAt(…) is the unit-optional spelling, for code that does not open this namespace.", true)>]
+    let WithColorTicksAt (_: obj) : Figure = invalidOp "Marey: unreachable — an error-obsolete shadow."
+
+    [<Obsolete("Marey.UnitsOfMeasure is open, so the colour ticks take a witness: Chart.withColorTicksNamed. Chart.WithColorTicksNamed(…) is the unit-optional spelling, for code that does not open this namespace.", true)>]
+    let WithColorTicksNamed (_: obj) : Figure = invalidOp "Marey: unreachable — an error-obsolete shadow."
+
     [<Obsolete("Marey.UnitsOfMeasure is open, so a chart takes a witness per axis: Chart.sizeBy. Chart.SizeBy(…) is the unit-optional spelling, for code that does not open this namespace.", true)>]
     let SizeBy (_: obj) : Figure = invalidOp "Marey: unreachable — an error-obsolete shadow."
 
@@ -771,6 +831,28 @@ module Chart =
         /// `barIn` with the witnesses the series carry.
         let bar (keys: seq<'k>) (values: Q<'uy>) : Figure =
             barIn values.Unit keys values
+
+        /// **Grouped bars**: a bar per (key, group), the groups side by side in the key's band,
+        /// one layer and one legend entry per group. A (key, group) with no row leaves its slot empty.
+        let barsByIn (uy: U<'uy>) (keys: seq<'k>) (groups: seq<'g>) (values: seq<float<'uy>>) : Figure =
+            Marey.Chart.Category.barsBy uy (Array.ofSeq keys) (Array.ofSeq groups) (Array.ofSeq values)
+
+        /// `barsByIn` with the witness the values carry.
+        let barsBy (keys: seq<'k>) (groups: seq<'g>) (values: Q<'uy>) : Figure =
+            barsByIn values.Unit keys groups values
+
+        /// **Stacked bars**: a bar per key, its groups' parts on top of each other in group
+        /// order, negative parts down from zero. The legend lists the groups top-down.
+        let stackedByIn (uy: U<'uy>) (keys: seq<'k>) (groups: seq<'g>) (values: seq<float<'uy>>) : Figure =
+            Marey.Chart.Category.stackedBy uy (Array.ofSeq keys) (Array.ofSeq groups) (Array.ofSeq values)
+
+        /// `stackedByIn` with the witness the values carry.
+        let stackedBy (keys: seq<'k>) (groups: seq<'g>) (values: Q<'uy>) : Figure =
+            stackedByIn values.Unit keys groups values
+
+        /// Error bars on grouped bars, `values ± errors` at the bars' slots.
+        let addErrorbarsByIn (uy: U<'uy>) (keys: seq<'k>) (groups: seq<'g>) (values: seq<float<'uy>>) (errors: seq<float<'uy>>) (fig: Figure) : Figure =
+            Marey.Chart.Category.addErrorbarsBy uy (Array.ofSeq keys) (Array.ofSeq groups) (Array.ofSeq values) (Array.ofSeq errors) fig
 
 
         /// The same axis with points instead of bars — a dot plot, and the shape a categorical
@@ -827,6 +909,15 @@ module Chart =
 
         [<Obsolete("Marey.UnitsOfMeasure is open, so a categorical chart takes the values' witness: Chart.Category.bar. Chart.Category.Bar(…) is the unit-optional spelling, for code that does not open this namespace.", true)>]
         let Bar (_: obj) : Figure = invalidOp "Marey: unreachable — an error-obsolete shadow."
+
+        [<Obsolete("Marey.UnitsOfMeasure is open, so the values take a witness: Chart.Category.barsBy. Chart.Category.BarsBy(…) is the unit-optional spelling, for code that does not open this namespace.", true)>]
+        let BarsBy (_: obj) : Figure = invalidOp "Marey: unreachable — an error-obsolete shadow."
+
+        [<Obsolete("Marey.UnitsOfMeasure is open, so the values take a witness: Chart.Category.stackedBy. Chart.Category.StackedBy(…) is the unit-optional spelling, for code that does not open this namespace.", true)>]
+        let StackedBy (_: obj) : Figure = invalidOp "Marey: unreachable — an error-obsolete shadow."
+
+        [<Obsolete("Marey.UnitsOfMeasure is open, so the values take a witness: Chart.Category.addErrorbarsByIn. Chart.Category.AddErrorbarsBy(…) is the unit-optional spelling, for code that does not open this namespace.", true)>]
+        let AddErrorbarsBy (_: obj) : Figure = invalidOp "Marey: unreachable — an error-obsolete shadow."
 
         [<Obsolete("Marey.UnitsOfMeasure is open, so a categorical chart takes the values' witness: Chart.Category.scatter. Chart.Category.Scatter(…) is the unit-optional spelling, for code that does not open this namespace.", true)>]
         let Scatter (_: obj) : Figure = invalidOp "Marey: unreachable — an error-obsolete shadow."

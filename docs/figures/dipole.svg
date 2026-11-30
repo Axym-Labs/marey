@@ -61,7 +61,7 @@
           </g>
         </g>
         <g id="figure_panel-0-0_colorbar">
-          <g role="graphics-object" data-marey-role="other:colorbar" aria-label="φ [V]" data-title="φ [V]" data-unit="V" data-steps="256">
+          <g role="graphics-object" data-marey-role="other:colorbar" aria-label="φ [V]" data-title="φ [V]" data-unit="V" data-steps="256" data-extend="both">
             <path d="M652.999 456.998L664.999 456.998L664.999 455.032L652.999 455.032Z" fill="#025da3"/>
             <path d="M652.999 455.541L664.999 455.541L664.999 453.575L652.999 453.575Z" fill="#065ea4"/>
             <path d="M652.999 454.085L664.999 454.085L664.999 452.119L652.999 452.119Z" fill="#0960a4"/>
@@ -318,6 +318,8 @@
             <path d="M652.999 88.521L664.999 88.521L664.999 86.555L652.999 86.555Z" fill="#9a3832"/>
             <path d="M652.999 87.065L664.999 87.065L664.999 85.099L652.999 85.099Z" fill="#9a3730"/>
             <path d="M652.999 85.609L664.999 85.609L664.999 84.152L652.999 84.152Z" fill="#99352f"/>
+            <path d="M652.999 456.998L664.999 456.998L658.999 468.998Z" fill="#025da3" stroke="#39414d" stroke-width="0.9"/>
+            <path d="M652.999 84.152L664.999 84.152L658.999 72.152Z" fill="#99352f" stroke="#39414d" stroke-width="0.9"/>
             <path d="M652.999 456.998L664.999 456.998L664.999 84.152L652.999 84.152Z" fill="none" stroke="#39414d" stroke-width="0.9"/>
             <g role="graphics-object" data-marey-role="axis" aria-label="φ [V]" data-side="right" data-unit="V" data-prefix="" data-ticks="5" data-tick-rule="all">
               <path d="M664.999 456.998L667.999 456.998M664.999 363.786L667.999 363.786M664.999 270.575L667.999 270.575M664.999 177.364L667.999 177.364M664.999 84.152L667.999 84.152" fill="none" stroke="#39414d" stroke-width="0.9"/>

@@ -208,6 +208,7 @@ module Erase =
                         // and a wide axis is written in powers of ten.
                         let lo, hi = s.Domain
                         Ticks.logLabels (float lo, float hi) (vs |> Array.map float)
+                    | ScaleKind.Symlog _ -> Ticks.symlogLabels (vs |> Array.map float)
                     | ScaleKind.Time zone ->
                         let lo, hi = s.Domain
                         let level = Calendar.levelOf (Calendar.choose n (float hi - float lo))

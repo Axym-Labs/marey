@@ -347,6 +347,11 @@ type TikzBackend(?options: TikzOptions) =
                 let s2 = sqrt 0.5
 
                 poly (plusPoints |> Array.map (fun (x, y) -> ((x - y) * s2, (x + y) * s2)))
+            // The shapes from the star on, from Core's one table, which is y-down: TikZ's y is up.
+            | other ->
+                match MarkerOutline.points other size with
+                | Some pts -> poly (pts |> Array.map (fun (x, y) -> (x, -y)))
+                | None -> "(0bp,0bp) circle[radius=" + n r + "]"
 
         // The bare actions. Order matches the `Path` case (fill before draw) so a reviewer sees
         // the same convention throughout. A batch with neither a fill nor a stroke paints nothing,

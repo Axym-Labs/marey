@@ -366,11 +366,11 @@ module CaseCounts =
             cases
         )
 
-    /// The shape table each backend fills in once. Seven cases, and adding an eighth is a
-    /// change every backend has to make.
+    /// The shape table each backend fills in once. Fourteen cases, the seven from the star on
+    /// drawn from `MarkerOutline`, and adding a fifteenth is a change every backend has to make.
     [<Fact>]
-    let ``MarkerShape has exactly seven cases`` () =
-        Assert.Equal(7, (FSharpType.GetUnionCases typeof<MarkerShape>).Length)
+    let ``MarkerShape has exactly fourteen cases`` () =
+        Assert.Equal(14, (FSharpType.GetUnionCases typeof<MarkerShape>).Length)
 
     [<Fact>]
     let ``PathSeg has exactly four cases`` () =

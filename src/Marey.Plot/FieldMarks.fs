@@ -48,6 +48,10 @@ type FieldMark =
     /// rasterised at the plot area's resolution. Its brightness is the texture; its colour is the
     /// payload's `Values` through the layer's colour.
     | FieldLic of LicOptions
+    /// Iso-lines at the given values with a label on each line long enough to carry one, the
+    /// line cut under it (matplotlib's `clabel(inline=True)`). `labels.Texts` is one text per
+    /// level; an empty one leaves its level unlabelled.
+    | FieldContoursLabelled of levels: float[] * labels: ContourLabels
 
 /// What a line-integral convolution is computed with.
 and LicOptions =
@@ -58,6 +62,13 @@ and LicOptions =
       Oversample: int
       /// The noise texture's seed. The same seed, field and plot size draw the same image.
       Seed: uint64 }
+
+/// What a labelled contour mark writes: one text per level, unit included (`5 mm`), and the
+/// unit and format they were written from, so a later format can write them again.
+and ContourLabels =
+    { Texts: string[]
+      Unit: U<1>
+      Format: TickFormat }
 
 /// What one arrow length means: a round value of the magnitude and its label, prefix and
 /// unit included, both decided from the data when the layer is built, and the magnitude the
@@ -480,6 +491,270 @@ module internal FieldMarks =
                                | None -> stroke.Paint
 
                            yield Path(path, Some { stroke with Paint = paint }, None, NonZero) |]
+
+    // ---- Contour labels -----------------------------------------------------------------
+    //
+    // A label goes on the straightest stretch of a line long enough to carry it, rotated along
+    // the stretch and kept upright, clear of the plot's edge and of every label placed before
+    // it. Then every line is cut where it passes under a label's box, so no contour, of that
+    // level or another, is drawn through any label. All of it is arithmetic on the lines, in
+    // device px, with ties to the earliest stretch, so a figure labels itself the same on every
+    // machine.
+
+    /// The gap round a label's text, in px, that the line stops short of.
+    [<Literal>]
+    let LabelGap = 3.0
+
+    /// A placed label: its centre and direction in px (y down), its half length and half height
+    /// with the gap, its text and its colour.
+    type private Placed =
+        { Cx: float
+          Cy: float
+          Ux: float
+          Uy: float
+          HalfLength: float
+          HalfHeight: float
+          Text: string
+          Paint: Paint }
+
+    /// The parts of the segment a→b outside an oriented box, as parameters in [0, 1].
+    let private outsideOf (l: Placed) (ax: float, ay: float) (bx: float, by: float) : (float * float) list =
+        // The segment in the box's frame, along u and across it.
+        let toBox (x: float) (y: float) =
+            let dx, dy = x - l.Cx, y - l.Cy
+            dx * l.Ux + dy * l.Uy, -dx * l.Uy + dy * l.Ux
+
+        let pa, qa = toBox ax ay
+        let pb, qb = toBox bx by
+        let mutable t0 = 0.0
+        let mutable t1 = 1.0
+
+        // Liang–Barsky against |p| <= half length and |q| <= half height.
+        let clip (num: float) (den: float) =
+            if den = 0.0 then
+                num >= 0.0
+            else
+                let t = num / den
+
+                if den > 0.0 then
+                    if t < t1 then t1 <- t
+                else if t > t0 then
+                    t0 <- t
+
+                t0 <= t1
+
+        let inside =
+            clip (l.HalfLength - pa) (pb - pa)
+            && clip (l.HalfLength + pa) (-(pb - pa))
+            && clip (l.HalfHeight - qa) (qb - qa)
+            && clip (l.HalfHeight + qa) (-(qb - qa))
+
+        if not inside || t1 <= t0 then [ 0.0, 1.0 ]
+        else [ if t0 > 0.0 then yield 0.0, t0
+               if t1 < 1.0 then yield t1, 1.0 ]
+
+    /// A polyline cut out of every label's box: the runs left, each two points or more.
+    let private cutOut (labels: Placed list) (pts: (float * float)[]) : (float * float)[][] =
+        let runs = ResizeArray<(float * float)[]>()
+        let current = ResizeArray<float * float>()
+
+        let flush () =
+            if current.Count >= 2 then runs.Add(current.ToArray())
+            current.Clear()
+
+        for k in 0 .. pts.Length - 2 do
+            let a, b = pts.[k], pts.[k + 1]
+
+            // The parameter intervals of a→b outside every box, by cutting each kept interval
+            // with each box in turn.
+            let kept =
+                labels
+                |> List.fold
+                    (fun (spans: (float * float) list) l ->
+                        spans
+                        |> List.collect (fun (s0, s1) ->
+                            let at (t: float) = fst a + (fst b - fst a) * t, snd a + (snd b - snd a) * t
+                            outsideOf l (at s0) (at s1) |> List.map (fun (u0, u1) -> s0 + (s1 - s0) * u0, s0 + (s1 - s0) * u1)))
+                    [ 0.0, 1.0 ]
+                |> List.filter (fun (s0, s1) -> s1 - s0 > 1e-9)
+
+            let at (t: float) = fst a + (fst b - fst a) * t, snd a + (snd b - snd a) * t
+
+            for (s0, s1) in kept do
+                if s0 > 1e-9 || current.Count = 0 then
+                    flush ()
+                    current.Add(at s0)
+
+                current.Add(at s1)
+
+            if kept.IsEmpty || snd (List.last kept) < 1.0 - 1e-9 then flush ()
+
+        flush ()
+        runs.ToArray()
+
+    /// Contour lines with their labels, the lines cut under them.
+    let contoursLabelled
+        (mapPt: Vec2<nd> -> Vec2<nd>)
+        (measurer: ITextMeasurer)
+        (plotSize: Extent<px>)
+        (stroke: Stroke)
+        (font: FontSpec)
+        (colourOf: float -> Color option)
+        (levels: float[])
+        (labels: ContourLabels)
+        (f: FieldPayload<nd>)
+        : Node =
+        match plane f with
+        | None -> Scene.empty
+        | Some p ->
+            let w, h = float plotSize.Width, float plotSize.Height
+            let toPx (v: Vec2<nd>) = float v.X * w, (1.0 - float v.Y) * h
+            let toNd (x: float, y: float) : Vec2<nd> = { X = x / w * 1.0<nd>; Y = (1.0 - y / h) * 1.0<nd> }
+
+            let paintOf (level: float) =
+                match colourOf level with
+                | Some c -> Solid c
+                | None -> stroke.Paint
+
+            // Each level's lines in px, a closed one with its first point again at the end.
+            let lines =
+                levels
+                |> Array.map (fun level ->
+                    let points, segs = segments p level false
+
+                    chains points segs
+                    |> Array.choose (fun (pts, closed) ->
+                        if pts.Length < 2 then
+                            None
+                        else
+                            let px = pts |> Array.map (mapPt >> toPx)
+                            Some(if closed then Array.append px [| px.[0] |] else px)))
+
+            let placed = ResizeArray<Placed>()
+
+            for i in 0 .. levels.Length - 1 do
+                let text = if i < labels.Texts.Length then labels.Texts.[i] else ""
+
+                if text <> "" then
+                    let m = measurer.Measure font text
+                    let halfLength = float m.Advance / 2.0 + LabelGap
+                    let halfHeight = float (m.Ascent + m.Descent) / 2.0 + LabelGap / 2.0
+                    let need = 2.0 * halfLength
+
+                    for pts in lines.[i] do
+                        // Arc length at each vertex, and the turn there.
+                        let n = pts.Length
+                        let along = Array.zeroCreate n
+
+                        for k in 1 .. n - 1 do
+                            let dx, dy = fst pts.[k] - fst pts.[k - 1], snd pts.[k] - snd pts.[k - 1]
+                            along.[k] <- along.[k - 1] + sqrt (dx * dx + dy * dy)
+
+                        let total = along.[n - 1]
+
+                        if total >= 1.5 * need then
+                            let heading (k: int) = atan2 (snd pts.[k + 1] - snd pts.[k]) (fst pts.[k + 1] - fst pts.[k])
+
+                            let turn (k: int) =
+                                let d = heading k - heading (k - 1)
+                                abs (atan2 (sin d) (cos d))
+
+                            let pointAt (s: float) =
+                                let k = max 1 (min (n - 1) (Array.findIndex (fun a -> a >= s) along))
+                                let span = along.[k] - along.[k - 1]
+                                let t = if span > 0.0 then (s - along.[k - 1]) / span else 0.0
+                                fst pts.[k - 1] + (fst pts.[k] - fst pts.[k - 1]) * t, snd pts.[k - 1] + (snd pts.[k] - snd pts.[k - 1]) * t
+
+                            let candidate (start: int) =
+                                let s0 = along.[start]
+                                let s1 = s0 + need
+
+                                if s1 > total then
+                                    None
+                                else
+                                    let turning =
+                                        [ for k in start + 1 .. n - 2 do
+                                              if along.[k] < s1 then yield turn k ]
+                                        |> List.sum
+
+                                    let ax, ay = pointAt s0
+                                    let bx, by = pointAt s1
+                                    let cx, cy = pointAt (s0 + need / 2.0)
+                                    let len = sqrt ((bx - ax) ** 2.0 + (by - ay) ** 2.0)
+
+                                    if len <= 0.0 then
+                                        None
+                                    else
+                                        let ux, uy = (bx - ax) / len, (by - ay) / len
+                                        // The box's reach along x and y, for the edge test.
+                                        let rx = abs ux * halfLength + abs uy * halfHeight
+                                        let ry = abs uy * halfLength + abs ux * halfHeight
+                                        let clearOfEdge = cx - rx >= 0.0 && cx + rx <= w && cy - ry >= 0.0 && cy + ry <= h
+
+                                        let clearOfLabels =
+                                            placed
+                                            |> Seq.forall (fun q -> sqrt ((q.Cx - cx) ** 2.0 + (q.Cy - cy) ** 2.0) >= q.HalfLength + halfLength + 2.0 * LabelGap)
+
+                                        if clearOfEdge && clearOfLabels then Some(turning, (cx, cy, ux, uy)) else None
+
+                            let best =
+                                [ for k in 0 .. n - 2 do
+                                      match candidate k with
+                                      | Some c -> yield k, c
+                                      | None -> () ]
+                                |> List.fold
+                                    (fun (acc: (int * (float * (float * float * float * float))) option) (k, (turning, at)) ->
+                                        match acc with
+                                        | Some(_, (t, _)) when t <= turning + 1e-12 -> acc
+                                        | _ -> Some(k, (turning, at)))
+                                    None
+
+                            match best with
+                            | Some(_, (_, (cx, cy, ux, uy))) ->
+                                placed.Add
+                                    { Cx = cx
+                                      Cy = cy
+                                      Ux = ux
+                                      Uy = uy
+                                      HalfLength = halfLength
+                                      HalfHeight = halfHeight
+                                      Text = text
+                                      Paint = paintOf levels.[i] }
+                            | None -> ()
+
+            let boxes = List.ofSeq placed
+
+            Group
+                [| for i in 0 .. levels.Length - 1 do
+                       let segs =
+                           [| for pts in lines.[i] do
+                                  for run in cutOut boxes pts do
+                                      yield MoveTo(toNd run.[0])
+
+                                      for k in 1 .. run.Length - 1 do
+                                          yield LineTo(toNd run.[k]) |]
+
+                       if segs.Length > 0 then
+                           yield Path(segs, Some { stroke with Paint = paintOf levels.[i] }, None, NonZero)
+
+                   for l in boxes do
+                       // Along the line, kept upright: a label never reads upside down.
+                       let a = atan2 -l.Uy l.Ux
+                       let a = if a > System.Math.PI / 2.0 then a - System.Math.PI elif a < -System.Math.PI / 2.0 then a + System.Math.PI else a
+                       // To a nanoradian: `atan2` is rounded in its last bit differently by .NET and
+                       // by JavaScript, and a figure should be the same bytes from both.
+                       let a = System.Math.Round(a * 1e9) / 1e9
+
+                       yield
+                           Text
+                               { Text = l.Text
+                                 Tex = None
+                                 At = toNd (l.Cx, l.Cy)
+                                 Font = font
+                                 Paint = l.Paint
+                                 Anchor = AnchorMiddle
+                                 Baseline = BaselineMiddle
+                                 Rotation = a * 1.0<rad> } |]
 
     // ---- Bands ------------------------------------------------------------------------
     //

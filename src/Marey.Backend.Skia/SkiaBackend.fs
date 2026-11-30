@@ -453,6 +453,11 @@ type SkiaPainter
         | MarkCross ->
             let s2 = sqrt 0.5f
             Choice2Of2(plusPoints |> Array.map (fun (x, y) -> ((x - y) * s2, (x + y) * s2)))
+        // The shapes from the star on, from Core's one table.
+        | other ->
+            match MarkerOutline.points other (float size) with
+            | Some pts -> Choice2Of2(pts |> Array.map (fun (x, y) -> (float32 x, float32 y)))
+            | None -> Choice1Of2 r
 
     // ---- text ------------------------------------------------------------------------
 

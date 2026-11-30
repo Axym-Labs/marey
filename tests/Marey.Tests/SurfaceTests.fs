@@ -389,6 +389,8 @@ module Coverage =
               "annotate"; "withTextAt"
               // Axis modifiers: Marey.Chart's take the axis's own numbers, these a witness to check them by.
               "withXTicksEvery"; "withYTicksEvery"; "withXTicksAt"; "withYTicksAt"; "withXTicksNamed"; "withYTicksNamed"
+              // Bins with stated colours: the member is the `WithColorBins` overload that takes them.
+              "withColorBinsColored"
               // Marey.Chart's take the map in raw numbers, these typed in both directions.
               "withTopAxisMapped"; "withRightAxisMapped"
               // An asinh axis's linear width: Marey.Chart's in the axis's numbers, these checked by a witness.

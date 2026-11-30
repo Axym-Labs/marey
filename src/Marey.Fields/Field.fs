@@ -261,6 +261,7 @@ module Field =
             | FieldBands _
             | FieldStreamlines _
             | FieldLic _ -> nodes.[0], nodes.[nodes.Length - 1]
+            | _ -> nodes.[0], nodes.[nodes.Length - 1]
 
         let s: Series<'x, 'y> =
             { Name = ""
@@ -332,6 +333,15 @@ module Field =
         : Figure =
         contoursAt (levelsFor 8 (valueRange g) |> Array.map LanguagePrimitives.FloatWithMeasure<'v>) ux uy g
 
+    /// **Label the last layer's contour lines**, each line long enough to carry one at its
+    /// straightest stretch, the line cut under it (matplotlib's `clabel(inline=True)`). Raw: the
+    /// levels are written as numbers; `Marey.UnitsOfMeasure.Field.withContourLabels` and
+    /// `Field.WithContourLabels(valueUnit = …)` write them in their unit.
+    let withContourLabels (fig: Figure) : Figure = Chart.withContourLabelsIn (U.unspecified :> IUnit) fig
+
+    /// How the last layer's contour labels write their numbers, in the unit they were labelled in.
+    let withContourLabelFormat (format: TickFormat) (fig: Figure) : Figure = Chart.withContourLabelFormat format fig
+
     let internal bandsWith<[<Measure>] 'x, [<Measure>] 'y, [<Measure>] 'v>
         (ramp: Ramp)
         (levels: float<'v>[])
@@ -343,6 +353,8 @@ module Field =
         layerOf ux uy (FieldBands(raw levels)) g
         |> Chart.withStyle (fun st -> { st with FillOpacity = 1.0 })
         |> Marey.UnitsOfMeasure.Chart.colorByWithIn ramp uv g.Values
+        // One colour per band, the bar one strip per band ticked at the levels: a band is a bin.
+        |> fun fig -> if levels.Length >= 2 then Chart.withColorBins (raw levels) fig else fig
 
     let internal bands<[<Measure>] 'x, [<Measure>] 'y, [<Measure>] 'v>
         (ux: U<'x>)
@@ -553,6 +565,10 @@ type Field =
             [<Optional; DefaultParameterValue(null: IUnit)>] valueUnit: IUnit
         ) : Figure =
         Field.heatmap (U.erase xUnit) (U.erase yUnit) (U.erase valueUnit) g
+
+    /// Label the last layer's contour lines, the levels written in `valueUnit` when given.
+    static member WithContourLabels([<Optional; DefaultParameterValue(null: IUnit)>] valueUnit: IUnit) : Figure -> Figure =
+        Chart.withContourLabelsIn (U.erase valueUnit :> IUnit)
 
     static member ContoursAt
         (

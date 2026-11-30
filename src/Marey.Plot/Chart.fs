@@ -721,6 +721,158 @@ module Chart =
             let _, s = series "" uy keys values
             ofSeries GeomPoint s |> unlabelledX
 
+        /// How much of a key's band a grouped or stacked bar takes, all its groups together.
+        [<Literal>]
+        let GroupWidth = 0.8
+
+        let private checkGroups (keys: 'k[]) (groups: 'g[]) (values: float<'uy>[]) =
+            if keys.Length <> values.Length || groups.Length <> values.Length then
+                invalidArg
+                    "values"
+                    (sprintf "Marey: %d keys, %d groups and %d values; each row needs one of each." keys.Length groups.Length values.Length)
+
+        let private rowsOf (groups: 'g[]) (g: 'g) =
+            [| for i in 0 .. groups.Length - 1 do
+                   if HashIdentity.Structural.Equals(groups.[i], g) then
+                       yield i |]
+
+        /// One layer per group, named by it and in the next palette slot, from each group's points
+        /// and bars; the first group's layer starts the figure.
+        let private layered (parts: (Series<1, 'uy> * Geom)[]) : Figure =
+            let first, rest = parts.[0], parts.[1..]
+
+            rest
+            |> Array.fold (fun fig (s, g) -> fig |> add (ofSeries g s)) (ofSeries (snd first) (fst first))
+
+        /// The x position of a group's bars: the key's band centre, moved to the group's slot.
+        let private slot (groupCount: int) (gi: int) =
+            let w = GroupWidth / float groupCount
+            -GroupWidth / 2.0 + (float gi + 0.5) * w
+
+        /// **Grouped bars** (matplotlib's bars with offsets, ggplot's `position_dodge`): a bar per
+        /// (key, group), the groups side by side inside the key's band, each group one layer with
+        /// one legend entry and the next colour. A (key, group) with no row leaves its slot empty,
+        /// so a group's bars stand in the same place under every key.
+        let internal barsBy (uy: U<'uy>) (keys: 'k[]) (groups: 'g[]) (values: float<'uy>[]) : Figure =
+            checkGroups keys groups values
+            let levels = Levels.ofSeq keys
+            let groupLevels = Levels.ofSeq groups
+            let n = groupLevels.Values.Length
+
+            if n = 0 then
+                invalidArg "values" "Marey: grouped bars need at least one row."
+
+            let at = Levels.positions levels keys
+            let domain = withZero (paddedOr 0.05 values)
+
+            [| for gi in 0 .. n - 1 do
+                   let rows = rowsOf groups groupLevels.Values.[gi]
+                   let offset = slot n gi
+
+                   let s: Series<1, 'uy> =
+                       { Name = groupLevels.Labels.[gi]
+                         X = rows |> Array.map (fun i -> (at.[i] + offset) * 1.0<1>)
+                         Y = rows |> Array.map (fun i -> values.[i])
+                         XScale = Levels.scale levels
+                         YScale = Scale.linear uy domain }
+
+                   yield s, GeomBarOn(Array.zeroCreate rows.Length, GroupWidth / float n) |]
+            |> layered
+            |> unlabelledX
+
+        /// Running sums of each group's parts, by key: positive parts from zero up and negative
+        /// ones from zero down, in group order. Returns each row's bottom and top.
+        let private stacks (keys: 'k[]) (groups: 'g[]) (groupOrder: 'g[]) (values: float[]) =
+            let up = System.Collections.Generic.Dictionary<'k, float>(HashIdentity.Structural)
+            let down = System.Collections.Generic.Dictionary<'k, float>(HashIdentity.Structural)
+            let bottom = Array.zeroCreate values.Length
+            let top = Array.zeroCreate values.Length
+
+            for g in groupOrder do
+                for i in rowsOf groups g do
+                    let v = values.[i]
+                    let sums = if v >= 0.0 then up else down
+                    let b = match sums.TryGetValue keys.[i] with | true, x -> x | _ -> 0.0
+                    bottom.[i] <- b
+                    top.[i] <- b + v
+                    sums.[keys.[i]] <- b + v
+
+            bottom, top
+
+        /// Layers listed top-down in the legend, as the stack is read, drawn in the same order.
+        let private topDown (fig: Figure) =
+            { fig with Panels = fig.Panels |> Array.map (fun p -> { p with Layers = Array.rev p.Layers }) }
+
+        /// **Stacked bars** (matplotlib's `bottom=`, ggplot's `position_stack`): a bar per key, its
+        /// groups' parts on top of each other in group order, each group one layer and one legend
+        /// entry. Negative parts stack down from zero, apart from the positive ones. The y axis
+        /// reaches the tallest stack.
+        let internal stackedBy (uy: U<'uy>) (keys: 'k[]) (groups: 'g[]) (values: float<'uy>[]) : Figure =
+            checkGroups keys groups values
+            let levels = Levels.ofSeq keys
+            let groupLevels = Levels.ofSeq groups
+            let n = groupLevels.Values.Length
+
+            if n = 0 then
+                invalidArg "values" "Marey: stacked bars need at least one row."
+
+            let at = Levels.positions levels keys
+            let bottom, top = stacks keys groups groupLevels.Values (values |> Array.map float)
+            let domain = withZero (paddedOr 0.05 (Array.append bottom top |> Array.map tag<'uy>))
+
+            [| for gi in 0 .. n - 1 do
+                   let rows = rowsOf groups groupLevels.Values.[gi]
+
+                   let s: Series<1, 'uy> =
+                       { Name = groupLevels.Labels.[gi]
+                         X = rows |> Array.map (fun i -> at.[i] * 1.0<1>)
+                         Y = rows |> Array.map (fun i -> tag<'uy> top.[i])
+                         XScale = Levels.scale levels
+                         YScale = Scale.linear uy domain }
+
+                   yield s, GeomBarOn(rows |> Array.map (fun i -> bottom.[i]), GroupWidth) |]
+            |> layered
+            |> topDown
+            |> unlabelledX
+
+        /// Error bars on grouped bars, at the same slots: `values ± errors`, one layer per group in
+        /// the theme's foreground, out of the legend.
+        let internal addErrorbarsBy (uy: U<'uy>) (keys: 'k[]) (groups: 'g[]) (values: float<'uy>[]) (errors: float<'uy>[]) (fig: Figure) : Figure =
+            checkGroups keys groups values
+
+            if errors.Length <> values.Length then
+                invalidArg "errors" (sprintf "Marey: %d values but %d errors." values.Length errors.Length)
+
+            let levels = Levels.ofSeq keys
+            let groupLevels = Levels.ofSeq groups
+            let n = groupLevels.Values.Length
+            let at = Levels.positions levels keys
+
+            fig
+            |> addLayers (fun _ ->
+                [| for gi in 0 .. n - 1 do
+                       let rows = rowsOf groups groupLevels.Values.[gi]
+                       let offset = slot n gi
+                       let y = rows |> Array.map (fun i -> values.[i])
+
+                       let reach = rows |> Array.collect (fun i -> [| values.[i] - errors.[i]; values.[i] + errors.[i] |])
+
+                       let s: Series<1, 'uy> =
+                           { Name = ""
+                             X = rows |> Array.map (fun i -> (at.[i] + offset) * 1.0<1>)
+                             Y = y
+                             XScale = Levels.scale levels
+                             YScale = Scale.linear uy (paddedOr 0.05 reach) }
+
+                       let low = rows |> Array.map (fun i -> float (values.[i] - errors.[i]))
+                       let high = rows |> Array.map (fun i -> float (values.[i] + errors.[i]))
+                       let l = layerOf "" fig.Theme 0 (GeomErrorY(low, high)) (Erase.packSeries s)
+
+                       yield
+                           { l with
+                               ShowInLegend = false
+                               Style = { l.Style with Color = fig.Theme.Foreground } } |])
+
         /// **`count`**: one bar per level, as tall as the number of rows that carry
         /// it.
         ///
@@ -790,6 +942,55 @@ module Chart =
 
             ofSeries (Geom.violin 0.8 s densities) s |> unlabelledX
 
+    /// **Stacked areas** (matplotlib's `stackplot`): each series filled between the sum of those
+    /// before it and the sum including it, one layer and one legend entry each, the legend top-down
+    /// as the stack is read. Negative values stack down from zero, apart from positive ones.
+    let internal stackArea (ux: U<'ux>) (uy: U<'uy>) (x: float<'ux>[]) (parts: (string * float<'uy>[])[]) : Figure =
+        if parts.Length = 0 then
+            invalidArg "parts" "Marey: a stacked area needs at least one series."
+
+        for name, ys in parts do
+            if ys.Length <> x.Length then
+                invalidArg "parts" (sprintf "Marey: series '%s' has %d values for %d x values." name ys.Length x.Length)
+
+        let up = Array.zeroCreate x.Length
+        let down = Array.zeroCreate x.Length
+
+        let bands =
+            parts
+            |> Array.map (fun (name, ys) ->
+                let low = Array.zeroCreate x.Length
+                let high = Array.zeroCreate x.Length
+
+                for i in 0 .. x.Length - 1 do
+                    let v = float ys.[i]
+                    let sums = if v >= 0.0 then up else down
+                    low.[i] <- sums.[i]
+                    high.[i] <- sums.[i] + v
+                    sums.[i] <- sums.[i] + v
+
+                name, low, high)
+
+        let reach = bands |> Array.collect (fun (_, low, high) -> Array.append low high) |> Array.map tag<'uy>
+        let domain = withZero (paddedOr 0.05 reach)
+
+        let fig =
+            bands
+            |> Array.map (fun (name, low, high) ->
+                let s: Series<'ux, 'uy> =
+                    { Name = name
+                      X = x
+                      Y = high |> Array.map tag<'uy>
+                      XScale = Scale.linear ux (paddedOr 0.0 x)
+                      YScale = Scale.linear uy domain }
+
+                s, GeomRibbon(low, high))
+            |> fun ps ->
+                ps.[1..]
+                |> Array.fold (fun fig (s, g) -> fig |> add (ofSeries g s)) (ofSeries (snd ps.[0]) (fst ps.[0]))
+
+        { fig with Panels = fig.Panels |> Array.map (fun p -> { p with Layers = Array.rev p.Layers }) }
+
     /// The categorical front door in the unit-optional mode: `Chart.Category.Bar(keys,
     /// values, yUnit = U.metre)`. A type beside `module Category`, as `type Chart` stands beside
     /// `module Chart`, so `Chart.Category.count` still resolves to the module. The keys are data
@@ -805,6 +1006,29 @@ module Chart =
 
         static member Scatter(keys: seq<'k>, values: seq<float>, [<Optional; DefaultParameterValue(null: IUnit)>] yUnit: IUnit) : Figure =
             Category.scatter (U.erase yUnit) (Array.ofSeq keys) (Array.ofSeq values)
+
+        /// Grouped bars: a bar per (key, group), the groups side by side in the key's band.
+        static member BarsBy
+            (keys: seq<'k>, groups: seq<'g>, values: seq<float>, [<Optional; DefaultParameterValue(null: IUnit)>] yUnit: IUnit)
+            : Figure =
+            Category.barsBy (U.erase yUnit) (Array.ofSeq keys) (Array.ofSeq groups) (Array.ofSeq values)
+
+        /// Stacked bars: a bar per key, its groups' parts on top of each other.
+        static member StackedBy
+            (keys: seq<'k>, groups: seq<'g>, values: seq<float>, [<Optional; DefaultParameterValue(null: IUnit)>] yUnit: IUnit)
+            : Figure =
+            Category.stackedBy (U.erase yUnit) (Array.ofSeq keys) (Array.ofSeq groups) (Array.ofSeq values)
+
+        /// Error bars on grouped bars, at the same slots.
+        static member AddErrorbarsBy
+            (
+                keys: seq<'k>,
+                groups: seq<'g>,
+                values: seq<float>,
+                errors: seq<float>,
+                [<Optional; DefaultParameterValue(null: IUnit)>] yUnit: IUnit
+            ) : Figure -> Figure =
+            Category.addErrorbarsBy (U.erase yUnit) (Array.ofSeq keys) (Array.ofSeq groups) (Array.ofSeq values) (Array.ofSeq errors)
 
         static member Boxplot(keys: seq<'k>, values: seq<float>, [<Optional; DefaultParameterValue(null: IUnit)>] yUnit: IUnit) : Figure =
             Category.boxplot (U.erase yUnit) (Array.ofSeq keys) (Array.ofSeq values)
@@ -861,6 +1085,16 @@ module Chart =
                                     l) }) }
 
     let private mapLast (f: Panel -> Panel) (fig: Figure) = mapPanel (lastPanel fig) f fig
+
+    /// `f` on the last panel, or on every panel of its colour share group when it has one: the
+    /// group draws one bar, so its colour axis and its bar's settings are the group's.
+    let private mapColourGroup (f: Panel -> Panel) (fig: Figure) =
+        let group = if fig.Panels.Length = 0 then 0 else abs fig.Panels.[lastPanel fig].ColorShare
+
+        if group = 0 then
+            mapLast f fig
+        else
+            { fig with Panels = fig.Panels |> Array.map (fun p -> if abs p.ColorShare = group then f p else p) }
 
     let private mapLastLayer (f: Layer -> Layer) (fig: Figure) =
         mapLast
@@ -920,6 +1154,26 @@ module Chart =
 
     let withOpacity (o: float) (fig: Figure) =
         mapLastLayer (fun l -> { l with Style = Geom.withOpacity o l.Style }) fig
+
+    /// **Outline the last layer's filled marks** (markers, bars, areas, rectangles, polygons,
+    /// boxes, violins) in `color`, `width` wide, with its colour as their fill (matplotlib's
+    /// `edgecolor`): white bars with a black edge, markers with a dark rim. The legend's swatch is
+    /// outlined too.
+    let withEdge (color: Color) (width: float<px>) (fig: Figure) =
+        mapLastLayer (fun l -> { l with Style = { l.Style with Edge = Some color; EdgeWidth = Some width } }) fig
+
+    /// **Hatch the last layer's filled marks** (matplotlib's `hatch=`): `withHatch (Hatch.ofPattern
+    /// HatchPattern.Diagonal)`, lines 6 px apart, clipped to each mark, anchored to the plot so
+    /// a stack's parts' lines meet across their seams. The legend's swatch is hatched too.
+    let withHatch (hatch: Hatch) (fig: Figure) =
+        mapLastLayer (fun l -> { l with Style = { l.Style with Hatch = Some hatch } }) fig
+
+    /// **Draw the last layer's filled marks without a fill**: the outline alone, in the edge's
+    /// colour when `withEdge` gave one and in the layer's otherwise (matplotlib's
+    /// `facecolors='none'`). A hollow series beside a filled one is the pair a greyscale page
+    /// can still tell apart.
+    let withHollow (fig: Figure) =
+        mapLastLayer (fun l -> { l with Style = { l.Style with Hollow = true } }) fig
 
     /// **Draw the last layer as one image** at `dpi` dots per inch inside a vector figure: a
     /// scatter of 10⁵ points is then one picture in a PDF rather than 10⁵ paths, and the axes,
@@ -1104,6 +1358,15 @@ module Chart =
 
         withChannel "shape" keys.Length (Channel.shapeByLevel fig.Theme levels.Labels (Levels.positions levels keys)) fig
 
+    /// **Hatch by a category**: a hatch per level from the theme's cycle (`Hatch.cycle` when it
+    /// names none), on the last layer's filled marks, one legend entry per level with its hatch.
+    /// With `colorByKey` on the same keys, one entry per level carries both.
+    let hatchByKey (keys: seq<'k>) (fig: Figure) : Figure =
+        let keys = Array.ofSeq keys
+        let levels = Levels.ofSeq keys
+
+        withChannel "hatch" keys.Length (Channel.hatchByLevel fig.Theme levels.Labels (Levels.positions levels keys)) fig
+
     let internal colorByWith (ramp: Ramp) (u: U<'u>) (values: float<'u>[]) (fig: Figure) : Figure =
         let domain =
             match Scale.domainOf values with
@@ -1121,6 +1384,9 @@ module Chart =
     /// Without it the name is read from the channel's *dimension* — a kelvin channel is `T`, a
     /// time channel is `t` — and a dimension with no conventional symbol leaves the bar
     /// labelled with its unit alone rather than borrowing an axis's `y`.
+    ///
+    /// The name is the colour axis's (`Panel.ColorAxis.Label`), and the last layer's colour
+    /// channel keeps it too, for a figure built before the panel had one.
     let withColorLabel (label: string) (fig: Figure) : Figure =
         mapLastLayer
             (fun l ->
@@ -1129,9 +1395,11 @@ module Chart =
                         l.Channels
                         |> Array.map (fun c ->
                             match c.Map with
-                            | ColorByValue _ -> { c with Label = label }
+                            | ColorByValue _
+                            | ColorByBins _ -> { c with Label = label }
                             | _ -> c) })
             fig
+        |> mapColourGroup (fun p -> { p with ColorAxis = { p.ColorAxis with Label = Some label } })
 
     let internal withColorDomain (u: U<'u>) (lo: float<'u>) (hi: float<'u>) (fig: Figure) : Figure =
         let angle = U.angleExponentOf u.Symbol u.Factors
@@ -1155,8 +1423,149 @@ module Chart =
                         let into (v: float<'u>) =
                             if both then U.ofSI s.Unit (U.toSI u v) else LanguagePrimitives.FloatWithMeasure<'c>(float v)
 
+                        // An end the norm cannot place would give every mark no colour.
+                        let mappable = Figure.mappableBy s.Kind
+
+                        if not (mappable (float (into lo)) && mappable (float (into hi))) then
+                            invalidArg
+                                "lo"
+                                (sprintf
+                                    "Marey: a colour domain of %s … %s has an end a %s colour scale cannot place. A log scale needs both ends positive."
+                                    (Num.shortest (float lo))
+                                    (Num.shortest (float hi))
+                                    (match s.Kind with
+                                     | ScaleKind.Log _ -> "log"
+                                     | ScaleKind.Symlog _ -> "symlog"
+                                     | ScaleKind.Power _ -> "power"
+                                     | ScaleKind.Reciprocal -> "reciprocal"
+                                     | _ -> "linear"))
+
                         Erase.packScale (Scale.ofKind s.Kind s.Unit (into lo, into hi)) }
 
+        let restate (l: Layer) =
+            { l with
+                Channels =
+                    l.Channels
+                    |> Array.map (fun c ->
+                        match c.Map with
+                        | ColorByValue(scale, ramp) -> { c with Map = ColorByValue(rescale scale, ramp) }
+                        | _ -> c) }
+
+        // A domain stated on a panel whose colour scale is shared is stated on its whole group,
+        // as a shared axis's is.
+        let group = if fig.Panels.Length = 0 then 0 else abs fig.Panels.[lastPanel fig].ColorShare
+
+        if group = 0 then
+            mapLastLayer restate fig
+        else
+            { fig with
+                Panels =
+                    fig.Panels
+                    |> Array.map (fun p -> if abs p.ColorShare = group then { p with Layers = p.Layers |> Array.map restate } else p) }
+
+    // ---- The colour axis --------------------------------------------------------------
+    //
+    // A continuous colour channel is a third axis of its panel, drawn as the colorbar. These are
+    // the x axis's verbs on it: its kind is the norm the channel maps through, and its ticks,
+    // format, prefix and look are the bar's.
+
+    /// The last panel's colour axis, replaced. `Chart.axis "T"` names it.
+    let withColorAxis (cfg: AxisConfig) (fig: Figure) = mapColourGroup (fun p -> { p with ColorAxis = cfg }) fig
+
+    /// **The norm**: the scale every continuous colour channel on the last panel maps through,
+    /// a channel added later included. `ScaleKind.Log 10.0` is a log norm, `ScaleKind.Symlog`
+    /// a symmetric-log one, `ScaleKind.Power` a power one. The bar is ticked as an axis of that
+    /// kind would be. A categorical kind is refused: a channel of levels has a legend, not a norm.
+    let withColorScaleKind (k: ScaleKind) (fig: Figure) =
+        match k with
+        | ScaleKind.Ordinal _ ->
+            invalidArg
+                "k"
+                "Marey: a colour scale cannot be categorical. A colour channel over levels is drawn with Chart.colorByKey and keyed by a legend."
+        | _ -> mapColourGroup (fun p -> Figure.adoptColorKind { p with ColorAxis = { p.ColorAxis with Kind = Some k } }) fig
+
+    /// A log norm on the last panel's colour channels (matplotlib's `LogNorm`). The domain is
+    /// taken over the positive values when the one it had holds zero or a negative end.
+    let withColorLog (fig: Figure) = withColorScaleKind (ScaleKind.Log 10.0) fig
+
+    /// A symmetric-log norm (matplotlib's `SymLogNorm`): linear within `±linthresh`, in the
+    /// channel's own numbers, logarithmic in `logBase` beyond. The bar is ticked at 0 and the
+    /// decades past the threshold on both sides.
+    let withColorSymlog (logBase: float) (linthresh: float) (fig: Figure) =
+        withColorScaleKind (ScaleKind.Symlog(logBase, linthresh)) fig
+
+    /// A power norm (matplotlib's `PowerNorm`): the value to the power `p` along the ramp.
+    /// `0.5` spreads the low end, `2.0` the high end.
+    let withColorPower (p: float) (fig: Figure) = withColorScaleKind (ScaleKind.Power p) fig
+
+    /// The unit of the last panel's first continuous colour channel, when it states one.
+    let private colourUnitOf (fig: Figure) : IScaleErased option =
+        if fig.Panels.Length = 0 then
+            None
+        else
+            fig.Panels.[lastPanel fig].Layers
+            |> Array.tryPick (fun l ->
+                l.Channels
+                |> Array.tryPick (fun c ->
+                    match c.Map with
+                    | ColorByValue(scale, _)
+                    | ColorByBins(scale, _, _) -> Some(Channel.erasedScale scale)
+                    | _ -> None))
+
+    /// Refuse a unit in another dimension than the colour channel's, both named.
+    let private checkColourUnit (what: string) (u: IUnit) (fig: Figure) =
+        match colourUnitOf fig with
+        | Some scale when u.Stated && scale.Stated && (u.Dim <> scale.Dim || U.angleExponentOf u.Symbol u.Factors <> U.angleExponentOf scale.Symbol scale.Factors) ->
+            let name (sym, factors, dim, toSI, offset) =
+                UnitDisplay.unitTextErasedWith Unicode UnitRegistry.si Prefix.none sym factors dim toSI offset
+
+            invalidArg
+                "unit"
+                (sprintf
+                    "Marey: %s in %s cannot apply to a colour channel in %s. Two physical dimensions cannot share an axis."
+                    what
+                    (name (u.Symbol, u.Factors, u.Dim, u.ToSI, u.OffsetSI))
+                    (name (scale.Symbol, scale.Factors, scale.Dim, scale.ToSI, scale.OffsetSI)))
+        | _ -> ()
+
+    let internal withColorTickSpec (ticks: TickSpec) (unit: U<1>) (fig: Figure) =
+        checkColourUnit "colour ticks" (unit :> IUnit) fig
+        mapColourGroup (fun p -> { p with ColorAxis = { p.ColorAxis with Ticks = ticks; TickUnit = unit } }) fig
+
+    /// A tick at every multiple of `step` on the last panel's colorbar, in the channel's own
+    /// numbers. `Marey.UnitsOfMeasure` has the spelling that takes a witness and checks it.
+    let withColorTicksEvery (step: float) (fig: Figure) = withColorTickSpec (TicksEvery step) U.unspecified fig
+
+    /// Ticks at these values on the colorbar, labelled as chosen ticks would be.
+    let withColorTicksAt (values: seq<float>) (fig: Figure) = withColorTickSpec (TicksAt(Array.ofSeq values)) U.unspecified fig
+
+    /// Ticks at these values on the colorbar, each with its own label: `-π`, `0`, `π` on a
+    /// phase. The title keeps its unit.
+    let withColorTicksNamed (ticks: seq<float * string>) (fig: Figure) =
+        withColorTickSpec (TicksNamed(Array.ofSeq ticks)) U.unspecified fig
+
+    /// How the colorbar's tick numbers are written. See `withXTickFormat`.
+    let withColorTickFormat (format: TickFormat) (fig: Figure) =
+        mapColourGroup (fun p -> { p with ColorAxis = { p.ColorAxis with Format = format } }) fig
+
+    /// Write the colorbar in `prefix` rather than the one its domain selects.
+    let withColorPrefix (prefix: Prefix) (fig: Figure) =
+        mapColourGroup (fun p -> { p with ColorAxis = { p.ColorAxis with Prefix = Some prefix } }) fig
+
+    /// The colorbar's minor ticks: `MinorEvery step` in the channel's numbers or `MinorCount n`
+    /// draws them; `MinorAuto` and `MinorOff` draw none on a bar.
+    let withColorMinorTicks (minor: MinorSpec) (fig: Figure) =
+        mapColourGroup (fun p -> { p with ColorAxis = { p.ColorAxis with Minor = minor } }) fig
+
+    /// How much of the colorbar's axis is drawn. `AxisHidden` draws no bar at all, and the
+    /// panel takes no column for one; the marks keep their colours.
+    let withColorLook (look: AxisLook) (fig: Figure) =
+        mapColourGroup (fun p -> { p with ColorAxis = Figure.withLook look p.ColorAxis }) fig
+
+    /// What the last layer's continuous colour channel does with a finite value beyond its
+    /// domain: `Clamp` draws it in the end colour (the default, and the bar then has a triangle
+    /// at that end), `Drop` leaves it out and counts it, as a NaN is.
+    let withColorOutside (outside: Outside) (fig: Figure) : Figure =
         mapLastLayer
             (fun l ->
                 { l with
@@ -1164,9 +1573,221 @@ module Chart =
                         l.Channels
                         |> Array.map (fun c ->
                             match c.Map with
-                            | ColorByValue(scale, ramp) -> { c with Map = ColorByValue(rescale scale, ramp) }
+                            | ColorByValue _
+                            | ColorByBins _ -> { c with Outside = outside }
                             | _ -> c) })
             fig
+
+    /// The last layer's colour centre, in raw numbers of the channel's own unit, or converted
+    /// from `u` when both state one.
+    let internal withColorCentreIn (u: IUnit) (at: float) (fig: Figure) : Figure =
+        checkColourUnit "a colour centre" u fig
+
+        let centre (l: Layer) =
+            { l with
+                Channels =
+                    l.Channels
+                    |> Array.map (fun c ->
+                        match c.Map with
+                        | ColorByValue(scale, _) ->
+                            let s = Channel.erasedScale scale
+
+                            let value =
+                                if u.Stated && s.Stated then (at * u.ToSI + u.OffsetSI - s.OffsetSI) / s.ToSI else at
+
+                            { c with Centre = Some value }
+                        | _ -> c) }
+
+        // A centre stated on a panel whose colour scale is shared is stated on its whole group,
+        // as a domain is.
+        let group = if fig.Panels.Length = 0 then 0 else abs fig.Panels.[lastPanel fig].ColorShare
+
+        if group = 0 then
+            mapLastLayer centre fig
+        else
+            { fig with
+                Panels =
+                    fig.Panels
+                    |> Array.map (fun p -> if abs p.ColorShare = group then { p with Layers = p.Layers |> Array.map centre } else p) }
+
+    /// **A colour scale symmetric about its centre** (matplotlib's `CenteredNorm`): the last
+    /// layer's colour domain widened to the same distance on both sides of the centre (`0` unless
+    /// `withColorCentre` stated another), so a diverging ramp's neutral is at the centre without
+    /// moving. The domain is the one the channel has at the call; state a domain first to start
+    /// from it.
+    let withColorSymmetric (fig: Figure) : Figure =
+        mapLastLayer
+            (fun l ->
+                { l with
+                    Channels =
+                        l.Channels
+                        |> Array.map (fun c ->
+                            match c.Map with
+                            | ColorByValue(scale, ramp) ->
+                                let centre = defaultArg c.Centre 0.0
+                                let lo, hi = Axis.domainOfPacked scale
+                                let half = max (abs (lo - centre)) (abs (hi - centre))
+                                let a, b = centre - half, centre + half
+                                let domain = if lo <= hi then a, b else b, a
+
+                                let widened =
+                                    scale.Accept
+                                        { new IScaleConsumer<PackedScale> with
+                                            member _.Apply<[<Measure>] 'c>(s: Scale<'c>) =
+                                                Erase.packScale (
+                                                    Scale.ofKind s.Kind s.Unit (tag<'c> (fst domain), tag<'c> (snd domain))
+                                                ) }
+
+                                { c with Map = ColorByValue(widened, ramp) }
+                            | _ -> c) })
+            fig
+
+    /// The last layer's continuous colour channel binned at `edges`, converted from `u` into the
+    /// channel's unit when both state one, coloured by `colors` or by its ramp.
+    let internal withColorBinsIn (u: IUnit) (edges: float[]) (colors: Color[] option) (fig: Figure) : Figure =
+        checkColourUnit "colour bin edges" u fig
+        Channel.checkEdges edges
+
+        match colors with
+        | Some cs when cs.Length <> edges.Length - 1 ->
+            invalidArg
+                "colors"
+                (sprintf "Marey: %d colour bin edges make %d bins, and %d colours were given." edges.Length (edges.Length - 1) cs.Length)
+        | _ -> ()
+
+        mapLastLayer
+            (fun l ->
+                { l with
+                    Channels =
+                        l.Channels
+                        |> Array.map (fun c ->
+                            // A channel binned before is binned again from the theme's ramp: its
+                            // own ramp went when it was first binned.
+                            let continuous =
+                                match c.Map with
+                                | ColorByValue(scale, ramp) -> Some(scale, ramp)
+                                | ColorByBins(scale, _, _) -> Some(scale, fig.Theme.Sequential)
+                                | _ -> None
+
+                            match continuous with
+                            | Some(scale, ramp) ->
+                                let s = Channel.erasedScale scale
+
+                                let into (v: float) =
+                                    if u.Stated && s.Stated then (v * u.ToSI + u.OffsetSI - s.OffsetSI) / s.ToSI else v
+
+                                let edges = edges |> Array.map into
+
+                                let rescaled =
+                                    scale.Accept
+                                        { new IScaleConsumer<PackedScale> with
+                                            member _.Apply<[<Measure>] 'c>(sc: Scale<'c>) =
+                                                Erase.packScale (
+                                                    Scale.ofKind sc.Kind sc.Unit (tag<'c> edges.[0], tag<'c> edges.[edges.Length - 1])
+                                                ) }
+
+                                let colours = defaultArg colors (Channel.binColors ramp (edges.Length - 1))
+                                { c with Map = ColorByBins(rescaled, edges, colours) }
+                            | _ -> c) })
+            fig
+
+    /// **Bins at stated edges** (matplotlib's `BoundaryNorm`): the last layer's colour channel
+    /// takes one colour per bin, sampled from its ramp at each bin's middle along the bar, and a
+    /// value takes its bin's exactly. `withColorBins [ 0.0; 1.0; 2.0; 5.0; 10.0; 20.0; 50.0 ]`
+    /// is six bins, the bar six equal bands ticked at the edges. A value on an edge is in the bin
+    /// above it; one beyond the edges is drawn in the end bin's colour and the bar gets a
+    /// triangle there, unless `withColorOutside Drop`. Raw, in the channel's own numbers.
+    let withColorBins (edges: seq<float>) (fig: Figure) : Figure =
+        withColorBinsIn (U.unspecified :> IUnit) (Array.ofSeq edges) None fig
+
+    /// Bins at stated edges, each in a colour given: one fewer colour than edges.
+    let withColorBinsColored (edges: seq<float>) (colors: seq<Color>) (fig: Figure) : Figure =
+        withColorBinsIn (U.unspecified :> IUnit) (Array.ofSeq edges) (Some(Array.ofSeq colors)) fig
+
+    /// Lay the last panel's colorbar under its x axis's title, as wide as the plot and ticked
+    /// below, rather than upright on its right.
+    let withColorbarBelow (fig: Figure) : Figure =
+        mapColourGroup (fun p -> { p with Colorbar = { p.Colorbar with Placement = ColorbarBelow } }) fig
+
+    /// The last panel's colorbar as a fraction of the plot side it runs along, centred
+    /// (matplotlib's `shrink`): `withColorbarLength 0.8`.
+    let withColorbarLength (fraction: float) (fig: Figure) : Figure =
+        if not (fraction > 0.0 && fraction <= 1.0) then
+            invalidArg "fraction" (sprintf "Marey: a colorbar's length is a fraction of the plot's side, above 0 and at most 1, and %g is not." fraction)
+
+        mapColourGroup (fun p -> { p with Colorbar = { p.Colorbar with Length = fraction } }) fig
+
+    /// **One colour scale for every panel the figure has now** (matplotlib's
+    /// `fig.colorbar(im, ax=[a, b])`): their continuous colour channels take the first one's
+    /// mapping over the union of their domains, and the figure draws one bar for them, beside
+    /// (or, under `withColorbarBelow`, below) the panels, along their plots. Two dimensions among
+    /// them are refused here, naming both. A domain stated later on one of them is stated on all.
+    let shareColor (fig: Figure) : Figure = Figure.shareColorRecorded fig
+
+    /// Space a binned colorbar's bins in proportion to the scale rather than equally.
+    let withColorbarProportional (fig: Figure) : Figure =
+        mapColourGroup (fun p -> { p with Colorbar = { p.Colorbar with Spacing = ColorbarSpacing.Proportional } }) fig
+
+    /// The texts contour levels are labelled with: each level as an axis over the levels would
+    /// write it, in the prefix that axis would choose, and its unit after it (`5 mm`, `20 mm`).
+    let private contourTexts (u: U<1>) (format: TickFormat) (levels: float[]) : string[] =
+        let finite = levels |> Array.filter (fun v -> not (System.Double.IsNaN v || System.Double.IsInfinity v))
+
+        if finite.Length = 0 then
+            Array.create levels.Length ""
+        else
+            let lo, hi = Array.min finite, Array.max finite
+            let scale = Erase.packScale (Scale.linear u (lo * 1.0<1>, (if hi > lo then hi else lo + 1.0) * 1.0<1>))
+            let spec = Axes.specTicked (TicksAt finite) MinorOff format None Unicode 5 (Some "") AxisRight scale
+
+            levels
+            |> Array.map (fun v ->
+                match spec.Ticks |> Array.tryFind (fun t -> abs (t.Value - v / Prefix.factor spec.Prefix) <= 1e-9 * max 1.0 (abs t.Value)) with
+                | None -> ""
+                | Some t ->
+                    if System.String.IsNullOrEmpty spec.UnitText then t.Label else t.Label + " " + spec.UnitText)
+
+    let private relabel (u: U<1>) (format: TickFormat) (fig: Figure) =
+        mapLastLayer
+            (fun l ->
+                match l.Geom with
+                | GeomField(f, FieldContours levels)
+                | GeomField(f, FieldContoursLabelled(levels, _)) ->
+                    { l with Geom = GeomField(f, FieldContoursLabelled(levels, { Texts = contourTexts u format levels; Unit = u; Format = format })) }
+                | _ -> invalidArg "fig" "Marey: contour labels go on contour lines, and the last layer is not contours.")
+            fig
+
+    /// **Label the last layer's contour lines** (matplotlib's `clabel(inline=True)`): each line long
+    /// enough to carry one gets its level on its straightest stretch, kept upright and clear of
+    /// the plot's edge and of the other labels, and the lines are cut under every label. The
+    /// level is written in `u`, with the prefix an axis over the levels would take: `5 mm`.
+    let internal withContourLabelsIn (u: IUnit) (fig: Figure) : Figure = relabel (U.erase u) FormatAuto fig
+
+    /// How the last layer's contour labels write their numbers (`FormatFixed 1`), in the unit
+    /// they were labelled in.
+    let withContourLabelFormat (format: TickFormat) (fig: Figure) : Figure =
+        let unit =
+            if fig.Panels.Length = 0 then
+                U.unspecified
+            else
+                fig.Panels.[lastPanel fig].Layers
+                |> Array.tryLast
+                |> Option.bind (fun l ->
+                    match l.Geom with
+                    | GeomField(_, FieldContoursLabelled(_, labels)) -> Some labels.Unit
+                    | _ -> None)
+                |> Option.defaultValue U.unspecified
+
+        relabel unit format fig
+
+    /// Whether the last panel's colorbar draws a triangle at an end: `ColorExtend.Auto` (where
+    /// the data is clipped, the default), `Neither`, `Min`, `Max` or `Both`.
+    let withColorExtend (extend: ColorExtend) (fig: Figure) : Figure =
+        mapColourGroup (fun p -> { p with Colorbar = { p.Colorbar with Extend = extend } }) fig
+
+    /// The last panel's colorbar settings, changed by `f`.
+    let withColorbar (f: ColorbarConfig -> ColorbarConfig) (fig: Figure) : Figure =
+        mapColourGroup (fun p -> { p with Colorbar = f p.Colorbar }) fig
 
     let internal heatmap
         (ux: U<'ux>)
@@ -1465,6 +2086,59 @@ module Chart =
     /// Swap the coordinate system. `Coord.polar` turns every geom on the panel polar and no
     /// geom finds out.
     let withCoord (c: Coord) (fig: Figure) = mapLast (fun p -> { p with Coord = c }) fig
+
+    /// **Lay the last panel's bars on their side** (matplotlib's `barh`): its x axis up the left
+    /// and its values along the bottom, by `Coord.flipped`. Box plots and violins turn with it.
+    /// Each axis keeps its title, which names the quantity it reads, not the side it is on.
+    let horizontal (fig: Figure) = withCoord (Coord.flipped Coord.cartesian) fig
+
+    /// **Write each bar's value by it** (matplotlib's `bar_label`): above a bar that rises from its
+    /// baseline and below one that falls, in the theme's text colour, as `format` writes it
+    /// (`FormatAuto` takes each value's own decimals). A stacked part is labelled with its own
+    /// height. Out of the legend. On the last layer, which must be bars.
+    let addBarLabels (format: TickFormat) (fig: Figure) : Figure =
+        let write (v: float) =
+            match format with
+            | FormatFixed d -> Ticks.format d v
+            | FormatPercent -> Ticks.formatOwn (v * 100.0) + "%"
+            | FormatCustom f -> f.Format v
+            | FormatScientific -> Ticks.formatScientific 3 v
+            | _ -> Ticks.formatOwn v
+
+        mapLast
+            (fun p ->
+                if p.Layers.Length = 0 then
+                    p
+                else
+                    let last = p.Layers.[p.Layers.Length - 1]
+
+                    let ys =
+                        last.Data.Accept
+                            { new ISeriesConsumer<float[]> with
+                                member _.Apply<[<Measure>] 'ux, [<Measure>] 'uy>(s: Series<'ux, 'uy>) = s.Y |> Array.map float }
+
+                    let heights =
+                        match last.Geom with
+                        | GeomBar(baseline, _) -> ys |> Array.map (fun y -> y - float baseline)
+                        | GeomBarOn(baselines, _) -> ys |> Array.mapi (fun i y -> y - float baselines.[i])
+                        | _ -> invalidArg "fig" "Marey: addBarLabels labels bars, and the last layer is not bars."
+
+                    let labelled (rising: bool) =
+                        let labels = heights |> Array.map (fun h -> if (h >= 0.0) = rising then write h else "")
+
+                        let geom =
+                            if rising then Geom.text labels
+                            else Geom.textAt AnchorMiddle BaselineHanging { X = 0.0<px>; Y = -7.0<px> } labels
+
+                        { last with
+                            Geom = geom
+                            Channels = [||]
+                            ShowInLegend = false
+                            Addressed = [||]
+                            Style = { last.Style with Color = fig.Theme.Foreground; Opacity = 1.0; Edge = None; Hollow = false } }
+
+                    { p with Layers = Array.append p.Layers [| labelled true; labelled false |] })
+            fig
 
     let withPanelTitle (t: string) (fig: Figure) = mapLast (fun p -> { p with Title = t }) fig
 
@@ -1873,6 +2547,7 @@ module Chart =
                 { parts.[c].Panels.[0] with
                     XShare = 0
                     YShare = 0
+                    ColorShare = 0
                     Row = r0
                     Col = c0
                     RowSpan = r1 - r0 + 1
@@ -1948,14 +2623,38 @@ module Chart =
                 { f.Panels.[0] with
                     XShare = 0
                     YShare = 0
+                    ColorShare = 0
                     Title = title
                     Row = i / cols
                     Col = i % cols })
+
+        // A facet's panels show one quantity, so their colours are one scale with one bar, when
+        // they have colour channels of one dimension.
+        let shareColour (f: Figure) =
+            let coloured =
+                f.Panels
+                |> Array.filter (fun p ->
+                    p.Layers
+                    |> Array.exists (fun l ->
+                        l.Channels
+                        |> Array.exists (fun c ->
+                            match c.Map with
+                            | ColorByValue _
+                            | ColorByBins _ -> true
+                            | _ -> false)))
+
+            if coloured.Length < 2 then f
+            else
+                try
+                    Figure.shareColorRecorded f
+                with _ ->
+                    f
 
         { Figure.create panels with
             Theme = (snd parts.[0]).Theme }
         |> Figure.shareRecorded mode
         |> keyOnFirstPanelOnly
+        |> shareColour
 
     /// `facetWith` sharing both axes — what a facet means — over an automatic wrap width.
     let facet (parts: seq<string * Figure>) : Figure =
@@ -2148,6 +2847,16 @@ type Chart =
         (x: seq<float>, y: seq<float>, [<Optional; DefaultParameterValue(null: IUnit)>] xUnit: IUnit, [<Optional; DefaultParameterValue(null: IUnit)>] yUnit: IUnit)
         : Figure =
         Chart.area (U.erase xUnit) (U.erase yUnit) (Array.ofSeq x) (Array.ofSeq y)
+
+    /// Stacked areas over one x, each named series on the ones before it.
+    static member StackArea
+        (
+            x: seq<float>,
+            series: seq<string * seq<float>>,
+            [<Optional; DefaultParameterValue(null: IUnit)>] xUnit: IUnit,
+            [<Optional; DefaultParameterValue(null: IUnit)>] yUnit: IUnit
+        ) : Figure =
+        Chart.stackArea (U.erase xUnit) (U.erase yUnit) (Array.ofSeq x) (series |> Seq.map (fun (n, ys) -> n, Array.ofSeq ys) |> Array.ofSeq)
 
     static member Bar
         (x: seq<float>, y: seq<float>, [<Optional; DefaultParameterValue(null: IUnit)>] xUnit: IUnit, [<Optional; DefaultParameterValue(null: IUnit)>] yUnit: IUnit)
@@ -2371,6 +3080,38 @@ type Chart =
         (lo: float, hi: float, [<Optional; DefaultParameterValue(null: IUnit)>] unit: IUnit)
         : Figure -> Figure =
         Chart.withColorDomain (U.erase unit) lo hi
+
+    /// Ticks every `step` on the colorbar. With a unit, the step is converted into the
+    /// channel's; one of another dimension is refused.
+    static member WithColorTicksEvery(step: float, [<Optional; DefaultParameterValue(null: IUnit)>] unit: IUnit) : Figure -> Figure =
+        Chart.withColorTickSpec (TicksEvery step) (U.erase unit)
+
+    /// Ticks at these values on the colorbar, in `unit` when one is given.
+    static member WithColorTicksAt(values: seq<float>, [<Optional; DefaultParameterValue(null: IUnit)>] unit: IUnit) : Figure -> Figure =
+        Chart.withColorTickSpec (TicksAt(Array.ofSeq values)) (U.erase unit)
+
+    /// Ticks at these values on the colorbar, each with its own label, in `unit` when one is given.
+    static member WithColorTicksNamed
+        (ticks: seq<float * string>, [<Optional; DefaultParameterValue(null: IUnit)>] unit: IUnit)
+        : Figure -> Figure =
+        Chart.withColorTickSpec (TicksNamed(Array.ofSeq ticks)) (U.erase unit)
+
+    /// The value the last layer's colour ramp puts its middle at: a diverging ramp's neutral at
+    /// 0 K on a domain of −1 … 3 K. With a unit, converted into the channel's; one of another
+    /// dimension is refused.
+    static member WithColorCentre(value: float, [<Optional; DefaultParameterValue(null: IUnit)>] unit: IUnit) : Figure -> Figure =
+        Chart.withColorCentreIn (U.erase unit :> IUnit) value
+
+    /// Bins at stated edges on the last layer's colour channel, in `unit` when one is given,
+    /// coloured from its ramp.
+    static member WithColorBins(edges: seq<float>, [<Optional; DefaultParameterValue(null: IUnit)>] unit: IUnit) : Figure -> Figure =
+        Chart.withColorBinsIn (U.erase unit :> IUnit) (Array.ofSeq edges) None
+
+    /// Bins at stated edges, each in a colour given: one fewer colour than edges.
+    static member WithColorBins
+        (edges: seq<float>, colors: seq<Color>, [<Optional; DefaultParameterValue(null: IUnit)>] unit: IUnit)
+        : Figure -> Figure =
+        Chart.withColorBinsIn (U.erase unit :> IUnit) (Array.ofSeq edges) (Some(Array.ofSeq colors))
 
     static member SizeBy(values: seq<float>, [<Optional; DefaultParameterValue(null: IUnit)>] unit: IUnit) : Figure -> Figure =
         Chart.sizeBy (U.erase unit) (Array.ofSeq values)

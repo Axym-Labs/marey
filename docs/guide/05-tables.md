@@ -72,6 +72,39 @@ colour channel in kelvin gets a colorbar titled `T [K]`, and a size channel a ke
 `Chart.Category` puts categories on the x axis, as bands, with `bar`, `scatter`, `count`,
 `boxplot` and `violin`.
 
+## The colour axis
+
+A continuous colour channel is the panel's third axis, drawn as its colorbar, and takes the x
+axis's verbs: `withColorLog`, `withColorSymlog` and `withColorPower` for the norm, and
+`withColorTicksAt`, `withColorTickFormat`, `withColorPrefix` and `withColorLook` for the bar.
+`withColorCentre` puts a diverging ramp's neutral on a value without stretching the bar, and a
+stated domain that clips the data gets a triangle at the clipped end. `withColorBins` colours by
+bins at stated edges, exactly. `Chart.shareColor` gives several panels one scale and one bar, and
+`withColorbarBelow` lays the bar under the plot.
+
+```fsharp output=colour-axis size=720x320
+let distance = Array.init 30 (fun i -> float i * 40.0<m>)
+let depth = distance |> Array.map (fun d -> 5.0<m> + 0.04 * d)
+
+let survey (title: string) (warm: float<K>) =
+    Chart.scatterIn U.metre U.metre distance depth
+    |> Chart.colorByWithIn Palette.coolWarm U.kelvin (distance |> Array.map (fun d -> warm - 0.012<K/m> * d))
+    |> Chart.withYReversed
+    |> Chart.withPanelTitle title
+
+survey "spring" 285.0<K>
+|> Chart.beside (survey "autumn" 279.0<K>)
+|> Chart.shareAxes
+|> Chart.shareColor
+|> Chart.withColorCentre U.degreeCelsius 4.0<degC>
+|> Chart.withColorbarBelow
+```
+
+![Two surveys of water temperature against distance and depth, coloured on a cool-warm ramp centred on 4 °C, with one colorbar below both panels](../figures/colour-axis.svg)
+
+The two surveys share one bar in kelvin, below both, and the ramp's neutral is at 4 °C, the
+temperature of densest water.
+
 ## The `plot` block
 
 When the data is a table, `plot` says in one place what each column means: positions, colour,

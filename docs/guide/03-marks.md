@@ -95,3 +95,41 @@ resonance
 The model is computed in hertz and metres, and the axes read `f [kHz]` and `A [µm]`. The
 annotation points from its text to the peak; the band and the span are in the legend because they
 are named, and the rule is not.
+
+## Groups, stacks, edges and hatching
+
+`Chart.Category.barsBy keys groups values` puts a bar per key and group side by side in the key's
+band, one colour and one legend entry per group; a group missing a key leaves its slot empty, so
+the others stay put. `addErrorbarsBy` puts error bars on the same slots. `stackedBy` stacks the
+groups' parts instead, negative parts down from zero, and `Chart.horizontal` lays a panel on its
+side. `withEdge` outlines filled marks, `withHollow` drops their fill, and `withHatch` draws lines
+over them, clipped to each mark: the three a page printed in grey needs. `addBarLabels` writes
+each bar's value by it.
+
+```fsharp output=bandgaps size=720x340
+let materials = [| "Si"; "Si"; "Ge"; "Ge"; "GaAs"; "GaAs" |]
+let temperature = [| "300 K"; "77 K"; "300 K"; "77 K"; "300 K"; "77 K" |]
+let gap = [| 1.12<J>; 1.17<J>; 0.66<J>; 0.74<J>; 1.42<J>; 1.51<J> |] |> Array.map (fun e -> e * 1.602e-19)
+
+let grouped =
+    Chart.Category.barsByIn U.joule materials temperature gap
+    |> Chart.withHatch (Hatch.ofPattern HatchPattern.Diagonal)
+    |> Chart.withEdge Palette.black 0.8<px>
+    |> Chart.Category.addErrorbarsByIn U.joule materials temperature gap (gap |> Array.map (fun e -> e * 0.03))
+    |> Chart.withLegend LegendTopLeft
+    |> Chart.withPanelTitle "Band gaps"
+
+let budget =
+    Chart.Category.stackedByIn U.joule [| "loss"; "loss"; "gain"; "gain" |] [| "radiative"; "Auger"; "radiative"; "Auger" |]
+        ([| 2.0; 1.0; 1.5; 2.5 |] |> Array.map (fun e -> e * 1e-20<J>))
+    |> Chart.horizontal
+    |> Chart.withPanelTitle "An energy budget"
+
+grouped |> Chart.beside budget
+```
+
+![Grouped bars of three semiconductors' band gaps at 300 K and 77 K, the 77 K bars hatched, with error bars, beside a horizontal stacked bar of an energy budget](../figures/bandgaps.svg)
+
+The band gaps are in joules and the axis reads `E [zJ]`. The 77 K bars are the last layer, so the
+hatch and the edge are theirs.
+

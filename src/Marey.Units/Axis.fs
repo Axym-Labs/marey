@@ -213,6 +213,9 @@ module Axis =
     let private prefixFor (kind: ScaleKind) (select: float * float -> Prefix) (domain: float * float) =
         match kind with
         | ScaleKind.Log _ when Ticks.isWideLog domain -> Prefix.none
+        // Its ticks are decades of the base on both sides of zero, and a prefix chosen from
+        // the outermost would write the inner ones as fractions of it.
+        | ScaleKind.Symlog _ -> Prefix.none
         | ScaleKind.Asinh w when Ticks.isWideAsinh w domain -> Prefix.none
         // An instant has no prefix (a gigasecond since 1970 is not a reading of a date), and a
         // probability is written as itself.
@@ -265,6 +268,18 @@ module Axis =
             |> Array.map (fun v ->
                 powerText (plainCounterpart style) v, (if isTexStyle style then Some(powerText style v) else None))
         | ScaleKind.Log _ -> values |> Array.map (fun v -> Ticks.formatOwn v, None)
+        | ScaleKind.Symlog _ when Ticks.symlogInPowers values ->
+            let signed (st: UnitStyle) (v: float) =
+                if v >= 0.0 then powerText st v
+                else
+                    let minus = match st with Unicode -> (Ticks.format 0 -1.0).TrimEnd('1') | _ -> "-"
+                    match st with
+                    | Latex | Siunitx -> "$-" + (powerText st (-v)).TrimStart('$')
+                    | _ -> minus + powerText st (-v)
+
+            values
+            |> Array.map (fun v -> signed (plainCounterpart style) v, (if isTexStyle style then Some(signed style v) else None))
+        | ScaleKind.Symlog _ -> values |> Array.map (fun v -> Ticks.formatOwn v, None)
         | ScaleKind.Logit when Ticks.logitInDecades values ->
             let label (s: UnitStyle) =
                 Ticks.logitLabelWith (powerText s) (match s with Unicode -> "−" | _ -> "-")
@@ -414,6 +429,8 @@ module Axis =
                            if v >= lo - slack && v <= hi + slack && notMajor v v then
                                yield v |]
         | _, ScaleKind.Log _, _ -> [||]
+        // Its majors are decades, not a step, so a minor step between them means nothing.
+        | (MinorAuto | MinorCount _), ScaleKind.Symlog _, _ -> [||]
         | MinorAuto, _, Some major -> multiples (major / float (divisions major))
         | MinorCount n, _, Some major when n > 1 -> multiples (major / float n)
         | _ -> [||]

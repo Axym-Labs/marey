@@ -10,6 +10,8 @@ namespace Marey
 
         val figureLegend: Key
 
+        val figureColorbar: group: string -> Key
+
         val panel: row: int -> col: int -> Key
 
         val layer: panelKey: Key -> ordinal: int -> Key
@@ -132,6 +134,10 @@ namespace Marey
 
         val magma: Ramp
 
+        val inferno: Ramp
+
+        val plasma: Ramp
+
         val sequential: Ramp array
 
         val divergingBetween:
@@ -143,6 +149,12 @@ namespace Marey
         val diverging: Ramp
 
         val divergingGreenPurple: Ramp
+
+        val redBlue: Ramp
+
+        val coolWarm: Ramp
+
+        val cyclic: Ramp
 
         val simulate: kind: Cvd -> c: Color -> Color
 
@@ -160,6 +172,8 @@ namespace Marey
 
         val isLightnessMonotone: tolerance: float -> r: Ramp -> bool
 
+        val isCyclic: r: Ramp -> bool
+
         val lightnessRange: r: Ramp -> float * float
 
 namespace Marey
@@ -171,6 +185,37 @@ namespace Marey
         | TickIn
 
         | TickInOut
+
+    [<RequireQualifiedAccess>]
+    type HatchPattern =
+
+        | Diagonal
+
+        | BackDiagonal
+
+        | Cross
+        | Horizontal
+        | Vertical
+
+        | Dots
+
+    [<NoComparison>]
+    type Hatch =
+        {
+          Pattern: HatchPattern
+          Spacing: float<px>
+          Width: float<px>
+          Color: Color option
+        }
+
+        static member Of: pattern: HatchPattern -> Hatch
+
+    [<RequireQualifiedAccess>]
+    module Hatch =
+
+        val ofPattern: pattern: HatchPattern -> Hatch
+
+        val cycle: Hatch array
 
     [<NoComparison>]
     type Theme =
@@ -233,6 +278,8 @@ namespace Marey
           TickCount: int
 
           MarkerShapes: MarkerShape array
+
+          Hatches: Hatch array
           TickDirection: TickDirection
 
           MirrorTicks: bool
@@ -369,6 +416,8 @@ namespace Marey
 
         | FieldLic of LicOptions
 
+        | FieldContoursLabelled of levels: float array * labels: ContourLabels
+
     and LicOptions =
         {
 
@@ -377,6 +426,13 @@ namespace Marey
           Oversample: int
 
           Seed: uint64
+        }
+
+    and ContourLabels =
+        {
+          Texts: string array
+          Unit: U<1>
+          Format: TickFormat
         }
 
     and QuiverKey =
@@ -414,6 +470,14 @@ namespace Marey
           Join: LineJoin
 
           Font: FontSpec
+
+          Edge: Color option
+
+          EdgeWidth: float<px> option
+
+          Hollow: bool
+
+          Hatch: Hatch option
         }
 
     type StepAlign =
@@ -480,6 +544,8 @@ namespace Marey
         | GeomArea of baseline: float<'p>
 
         | GeomBar of baseline: float<'p> * widthFraction: float
+
+        | GeomBarOn of baselines: float<'p> array * width: float
 
         | GeomErrorY of low: float<'p> array * high: float<'p> array
 
@@ -602,6 +668,17 @@ namespace Marey
         | SizeByValue of
           scale: PackedScale * smallest: float<px> * largest: float<px>
 
+        | ColorByBins of
+          scale: PackedScale * edges: float array * colors: Color array
+
+        | HatchByLevel of levels: string array * hatches: Hatch array
+
+    type Outside =
+
+        | Clamp
+
+        | Drop
+
     [<NoComparison>]
     type Channel =
         {
@@ -610,6 +687,10 @@ namespace Marey
 
           Values: float array
           Map: ChannelMap
+
+          Outside: Outside
+
+          Centre: float option
         }
 
 namespace Marey
@@ -712,6 +793,49 @@ namespace Marey
 
         | Box of heightOverWidth: float
 
+    [<RequireQualifiedAccess>]
+    type ColorExtend =
+
+        | Auto
+
+        | Neither
+
+        | Min
+
+        | Max
+
+        | Both
+
+    [<RequireQualifiedAccess>]
+    type ColorbarSpacing =
+
+        | Uniform
+
+        | Proportional
+
+    type ColorbarPlacement =
+
+        | ColorbarRight
+
+        | ColorbarBelow
+
+        | ColorbarNone
+
+    [<NoComparison>]
+    type ColorbarConfig =
+        {
+
+          Placement: ColorbarPlacement
+
+          Length: float
+
+          Thickness: float<px> option
+
+          Extend: ColorExtend
+
+          Spacing: ColorbarSpacing
+        }
+
     [<NoComparison>]
     type Panel =
         {
@@ -742,6 +866,12 @@ namespace Marey
           LegendColumns: int
 
           LegendFrame: bool option
+
+          ColorAxis: AxisConfig
+
+          Colorbar: ColorbarConfig
+
+          ColorShare: int
         }
 
     and [<NoComparison>] Inset =
@@ -817,6 +947,8 @@ namespace Marey
           ColourDomains: (string * (float * float)) array
 
           QuiverKeys: (string * QuiverKey) array
+
+          ColourClips: (string * (bool * bool)) array
         }
 
     [<NoEquality; NoComparison>]
@@ -935,16 +1067,35 @@ namespace Marey
         [<RequireQualifiedAccess>]
         module Category =
 
+            [<Literal>]
+            val GroupWidth: float = 0.8
+
             val count: keys: 'k seq -> Figure when 'k: equality
 
         [<AbstractClass; Sealed; Class>]
         type Category =
 
             static member
+              AddErrorbarsBy: keys: 'k seq * groups: 'g seq * values: float seq *
+                              errors: float seq *
+                              [<System.Runtime.InteropServices.Optional;
+                                System.Runtime.InteropServices.DefaultParameterValue
+                                ((null :> obj))>] yUnit: IUnit ->
+                                (Figure -> Figure)
+                                when 'k: equality and 'g: equality
+
+            static member
               Bar: keys: 'k seq * values: float seq *
                    [<System.Runtime.InteropServices.Optional;
                      System.Runtime.InteropServices.DefaultParameterValue
                      ((null :> obj))>] yUnit: IUnit -> Figure when 'k: equality
+
+            static member
+              BarsBy: keys: 'k seq * groups: 'g seq * values: float seq *
+                      [<System.Runtime.InteropServices.Optional;
+                        System.Runtime.InteropServices.DefaultParameterValue
+                        ((null :> obj))>] yUnit: IUnit -> Figure
+                        when 'k: equality and 'g: equality
 
             static member
               Boxplot: keys: 'k seq * values: float seq *
@@ -966,6 +1117,13 @@ namespace Marey
                         System.Runtime.InteropServices.DefaultParameterValue
                         ((null :> obj))>] yUnit: IUnit ->
                         Levels<'k> * Series<1,1> when 'k: equality
+
+            static member
+              StackedBy: keys: 'k seq * groups: 'g seq * values: float seq *
+                         [<System.Runtime.InteropServices.Optional;
+                           System.Runtime.InteropServices.DefaultParameterValue
+                           ((null :> obj))>] yUnit: IUnit -> Figure
+                           when 'k: equality and 'g: equality
 
             static member
               Violin: keys: 'k seq * values: float seq *
@@ -996,6 +1154,12 @@ namespace Marey
 
         val withOpacity: o: float -> fig: Figure -> Figure
 
+        val withEdge: color: Color -> width: float<px> -> fig: Figure -> Figure
+
+        val withHatch: hatch: Hatch -> fig: Figure -> Figure
+
+        val withHollow: fig: Figure -> Figure
+
         val withRasterized: dpi: float -> fig: Figure -> Figure
 
         val withDomainIncluded: fig: Figure -> Figure
@@ -1021,7 +1185,59 @@ namespace Marey
 
         val shapeByKey: keys: 'k seq -> fig: Figure -> Figure when 'k: equality
 
+        val hatchByKey: keys: 'k seq -> fig: Figure -> Figure when 'k: equality
+
         val withColorLabel: label: string -> fig: Figure -> Figure
+
+        val withColorAxis: cfg: AxisConfig -> fig: Figure -> Figure
+
+        val withColorScaleKind: k: ScaleKind -> fig: Figure -> Figure
+
+        val withColorLog: fig: Figure -> Figure
+
+        val withColorSymlog:
+          logBase: float -> linthresh: float -> fig: Figure -> Figure
+
+        val withColorPower: p: float -> fig: Figure -> Figure
+
+        val withColorTicksEvery: step: float -> fig: Figure -> Figure
+
+        val withColorTicksAt: values: float seq -> fig: Figure -> Figure
+
+        val withColorTicksNamed:
+          ticks: (float * string) seq -> fig: Figure -> Figure
+
+        val withColorTickFormat: format: TickFormat -> fig: Figure -> Figure
+
+        val withColorPrefix: prefix: Prefix -> fig: Figure -> Figure
+
+        val withColorMinorTicks: minor: MinorSpec -> fig: Figure -> Figure
+
+        val withColorLook: look: AxisLook -> fig: Figure -> Figure
+
+        val withColorOutside: outside: Outside -> fig: Figure -> Figure
+
+        val withColorSymmetric: fig: Figure -> Figure
+
+        val withColorBins: edges: float seq -> fig: Figure -> Figure
+
+        val withColorBinsColored:
+          edges: float seq -> colors: Color seq -> fig: Figure -> Figure
+
+        val withColorbarBelow: fig: Figure -> Figure
+
+        val withColorbarLength: fraction: float -> fig: Figure -> Figure
+
+        val shareColor: fig: Figure -> Figure
+
+        val withColorbarProportional: fig: Figure -> Figure
+
+        val withContourLabelFormat: format: TickFormat -> fig: Figure -> Figure
+
+        val withColorExtend: extend: ColorExtend -> fig: Figure -> Figure
+
+        val withColorbar:
+          f: (ColorbarConfig -> ColorbarConfig) -> fig: Figure -> Figure
 
         val ofHexbin: h: Stat.Hexbin<'ux,'uy> -> Figure
 
@@ -1130,6 +1346,10 @@ namespace Marey
         val withFigureLegend: placement: FigureLegend -> fig: Figure -> Figure
 
         val withCoord: c: Coord -> fig: Figure -> Figure
+
+        val horizontal: fig: Figure -> Figure
+
+        val addBarLabels: format: TickFormat -> fig: Figure -> Figure
 
         val withPanelTitle: t: string -> fig: Figure -> Figure
 
@@ -1471,6 +1691,15 @@ namespace Marey
                         ((null :> obj))>] unit: IUnit -> (Figure -> Figure)
 
         static member
+          StackArea: x: float seq * series: (string * float seq) seq *
+                     [<System.Runtime.InteropServices.Optional;
+                       System.Runtime.InteropServices.DefaultParameterValue
+                       ((null :> obj))>] xUnit: IUnit *
+                     [<System.Runtime.InteropServices.Optional;
+                       System.Runtime.InteropServices.DefaultParameterValue
+                       ((null :> obj))>] yUnit: IUnit -> Figure
+
+        static member
           Step: x: float seq * y: float seq *
                 [<System.Runtime.InteropServices.Optional;
                   System.Runtime.InteropServices.DefaultParameterValue
@@ -1519,10 +1748,49 @@ namespace Marey
                    ((null :> obj))>] unit: IUnit -> Figure
 
         static member
+          WithColorBins: edges: float seq *
+                         [<System.Runtime.InteropServices.Optional;
+                           System.Runtime.InteropServices.DefaultParameterValue
+                           ((null :> obj))>] unit: IUnit -> (Figure -> Figure)
+
+        static member
+          WithColorBins: edges: float seq * colors: Color seq *
+                         [<System.Runtime.InteropServices.Optional;
+                           System.Runtime.InteropServices.DefaultParameterValue
+                           ((null :> obj))>] unit: IUnit -> (Figure -> Figure)
+
+        static member
+          WithColorCentre: value: float *
+                           [<System.Runtime.InteropServices.Optional;
+                             System.Runtime.InteropServices.DefaultParameterValue
+                             ((null :> obj))>] unit: IUnit -> (Figure -> Figure)
+
+        static member
           WithColorDomain: lo: float * hi: float *
                            [<System.Runtime.InteropServices.Optional;
                              System.Runtime.InteropServices.DefaultParameterValue
                              ((null :> obj))>] unit: IUnit -> (Figure -> Figure)
+
+        static member
+          WithColorTicksAt: values: float seq *
+                            [<System.Runtime.InteropServices.Optional;
+                              System.Runtime.InteropServices.DefaultParameterValue
+                              ((null :> obj))>] unit: IUnit ->
+                              (Figure -> Figure)
+
+        static member
+          WithColorTicksEvery: step: float *
+                               [<System.Runtime.InteropServices.Optional;
+                                 System.Runtime.InteropServices.DefaultParameterValue
+                                 ((null :> obj))>] unit: IUnit ->
+                                 (Figure -> Figure)
+
+        static member
+          WithColorTicksNamed: ticks: (float * string) seq *
+                               [<System.Runtime.InteropServices.Optional;
+                                 System.Runtime.InteropServices.DefaultParameterValue
+                                 ((null :> obj))>] unit: IUnit ->
+                                 (Figure -> Figure)
 
 namespace Marey
 
@@ -1957,6 +2225,15 @@ namespace Marey.UnitsOfMeasure
 
         val area: x: Marey.Q<'ux> -> y: Marey.Q<'uy> -> Marey.Figure
 
+        val stackAreaIn:
+          ux: Marey.U<'ux> ->
+            uy: Marey.U<'uy> ->
+            x: float<'ux> seq ->
+            series: (string * float<'uy> seq) seq -> Marey.Figure
+
+        val stackArea:
+          x: Marey.Q<'ux> -> series: (string * Marey.Q<'uy>) seq -> Marey.Figure
+
         val barIn:
           ux: Marey.U<'ux> ->
             uy: Marey.U<'uy> ->
@@ -2343,6 +2620,29 @@ namespace Marey.UnitsOfMeasure
           u: Marey.U<'u> ->
             ticks: (float<'u> * string) seq -> fig: Marey.Figure -> Marey.Figure
 
+        val withColorTicksEvery:
+          u: Marey.U<'u> -> step: float<'u> -> fig: Marey.Figure -> Marey.Figure
+
+        val withColorTicksAt:
+          u: Marey.U<'u> ->
+            values: float<'u> seq -> fig: Marey.Figure -> Marey.Figure
+
+        val withColorTicksNamed:
+          u: Marey.U<'u> ->
+            ticks: (float<'u> * string) seq -> fig: Marey.Figure -> Marey.Figure
+
+        val withColorCentre:
+          u: Marey.U<'u> -> at: float<'u> -> fig: Marey.Figure -> Marey.Figure
+
+        val withColorBins:
+          u: Marey.U<'u> ->
+            edges: float<'u> seq -> fig: Marey.Figure -> Marey.Figure
+
+        val withColorBinsColored:
+          u: Marey.U<'u> ->
+            edges: float<'u> seq ->
+            colors: Marey.Color seq -> fig: Marey.Figure -> Marey.Figure
+
         val withXAsinh:
           u: Marey.U<'u> ->
             linearWidth: float<'u> -> fig: Marey.Figure -> Marey.Figure
@@ -2395,6 +2695,11 @@ namespace Marey.UnitsOfMeasure
           ("Marey.UnitsOfMeasure is open, so a chart takes a witness per axis: Chart.area. Chart.Area(…) is the unit-optional spelling, for code that does not open this namespace.",
            true)>]
         val Area: obj -> Marey.Figure
+
+        [<System.Obsolete
+          ("Marey.UnitsOfMeasure is open, so a chart takes a witness per axis: Chart.stackArea. Chart.StackArea(…) is the unit-optional spelling, for code that does not open this namespace.",
+           true)>]
+        val StackArea: obj -> Marey.Figure
 
         [<System.Obsolete
           ("Marey.UnitsOfMeasure is open, so a chart takes a witness per axis: Chart.bar. Chart.Bar(…) is the unit-optional spelling, for code that does not open this namespace.",
@@ -2512,6 +2817,31 @@ namespace Marey.UnitsOfMeasure
         val WithColorDomain: obj -> Marey.Figure
 
         [<System.Obsolete
+          ("Marey.UnitsOfMeasure is open, so colour bins take a witness: Chart.withColorBins. Chart.WithColorBins(…) is the unit-optional spelling, for code that does not open this namespace.",
+           true)>]
+        val WithColorBins: obj -> Marey.Figure
+
+        [<System.Obsolete
+          ("Marey.UnitsOfMeasure is open, so a colour centre takes a witness: Chart.withColorCentre. Chart.WithColorCentre(…) is the unit-optional spelling, for code that does not open this namespace.",
+           true)>]
+        val WithColorCentre: obj -> Marey.Figure
+
+        [<System.Obsolete
+          ("Marey.UnitsOfMeasure is open, so the colour ticks take a witness: Chart.withColorTicksEvery. Chart.WithColorTicksEvery(…) is the unit-optional spelling, for code that does not open this namespace.",
+           true)>]
+        val WithColorTicksEvery: obj -> Marey.Figure
+
+        [<System.Obsolete
+          ("Marey.UnitsOfMeasure is open, so the colour ticks take a witness: Chart.withColorTicksAt. Chart.WithColorTicksAt(…) is the unit-optional spelling, for code that does not open this namespace.",
+           true)>]
+        val WithColorTicksAt: obj -> Marey.Figure
+
+        [<System.Obsolete
+          ("Marey.UnitsOfMeasure is open, so the colour ticks take a witness: Chart.withColorTicksNamed. Chart.WithColorTicksNamed(…) is the unit-optional spelling, for code that does not open this namespace.",
+           true)>]
+        val WithColorTicksNamed: obj -> Marey.Figure
+
+        [<System.Obsolete
           ("Marey.UnitsOfMeasure is open, so a chart takes a witness per axis: Chart.sizeBy. Chart.SizeBy(…) is the unit-optional spelling, for code that does not open this namespace.",
            true)>]
         val SizeBy: obj -> Marey.Figure
@@ -2545,6 +2875,36 @@ namespace Marey.UnitsOfMeasure
             val bar:
               keys: 'k seq -> values: Marey.Q<'uy> -> Marey.Figure
                 when 'k: equality
+
+            val barsByIn:
+              uy: Marey.U<'uy> ->
+                keys: 'k seq ->
+                groups: 'g seq -> values: float<'uy> seq -> Marey.Figure
+                when 'k: equality and 'g: equality
+
+            val barsBy:
+              keys: 'k seq ->
+                groups: 'g seq -> values: Marey.Q<'uy> -> Marey.Figure
+                when 'k: equality and 'g: equality
+
+            val stackedByIn:
+              uy: Marey.U<'uy> ->
+                keys: 'k seq ->
+                groups: 'g seq -> values: float<'uy> seq -> Marey.Figure
+                when 'k: equality and 'g: equality
+
+            val stackedBy:
+              keys: 'k seq ->
+                groups: 'g seq -> values: Marey.Q<'uy> -> Marey.Figure
+                when 'k: equality and 'g: equality
+
+            val addErrorbarsByIn:
+              uy: Marey.U<'uy> ->
+                keys: 'k seq ->
+                groups: 'g seq ->
+                values: float<'uy> seq ->
+                errors: float<'uy> seq -> fig: Marey.Figure -> Marey.Figure
+                when 'k: equality and 'g: equality
 
             val scatterIn:
               uy: Marey.U<'uy> ->
@@ -2584,6 +2944,21 @@ namespace Marey.UnitsOfMeasure
             val Bar: obj -> Marey.Figure
 
             [<System.Obsolete
+              ("Marey.UnitsOfMeasure is open, so the values take a witness: Chart.Category.barsBy. Chart.Category.BarsBy(…) is the unit-optional spelling, for code that does not open this namespace.",
+               true)>]
+            val BarsBy: obj -> Marey.Figure
+
+            [<System.Obsolete
+              ("Marey.UnitsOfMeasure is open, so the values take a witness: Chart.Category.stackedBy. Chart.Category.StackedBy(…) is the unit-optional spelling, for code that does not open this namespace.",
+               true)>]
+            val StackedBy: obj -> Marey.Figure
+
+            [<System.Obsolete
+              ("Marey.UnitsOfMeasure is open, so the values take a witness: Chart.Category.addErrorbarsByIn. Chart.Category.AddErrorbarsBy(…) is the unit-optional spelling, for code that does not open this namespace.",
+               true)>]
+            val AddErrorbarsBy: obj -> Marey.Figure
+
+            [<System.Obsolete
               ("Marey.UnitsOfMeasure is open, so a categorical chart takes the values' witness: Chart.Category.scatter. Chart.Category.Scatter(…) is the unit-optional spelling, for code that does not open this namespace.",
                true)>]
             val Scatter: obj -> Marey.Figure
@@ -2621,6 +2996,23 @@ namespace Marey.CSharp
         static member Add: fig: Marey.Figure * top: Marey.Figure -> Marey.Figure
 
         [<System.Runtime.CompilerServices.Extension>]
+        static member AddBarLabels: fig: Marey.Figure -> Marey.Figure
+
+        [<System.Runtime.CompilerServices.Extension>]
+        static member
+          AddBarLabels: fig: Marey.Figure * format: Marey.TickFormat ->
+                          Marey.Figure
+
+        [<System.Runtime.CompilerServices.Extension>]
+        static member
+          AddErrorbarsBy: fig: Marey.Figure * keys: 'k seq * groups: 'g seq *
+                          values: float seq * errors: float seq *
+                          [<System.Runtime.InteropServices.Optional;
+                            System.Runtime.InteropServices.DefaultParameterValue
+                            ((null :> obj))>] yUnit: Marey.IUnit -> Marey.Figure
+                            when 'k: equality and 'g: equality
+
+        [<System.Runtime.CompilerServices.Extension>]
         static member
           AddLabels: fig: Marey.Figure * labels: string seq -> Marey.Figure
 
@@ -2654,6 +3046,14 @@ namespace Marey.CSharp
 
         [<System.Runtime.CompilerServices.Extension>]
         static member
+          HatchByKey: fig: Marey.Figure * keys: 'k seq -> Marey.Figure
+                        when 'k: equality
+
+        [<System.Runtime.CompilerServices.Extension>]
+        static member Horizontal: fig: Marey.Figure -> Marey.Figure
+
+        [<System.Runtime.CompilerServices.Extension>]
+        static member
           Overlay: fig: Marey.Figure * top: Marey.Figure -> Marey.Figure
 
         [<System.Runtime.CompilerServices.Extension>]
@@ -2682,6 +3082,9 @@ namespace Marey.CSharp
 
         [<System.Runtime.CompilerServices.Extension>]
         static member ShareAxes: fig: Marey.Figure -> Marey.Figure
+
+        [<System.Runtime.CompilerServices.Extension>]
+        static member ShareColor: fig: Marey.Figure -> Marey.Figure
 
         [<System.Runtime.CompilerServices.Extension>]
         static member ShareX: fig: Marey.Figure -> Marey.Figure
@@ -2737,6 +3140,33 @@ namespace Marey.CSharp
 
         [<System.Runtime.CompilerServices.Extension>]
         static member
+          WithColorAxis: fig: Marey.Figure * axis: Marey.AxisConfig ->
+                           Marey.Figure
+
+        [<System.Runtime.CompilerServices.Extension>]
+        static member
+          WithColorBins: fig: Marey.Figure * edges: float seq *
+                         [<System.Runtime.InteropServices.Optional;
+                           System.Runtime.InteropServices.DefaultParameterValue
+                           ((null :> obj))>] unit: Marey.IUnit -> Marey.Figure
+
+        [<System.Runtime.CompilerServices.Extension>]
+        static member
+          WithColorBins: fig: Marey.Figure * edges: float seq *
+                         colors: Marey.Color seq *
+                         [<System.Runtime.InteropServices.Optional;
+                           System.Runtime.InteropServices.DefaultParameterValue
+                           ((null :> obj))>] unit: Marey.IUnit -> Marey.Figure
+
+        [<System.Runtime.CompilerServices.Extension>]
+        static member
+          WithColorCentre: fig: Marey.Figure * value: float *
+                           [<System.Runtime.InteropServices.Optional;
+                             System.Runtime.InteropServices.DefaultParameterValue
+                             ((null :> obj))>] unit: Marey.IUnit -> Marey.Figure
+
+        [<System.Runtime.CompilerServices.Extension>]
+        static member
           WithColorDomain: fig: Marey.Figure * lo: float * hi: float *
                            [<System.Runtime.InteropServices.Optional;
                              System.Runtime.InteropServices.DefaultParameterValue
@@ -2744,7 +3174,118 @@ namespace Marey.CSharp
 
         [<System.Runtime.CompilerServices.Extension>]
         static member
+          WithColorExtend: fig: Marey.Figure * extend: Marey.ColorExtend ->
+                             Marey.Figure
+
+        [<System.Runtime.CompilerServices.Extension>]
+        static member
           WithColorLabel: fig: Marey.Figure * label: string -> Marey.Figure
+
+        [<System.Runtime.CompilerServices.Extension>]
+        static member WithColorLog: fig: Marey.Figure -> Marey.Figure
+
+        [<System.Runtime.CompilerServices.Extension>]
+        static member
+          WithColorLook: fig: Marey.Figure * look: Marey.AxisLook ->
+                           Marey.Figure
+
+        [<System.Runtime.CompilerServices.Extension>]
+        static member
+          WithColorMinorTicks: fig: Marey.Figure * minor: Marey.MinorSpec ->
+                                 Marey.Figure
+
+        [<System.Runtime.CompilerServices.Extension>]
+        static member
+          WithColorOutside: fig: Marey.Figure * outside: Marey.Outside ->
+                              Marey.Figure
+
+        [<System.Runtime.CompilerServices.Extension>]
+        static member
+          WithColorPower: fig: Marey.Figure * p: float -> Marey.Figure
+
+        [<System.Runtime.CompilerServices.Extension>]
+        static member
+          WithColorPrefix: fig: Marey.Figure * prefix: Marey.Prefix ->
+                             Marey.Figure
+
+        [<System.Runtime.CompilerServices.Extension>]
+        static member
+          WithColorScaleKind: fig: Marey.Figure * kind: Marey.ScaleKind ->
+                                Marey.Figure
+
+        [<System.Runtime.CompilerServices.Extension>]
+        static member
+          WithColorSymlog: fig: Marey.Figure * logBase: float * linthresh: float ->
+                             Marey.Figure
+
+        [<System.Runtime.CompilerServices.Extension>]
+        static member WithColorSymmetric: fig: Marey.Figure -> Marey.Figure
+
+        [<System.Runtime.CompilerServices.Extension>]
+        static member
+          WithColorTickFormat: fig: Marey.Figure *
+                               format: System.Func<float,string> -> Marey.Figure
+
+        [<System.Runtime.CompilerServices.Extension>]
+        static member
+          WithColorTickFormat: fig: Marey.Figure * format: Marey.TickFormat ->
+                                 Marey.Figure
+
+        [<System.Runtime.CompilerServices.Extension>]
+        static member
+          WithColorTicksAt: fig: Marey.Figure * values: float seq *
+                            [<System.Runtime.InteropServices.Optional;
+                              System.Runtime.InteropServices.DefaultParameterValue
+                              ((null :> obj))>] unit: Marey.IUnit ->
+                              Marey.Figure
+
+        [<System.Runtime.CompilerServices.Extension>]
+        static member
+          WithColorTicksEvery: fig: Marey.Figure * step: float *
+                               [<System.Runtime.InteropServices.Optional;
+                                 System.Runtime.InteropServices.DefaultParameterValue
+                                 ((null :> obj))>] unit: Marey.IUnit ->
+                                 Marey.Figure
+
+        [<System.Runtime.CompilerServices.Extension>]
+        static member
+          WithColorTicksNamed: fig: Marey.Figure * values: float seq *
+                               labels: string seq *
+                               [<System.Runtime.InteropServices.Optional;
+                                 System.Runtime.InteropServices.DefaultParameterValue
+                                 ((null :> obj))>] unit: Marey.IUnit ->
+                                 Marey.Figure
+
+        [<System.Runtime.CompilerServices.Extension>]
+        static member
+          WithColorbar: fig: Marey.Figure *
+                        f: System.Func<Marey.ColorbarConfig,Marey.ColorbarConfig> ->
+                          Marey.Figure
+
+        [<System.Runtime.CompilerServices.Extension>]
+        static member WithColorbarBelow: fig: Marey.Figure -> Marey.Figure
+
+        [<System.Runtime.CompilerServices.Extension>]
+        static member
+          WithColorbarLength: fig: Marey.Figure * fraction: float ->
+                                Marey.Figure
+
+        [<System.Runtime.CompilerServices.Extension>]
+        static member
+          WithColorbarProportional: fig: Marey.Figure -> Marey.Figure
+
+        [<System.Runtime.CompilerServices.Extension>]
+        static member
+          WithContourLabelFormat: fig: Marey.Figure * format: Marey.TickFormat ->
+                                    Marey.Figure
+
+        [<System.Runtime.CompilerServices.Extension>]
+        static member
+          WithContourLabels: fig: Marey.Figure *
+                             [<System.Runtime.InteropServices.Optional;
+                               System.Runtime.InteropServices.DefaultParameterValue
+                               ((null :> obj))>] unit: Marey.IUnit ->
+                               Marey.Figure
 
         [<System.Runtime.CompilerServices.Extension>]
         static member
@@ -2759,6 +3300,11 @@ namespace Marey.CSharp
         static member WithDomainIncluded: fig: Marey.Figure -> Marey.Figure
 
         [<System.Runtime.CompilerServices.Extension>]
+        static member
+          WithEdge: fig: Marey.Figure * color: Marey.Color * width: float ->
+                      Marey.Figure
+
+        [<System.Runtime.CompilerServices.Extension>]
         static member WithEqualAspect: fig: Marey.Figure -> Marey.Figure
 
         [<System.Runtime.CompilerServices.Extension>]
@@ -2769,6 +3315,13 @@ namespace Marey.CSharp
         [<System.Runtime.CompilerServices.Extension>]
         static member
           WithGrid: fig: Marey.Figure * x: bool * y: bool -> Marey.Figure
+
+        [<System.Runtime.CompilerServices.Extension>]
+        static member
+          WithHatch: fig: Marey.Figure * hatch: Marey.Hatch -> Marey.Figure
+
+        [<System.Runtime.CompilerServices.Extension>]
+        static member WithHollow: fig: Marey.Figure -> Marey.Figure
 
         [<System.Runtime.CompilerServices.Extension>]
         static member
@@ -3192,6 +3745,13 @@ namespace Marey.CSharp
                  when 'k: equality
 
         static member
+          BarsBy: keys: 'k seq * groups: 'g seq * values: float seq *
+                  [<System.Runtime.InteropServices.Optional;
+                    System.Runtime.InteropServices.DefaultParameterValue
+                    ((null :> obj))>] yUnit: Marey.IUnit -> Marey.Figure
+                    when 'k: equality and 'g: equality
+
+        static member
           Boxplot: keys: 'k seq * values: float seq *
                    [<System.Runtime.InteropServices.Optional;
                      System.Runtime.InteropServices.DefaultParameterValue
@@ -3206,6 +3766,13 @@ namespace Marey.CSharp
                      System.Runtime.InteropServices.DefaultParameterValue
                      ((null :> obj))>] yUnit: Marey.IUnit -> Marey.Figure
                      when 'k: equality
+
+        static member
+          StackedBy: keys: 'k seq * groups: 'g seq * values: float seq *
+                     [<System.Runtime.InteropServices.Optional;
+                       System.Runtime.InteropServices.DefaultParameterValue
+                       ((null :> obj))>] yUnit: Marey.IUnit -> Marey.Figure
+                       when 'k: equality and 'g: equality
 
         static member
           Violin: keys: 'k seq * values: float seq *

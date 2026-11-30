@@ -28,6 +28,29 @@ type ChannelMap =
     | ColorByValue of scale: PackedScale * ramp: Ramp
     /// Marker diameter interpolated between two device sizes over a dimensioned scale.
     | SizeByValue of scale: PackedScale * smallest: float<px> * largest: float<px>
+    /// **One colour per bin between stated edges** (matplotlib's `BoundaryNorm`): a value takes
+    /// the colour of the bin it falls in, found exactly, with no quantiser in between. A value
+    /// on an edge is in the bin above it; one below the first edge is in the first bin and one
+    /// above the last in the last, unless the channel drops it. `colors.[i]` is the bin from
+    /// `edges.[i]` to `edges.[i + 1]`, so there is one colour fewer than there are edges. The
+    /// scale, raw in its unit, gives the bar its axis and its kind.
+    | ColorByBins of scale: PackedScale * edges: float[] * colors: Color[]
+    /// One hatch per level, index-aligned with `levels`: the greyscale page's other way to tell
+    /// categories apart, beside shape.
+    | HatchByLevel of levels: string[] * hatches: Hatch[]
+
+/// **What a continuous channel does with a finite value beyond its domain.**
+///
+/// The two answers a colorbar can give honestly. `Clamp` draws the value in the end colour,
+/// which is what matplotlib does and what a stated domain that trims outliers wants; the bar
+/// then grows a triangle at that end, so the page says the colour is a floor or a ceiling.
+/// `Drop` leaves the value out, as a NaN is left out, and counts it: an image whose clipped
+/// pixels should be absent rather than saturated.
+type Outside =
+    /// Drawn in the colour of the domain's nearer end. The default.
+    | Clamp
+    /// Not drawn, and counted as unmapped.
+    | Drop
 
 /// **One non-positional channel**: a value per point, a mapping, and the quantity's name.
 ///
@@ -43,7 +66,15 @@ type Channel =
       /// One value per point of the layer this channel belongs to: a **level number** under a
       /// categorical map, a raw data value in the scale's unit under a continuous one.
       Values: float[]
-      Map: ChannelMap }
+      Map: ChannelMap
+      /// A finite value beyond a continuous channel's domain: clamped to the end colour, or
+      /// dropped. Read by the continuous arms only.
+      Outside: Outside
+      /// The value a continuous colour channel's ramp puts its middle at, in the scale's unit:
+      /// a diverging ramp's neutral colour at 0 K on a domain of −1 … 3 K. The ramp is moved,
+      /// not the bar: equal lengths of bar stay equal amounts of the quantity. `None` leaves the
+      /// ramp's middle at the domain's.
+      Centre: float option }
 
 /// **The quantiser, and the grouping it makes possible.**
 ///
@@ -133,6 +164,28 @@ module internal Channel =
         | ShapeByLevel(_, shapes) -> max 1 shapes.Length
         | ColorByValue _ -> ColorSteps
         | SizeByValue(_, _, largest) -> int (ceil (largest / SizeStep)) + 1
+        | ColorByBins(_, _, colors) -> max 1 colors.Length
+        | HatchByLevel(_, hatches) -> max 1 hatches.Length
+
+    /// **The bin `v` is in**, between ascending `edges`, by binary search: an edge belongs to the
+    /// bin above it, and a value past either end to the end bin. Exact, which is the point: a
+    /// stepped ramp through the 256-step quantiser put 0.99 in the bin from 1 to 2.
+    let binOf (edges: float[]) (v: float) : int =
+        let bins = edges.Length - 1
+
+        if bins <= 0 then 0
+        elif v < edges.[1] then 0
+        elif v >= edges.[bins - 1] then bins - 1
+        else
+            // edges.[lo] <= v < edges.[hi], with lo the answer once they are adjacent.
+            let mutable lo = 1
+            let mutable hi = bins - 1
+
+            while hi - lo > 1 do
+                let mid = (lo + hi) / 2
+                if v < edges.[mid] then hi <- mid else lo <- mid
+
+            lo
 
     /// **The bucketing function for a mapping**, with everything scale-dependent computed once.
     ///
@@ -148,32 +201,64 @@ module internal Channel =
     /// measurement, and giving it the foreground colour invents a category. So it is dropped
     /// from every batch, which is what a masked value does elsewhere in the field and the only
     /// option that does not put a wrong mark on the page. `split` reports how many.
-    let bucketer (map: ChannelMap) : float -> int =
+    ///
+    /// A value the scale **cannot place** is the same case. A log norm gives zero and a negative
+    /// value no position, and painting them in the low end colour put a measurement on the page
+    /// that was never made (with a domain derived from such data, every mark took the low end).
+    /// So the test is on the *projection*, not the value, and it holds for every kind, a kind
+    /// added later included. Beyond the domain, `outside` says: `Clamp` takes the end bucket,
+    /// `Drop` gives none.
+    let bucketerWith (outside: Outside) (map: ChannelMap) : float -> int =
         let level (n: int) (value: float) =
             let i = int (Num.roundEven value)
             if i < 0 || i >= n then -1 else i
 
+        let projected (erased: IScaleErased) (v: float) =
+            if not (finite v) then
+                None
+            else
+                let t = float (erased.Project v)
+
+                if not (finite t) then None
+                elif outside = Drop && (t < 0.0 || t > 1.0) then None
+                else Some t
+
         match map with
         | ColorByLevel(_, colors) -> fun v -> if finite v then level colors.Length v else -1
         | ShapeByLevel(_, shapes) -> fun v -> if finite v then level shapes.Length v else -1
+        | HatchByLevel(_, hatches) -> fun v -> if finite v then level hatches.Length v else -1
         | ColorByValue(scale, _) ->
             let erased = erasedScale scale
 
             fun v ->
-                if not (finite v) then
-                    -1
-                else
-                    let t = clamp01 (float (erased.Project v))
-                    min (ColorSteps - 1) (int (t * float ColorSteps))
+                match projected erased v with
+                | None -> -1
+                | Some t -> min (ColorSteps - 1) (int (clamp01 t * float ColorSteps))
         | SizeByValue(scale, smallest, largest) ->
             let erased = erasedScale scale
 
             fun v ->
-                if not (finite v) then
+                match projected erased v with
+                | None -> -1
+                | Some t -> int (quantiseSize (sizeAt smallest largest t) / SizeStep)
+        | ColorByBins(scale, edges, colors) ->
+            let erased = erasedScale scale
+            let n = colors.Length
+            let first, last = edges.[0], edges.[edges.Length - 1]
+
+            fun v ->
+                if not (finite v) || not (finite (float (erased.Project v))) || n = 0 then
+                    -1
+                elif outside = Drop && (v < first || v > last) then
                     -1
                 else
-                    let t = float (erased.Project v)
-                    int (quantiseSize (sizeAt smallest largest t) / SizeStep)
+                    binOf edges v
+
+    /// `bucketerWith Clamp`: the mapping alone, for a caller with no channel in hand.
+    let bucketer (map: ChannelMap) : float -> int = bucketerWith Clamp map
+
+    /// The bucketing function for a channel, its `Outside` applied.
+    let bucketerOf (c: Channel) : float -> int = bucketerWith c.Outside c.Map
 
     /// One value's bucket. The convenient form; `bucketer` is the one a loop should use.
     let bucketOf (map: ChannelMap) (value: float) : int = bucketer map value
@@ -200,14 +285,35 @@ module internal Channel =
             | SizeByValue _ ->
                 { st with
                     MarkerSize = float bucket * SizeStep }
+            | ColorByBins(_, _, colors) -> { st with Color = colors.[min bucket (colors.Length - 1)] }
+            | HatchByLevel(_, hatches) -> { st with Hatch = Some hatches.[bucket % hatches.Length] }
+
+    /// **The ramp with its middle moved to `tc`**, a position in [0, 1]: each half of the ramp
+    /// stretched over its side of the centre, so `t = tc` takes the colour `t = 0.5` had and the
+    /// ends keep theirs. A diverging ramp's neutral lands on the centre whatever the domain.
+    let centreRamp (tc: float) (ramp: Ramp) : Ramp =
+        let tc = clamp01 tc
+
+        let moved (p: float) =
+            if p <= 0.5 then p * 2.0 * tc else tc + (p - 0.5) * 2.0 * (1.0 - tc)
+
+        // A stop at exactly 0.5 is the neutral; a ramp without one gets it, sampled, so the
+        // neutral moves with the centre rather than being interpolated across it.
+        let stops =
+            if ramp.Stops |> Array.exists (fun (p, _) -> p = 0.5) then
+                ramp.Stops
+            else
+                Array.append ramp.Stops [| 0.5, Ramp.at ramp 0.5 |] |> Array.sortBy fst
+
+        { ramp with Stops = stops |> Array.map (fun (p, c) -> moved p, c) }
 
     /// The levels a categorical mapping enumerates, for the legend.
     let levelsOf (ch: Channel) =
         match ch.Map with
         | ColorByLevel(levels, _)
-        | ShapeByLevel(levels, _) -> Some levels
-        | ColorByValue _
-        | SizeByValue _ -> None
+        | ShapeByLevel(levels, _)
+        | HatchByLevel(levels, _) -> Some levels
+        | _ -> None
 
     let isCategorical (ch: Channel) = (levelsOf ch).IsSome
 
@@ -234,7 +340,7 @@ module internal Channel =
         else
             let maps = channels |> Array.map (fun c -> c.Map)
             let counts = maps |> Array.map bucketCount
-            let bucketers = maps |> Array.map bucketer
+            let bucketers = channels |> Array.map bucketerOf
 
             // Strides, right to left: bucket 3 of channel 1 and bucket 3 of channel 0 must not
             // collide, and the key must stay inside an int64 for any bucket count this module
@@ -319,7 +425,9 @@ module internal Channel =
     let colorByLevel (theme: Theme) (levels: string[]) (values: float[]) : Channel =
         { Label = ""
           Values = values
-          Map = ColorByLevel(levels, levelColors theme levels.Length) }
+          Map = ColorByLevel(levels, levelColors theme levels.Length)
+          Outside = Clamp
+          Centre = None }
 
     /// A categorical shape channel over the theme's shape cycle. Paired with `colorByLevel` on
     /// the same levels it is the redundant encoding, and the two produce one batch per level
@@ -327,13 +435,50 @@ module internal Channel =
     let shapeByLevel (theme: Theme) (levels: string[]) (values: float[]) : Channel =
         { Label = ""
           Values = values
-          Map = ShapeByLevel(levels, levelShapes theme levels.Length) }
+          Map = ShapeByLevel(levels, levelShapes theme levels.Length)
+          Outside = Clamp
+          Centre = None }
+
+    /// The hatches a theme gives `n` levels: its own cycle, or `Hatch.cycle` when it names none.
+    let levelHatches (theme: Theme) (n: int) : Hatch[] =
+        let hatches = if theme.Hatches.Length = 0 then Hatch.cycle else theme.Hatches
+        Array.init n (fun i -> hatches.[i % hatches.Length])
+
+    /// A categorical hatch channel over the theme's hatch cycle.
+    let hatchByLevel (theme: Theme) (levels: string[]) (values: float[]) : Channel =
+        { Label = ""
+          Values = values
+          Map = HatchByLevel(levels, levelHatches theme levels.Length)
+          Outside = Clamp
+          Centre = None }
 
     /// A continuous colour channel. The scale carries the unit, so the colorbar labels itself.
     let colorByValue (label: string) (ramp: Ramp) (scale: Scale<'u>) (values: float<'u>[]) : Channel =
         { Label = label
           Values = values |> Array.map float
-          Map = ColorByValue(Erase.packScale scale, ramp) }
+          Map = ColorByValue(Erase.packScale scale, ramp)
+          Outside = Clamp
+          Centre = None }
+
+    /// The colours a ramp gives `bins` uniform bins: each bin's midpoint along the bar, coloured
+    /// through the quantiser a continuous channel uses, so a bin and a continuous mark at its
+    /// midpoint are one colour.
+    let binColors (ramp: Ramp) (bins: int) : Color[] =
+        Array.init bins (fun i ->
+            let t = (float i + 0.5) / float bins
+            let bucket = min (ColorSteps - 1) (int (t * float ColorSteps))
+            Ramp.at ramp (stepMidpoint ColorSteps bucket))
+
+    /// Edges that ascend, finite and at least two of them, or a refusal that says which.
+    let checkEdges (edges: float[]) =
+        if edges.Length < 2 then
+            invalidArg "edges" "Marey: colour bins need at least two edges."
+
+        if edges |> Array.exists (fun e -> not (finite e)) then
+            invalidArg "edges" "Marey: colour bin edges must be finite numbers."
+
+        if edges |> Array.pairwise |> Array.exists (fun (a, b) -> not (b > a)) then
+            invalidArg "edges" (sprintf "Marey: colour bin edges must ascend, and %A do not." edges)
 
     /// A continuous size channel, between two device diameters.
     let sizeByValue
@@ -345,4 +490,6 @@ module internal Channel =
         : Channel =
         { Label = label
           Values = values |> Array.map float
-          Map = SizeByValue(Erase.packScale scale, smallest, largest) }
+          Map = SizeByValue(Erase.packScale scale, smallest, largest)
+          Outside = Clamp
+          Centre = None }

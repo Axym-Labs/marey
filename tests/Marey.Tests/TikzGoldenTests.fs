@@ -378,6 +378,18 @@ module Figures =
     let ``an inset`` () =
         check "figure-inset.tex" (Chart.render TikzBackend.render insetSurface insetFigure)
 
+    /// Colour and categories: norms, a centred bar below, bins, the marker shapes, bars,
+    /// contour labels.
+    [<Fact>]
+    let ``colour and categories`` () =
+        let s = ColourAndCategories.surface
+        check "figure-color-norms.tex" (Chart.render TikzBackend.render s ColourAndCategories.norms)
+        check "figure-color-centre.tex" (Chart.render TikzBackend.render s ColourAndCategories.centre)
+        check "figure-color-bins.tex" (Chart.render TikzBackend.render s ColourAndCategories.bins)
+        check "figure-markers.tex" (Chart.render TikzBackend.render s ColourAndCategories.markers)
+        check "figure-bars.tex" (Chart.render TikzBackend.render s ColourAndCategories.bars)
+        check "figure-contour-labels.tex" (Chart.render TikzBackend.render s ColourAndCategories.contourLabels)
+
     /// Gate 6 meets gate 7. A baseline can be byte-stable, valid TeX and *blank* — that is
     /// precisely the failure this milestone already shipped once. So the committed figure is also
     /// compiled and looked at, which is what makes it a record of a picture rather than of a

@@ -1278,6 +1278,29 @@ namespace Marey
         | MarkCross
         | MarkPlus
 
+        | MarkStar
+
+        | MarkPentagon
+
+        | MarkHexagon
+
+        | MarkTriangleLeft
+
+        | MarkTriangleRight
+
+        | MarkVLine
+
+        | MarkHLine
+
+    [<RequireQualifiedAccess>]
+    module MarkerOutline =
+
+        [<Literal>]
+        val StarInner: float = 0.38196601125010515
+
+        val points:
+          shape: MarkerShape -> size: float -> (float * float) array option
+
     [<NoComparison>]
     type MarkerBatch =
         {
@@ -1579,7 +1602,7 @@ namespace Marey
     module Wire =
 
         [<Literal>]
-        val Version: int = 1
+        val Version: int = 2
 
         val encode: n: Node -> byte array
 

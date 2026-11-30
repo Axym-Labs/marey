@@ -87,7 +87,7 @@ type PaletteReport =
 /// The colour system.
 ///
 /// Categorical: **Okabe–Ito**, the eight-colour set designed for dichromats. Sequential:
-/// viridis / cividis / magma, all perceptually ordered. Diverging: built here, in Oklab, rather
+/// viridis / cividis / magma / inferno / plasma, all perceptually ordered. Diverging: built here, in Oklab, rather
 /// than quoted from a table — a signed field needs a map whose two arms are lightness-symmetric
 /// about a neutral centre, and that is a two-line construction in a perceptual space and a
 /// hand-tuned mess outside one.
@@ -166,7 +166,21 @@ module Palette =
             "magma"
             [| "#000004"; "#180F3D"; "#440F76"; "#721F81"; "#9E2F7F"; "#CD4071"; "#F1605D"; "#FD9668"; "#FEC98D"; "#FCFDBF" |]
 
-    let sequential = [| viridis; cividis; magma |]
+    /// The family's fourth member: black through red to pale yellow, a longer lightness travel
+    /// than magma's at the top. From the published CC0 table, as viridis.
+    let inferno =
+        Ramp.ofHex
+            "inferno"
+            [| "#000004"; "#1B0C41"; "#4C0C6B"; "#781C6D"; "#A52C60"; "#CF4446"; "#ED6925"; "#FB9906"; "#F7D13D"; "#FCFFA4" |]
+
+    /// The family's brightest at its dark end: blue through magenta to yellow, for a figure
+    /// printed on a dark ground or wanting no black. From the published CC0 table, as viridis.
+    let plasma =
+        Ramp.ofHex
+            "plasma"
+            [| "#0D0887"; "#46039F"; "#7401A8"; "#9C179E"; "#BD3786"; "#D8576B"; "#ED7953"; "#FA9E3B"; "#FDCA26"; "#F0F921" |]
+
+    let sequential = [| viridis; cividis; magma; inferno; plasma |]
 
     // ---- Diverging, constructed in Oklab -----------------------------------------------
 
@@ -209,6 +223,52 @@ module Palette =
     /// the loss of the L cone better than blue/red does.
     let divergingGreenPurple =
         divergingBetween "diverging-gp" 150.0<deg> 320.0<deg> 0.115 0.47 0.965
+
+    /// **ColorBrewer's RdBu**, eleven classes: dark red at the low end through near-white to dark
+    /// blue at the high end, as matplotlib's `RdBu`. For a field whose low end is the warm one
+    /// (`Ramp.reverse` for the other way). ColorBrewer, by Cynthia Brewer, Mark Harrower and The
+    /// Pennsylvania State University, under the Apache License 2.0; see THIRD-PARTY-NOTICES.md.
+    let redBlue =
+        Ramp.ofHex
+            "red-blue"
+            [| "#67001F"; "#B2182B"; "#D6604D"; "#F4A582"; "#FDDBC7"; "#F7F7F7"; "#D1E5F0"; "#92C5DE"; "#4393C3"; "#2166AC"; "#053061" |]
+
+    /// **Moreland's cool-warm**, matplotlib's `coolwarm`: blue to red through a light grey, both
+    /// arms of one lightness profile, so a figure that is also printed in grey keeps its order
+    /// on each side. Kenneth Moreland, "Diverging Color Maps for Scientific Visualization" (2009);
+    /// its table is in the public domain.
+    let coolWarm =
+        Ramp.ofHex
+            "cool-warm"
+            [| "#3B4CC0"; "#4E68D8"; "#6282EA"; "#779AF7"; "#8DB0FE"; "#A3C2FE"; "#B9D0F9"; "#CCD9ED"; "#DDDCDC"
+               "#EBD3C6"; "#F4C5AD"; "#F7B194"; "#F49A7B"; "#EC7F63"; "#DE614D"; "#CB3E38"; "#B40426" |]
+
+    /// **A cyclic ramp, for a phase or an angle**: light and grey at both ends, so −π and π are
+    /// one colour; through blue to its darkest at the middle, and back through red. Built in
+    /// Oklab as `diverging` is: lightness falls from the ends to the middle as half a cosine, so
+    /// it turns smoothly at the wrap and at the middle and is the same at t and 1 − t, and chroma
+    /// is zero at both, where the hue changes side. Marey's own, rather than matplotlib's
+    /// `twilight`. A smooth heatmap interpolates across the wrap: −π beside π reads as 0.
+    let cyclic =
+        let n = 49
+        let endL, midL, chroma = 0.93, 0.32, 0.13
+
+        let stops =
+            Array.init n (fun i ->
+                let t = float i / float (n - 1)
+                let d = abs (2.0 * t - 1.0)
+                let l = midL + (endL - midL) * (1.0 - cos (System.Math.PI * d)) / 2.0
+                let c = chroma * sin (System.Math.PI * d)
+                let h = if t < 0.5 then 260.0<deg> else 30.0<deg>
+
+                t,
+                Color.ofOklch
+                    { L = l
+                      C = c
+                      H = Space.radOfDeg h
+                      Alpha = 1.0 })
+
+        { Name = "cyclic"; Stops = stops }
 
     // ---- sRGB transfer function --------------------------------------------------------
     //
@@ -402,6 +462,13 @@ module Palette =
             prev <- l
 
         ok
+
+    /// **Does the ramp come back to where it starts?** Its ends within 0.002 of each other in
+    /// Oklab: what a phase or an angle needs, since its two ends are one value.
+    let isCyclic (r: Ramp) =
+        let a = Color.toOklab (Ramp.at r 0.0)
+        let b = Color.toOklab (Ramp.at r 1.0)
+        sqrt ((a.L - b.L) ** 2.0 + (a.A - b.A) ** 2.0 + (a.B - b.B) ** 2.0) <= 0.002
 
     /// Total lightness travel of a ramp, end to end. A diverging map should come back to where
     /// it started; a sequential map should not.
