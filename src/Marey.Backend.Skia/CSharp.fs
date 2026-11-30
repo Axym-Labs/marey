@@ -15,3 +15,11 @@ type PdfRenderer =
 
     /// A scene as PDF bytes. `SkiaBackend.renderPdf`.
     static member Render(extent: Extent<px>, node: Node) : byte[] = SkiaBackend.renderPdf extent node
+
+/// EPS through Skia's PDF and Ghostscript or `pdftops`, as a C# delegate:
+/// `fig.Save(EpsRenderer.Render, "plot.eps", 800, 500)`.
+[<AbstractClass; Sealed>]
+type EpsRenderer =
+
+    /// A scene as EPS bytes. `SkiaBackend.renderEps`.
+    static member Render(extent: Extent<px>, node: Node) : byte[] = SkiaBackend.renderEps extent node

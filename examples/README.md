@@ -1,6 +1,6 @@
 # Examples
 
-Twenty-three standalone scripts, one notebook, and one browser app. Start with
+Twenty-four standalone scripts, one notebook, and one browser app. Start with
 [`reel.fsx`](reel.fsx) if you want to see what the library does before reading how, or with
 [`free-fall.fsx`](free-fall.fsx) if you would rather read the smallest complete thing first.
 
@@ -22,6 +22,7 @@ static anywhere else.
 | [`oscillator.fsx`](oscillator.fsx) | The usual scientific figure, with a model curve, measured points, error bars and a legend. Synthetic data, seeded so the output is reproducible. |
 | [`paper-figure.fsx`](paper-figure.fsx) | The last ten minutes of a figure for a paper, done by the library, as one figure. A fit sits over its residuals and shares their time axis, three to one in height, with a rule at zero that moves neither axis. Beside them, spanning both rows, is a spectrum with its lines marked by arrows, ticks every 50 nm stated in metres and written in nanometres, minor ticks, a shaded passband, photon energy along the top and the legend outside. The panels are lettered in reading order, under `Theme.publication`. |
 | [`co2-record.fsx`](co2-record.fsx) | Real measurements with real uncertainties, and where the units story stops: a mole fraction in ppm is dimensionless, so the label is written by hand. |
+| [`lab-log.fsx`](lab-log.fsx) | Dates on an axis: four days of a lab's temperature and humidity, logged in Berlin's wall clock across the change to summer time. The naive times are read in their zone, the axis is ticked at local midnights with the 29th an hour short, elapsed hours run along the top, and a zoom onto one day ticks its hours. |
 | [`temperature-anomaly.fsx`](temperature-anomaly.fsx) | Real data in kelvin, and why an anomaly is **not** degrees Celsius. No compiler can catch that units error, since both witnesses share a dimension. |
 | [`shaped-text.fsx`](shaped-text.fsx) | The same figure arranged by two text measurers and drawn by the same renderer, so the only difference in the two PNGs is what measuring text properly does to a layout. Also the vector PDF, and which font the machine actually resolved. |
 | [`morph.fsx`](morph.fsx) | Path morphing, and the two things about it that look like defects and are not: a closed ring's start point is not rotated to match its partner, and subpaths pair by index. Writes a filmstrip that shows both. |

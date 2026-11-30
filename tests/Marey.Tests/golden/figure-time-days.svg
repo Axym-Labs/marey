@@ -1,0 +1,50 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="640" height="360" viewBox="0 0 640 360">
+  <defs>
+    <clipPath id="qc" clipPathUnits="userSpaceOnUse"><path d="M60.349 308.567L619.328 308.567L619.328 72.583L60.349 72.583Z"/></clipPath>
+  </defs>
+  <g id="figure">
+    <path d="M0 360L640 360L640 0L0 0Z" fill="#ffffff"/>
+    <g role="note" data-marey-role="annotation" aria-label="Four days, in UTC">
+      <text x="320" y="14" font-family="Inter, -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, Helvetica Neue, Arial, sans-serif" font-size="17.333" font-weight="600" text-anchor="middle" dominant-baseline="hanging" fill="#14181f">Four days, in UTC</text>
+    </g>
+    <g id="figure_panel-0-0">
+      <g role="graphics-object" data-marey-role="other:panel" aria-label="panel" data-row="0" data-col="0" data-layers="1" data-x-tick-rule="all" data-y-tick-rule="all">
+        <g id="figure_panel-0-0_grid">
+          <g role="presentation" data-marey-role="decoration" aria-hidden="true" data-lines="4">
+            <path d="M60.349 282.108L619.328 282.108M60.349 224.9L619.328 224.9M60.349 167.692L619.328 167.692M60.349 110.484L619.328 110.484" fill="none" stroke="#e7e9ed" stroke-width="1"/>
+          </g>
+        </g>
+        <g clip-path="url(#qc)">
+          <g id="figure_panel-0-0_layer-0">
+            <g role="graphics-object" data-marey-role="series" aria-label="series" data-series="" data-points="97">
+              <path d="M85.757 224.9L91.051 209.883L96.344 194.866L101.638 179.848L106.931 164.831L112.224 149.814L117.518 134.797L122.811 148.384L128.104 161.971L133.398 175.558L138.691 189.145L143.984 202.732L149.278 216.319L154.571 229.906L159.864 243.492L165.158 257.079L170.451 270.666L175.745 284.253L181.038 297.84L186.331 282.823L191.625 267.806L196.918 252.789L202.211 237.772L207.505 222.755L212.798 207.737L218.091 192.72L223.385 177.703L228.678 162.686L233.971 147.669L239.265 132.652L244.558 117.635L249.852 131.222L255.145 144.809L260.438 158.395L265.732 171.982L271.025 185.569L276.318 199.156L281.612 212.743L286.905 226.33L292.198 239.917L297.492 253.504L302.785 267.091L308.079 280.678L313.372 265.661L318.665 250.643L323.959 235.626L329.252 220.609L334.545 205.592L339.839 190.575L345.132 175.558L350.425 160.541L355.719 145.524L361.012 130.507L366.305 115.489L371.599 100.472L376.892 114.059L382.186 127.646L387.479 141.233L392.772 154.82L398.066 168.407L403.359 181.994L408.652 195.581L413.946 209.168L419.239 222.755L424.532 236.341L429.826 249.928L435.119 263.515L440.412 248.498L445.706 233.481L450.999 218.464L456.293 203.447L461.586 188.43L466.879 173.413L472.173 158.395L477.466 143.378L482.759 128.361L488.053 113.344L493.346 98.327L498.639 83.31L503.933 96.897L509.226 110.484L514.52 124.071L519.813 137.658L525.106 151.244L530.4 164.831L535.693 178.418L540.986 192.005L546.28 205.592L551.573 219.179L556.866 232.766L562.16 246.353L567.453 231.336L572.746 216.319L578.04 201.302L583.333 186.284L588.627 171.267L593.92 156.25" fill="none" stroke="#0072b2" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+            </g>
+          </g>
+        </g>
+        <g id="figure_panel-0-0_axis-x">
+          <g role="graphics-object" data-marey-role="axis" aria-label="t, Mar 2026 [UTC]" data-side="bottom" data-unit="UTC" data-prefix="" data-ticks="5" data-tick-rule="all">
+            <path d="M60.349 308.567L619.328 308.567" fill="none" stroke="#39414d" stroke-width="0.9"/>
+            <path d="M85.757 308.567L85.757 311.567M212.798 308.567L212.798 311.567M339.839 308.567L339.839 311.567M466.879 308.567L466.879 311.567M593.92 308.567L593.92 311.567" fill="none" stroke="#39414d" stroke-width="0.9"/>
+            <text x="85.757" y="315.567" font-family="Inter, -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, Helvetica Neue, Arial, sans-serif" font-size="12" text-anchor="middle" dominant-baseline="hanging" fill="#14181f">27</text>
+            <text x="212.798" y="315.567" font-family="Inter, -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, Helvetica Neue, Arial, sans-serif" font-size="12" text-anchor="middle" dominant-baseline="hanging" fill="#14181f">28</text>
+            <text x="339.839" y="315.567" font-family="Inter, -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, Helvetica Neue, Arial, sans-serif" font-size="12" text-anchor="middle" dominant-baseline="hanging" fill="#14181f">29</text>
+            <text x="466.879" y="315.567" font-family="Inter, -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, Helvetica Neue, Arial, sans-serif" font-size="12" text-anchor="middle" dominant-baseline="hanging" fill="#14181f">30</text>
+            <text x="593.92" y="315.567" font-family="Inter, -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, Helvetica Neue, Arial, sans-serif" font-size="12" text-anchor="middle" dominant-baseline="hanging" fill="#14181f">31</text>
+            <text x="339.839" y="333.667" font-family="Inter, -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, Helvetica Neue, Arial, sans-serif" font-size="13.333" font-weight="500" text-anchor="middle" dominant-baseline="hanging" fill="#14181f">t, Mar 2026 [UTC]</text>
+          </g>
+        </g>
+        <g id="figure_panel-0-0_axis-y">
+          <g role="graphics-object" data-marey-role="axis" aria-label="T [K]" data-side="left" data-unit="K" data-prefix="" data-ticks="4" data-tick-rule="all">
+            <path d="M60.349 308.567L60.349 72.583" fill="none" stroke="#39414d" stroke-width="0.9"/>
+            <path d="M60.349 282.108L57.349 282.108M60.349 224.9L57.349 224.9M60.349 167.692L57.349 167.692M60.349 110.484L57.349 110.484" fill="none" stroke="#39414d" stroke-width="0.9"/>
+            <text x="53.349" y="282.108" font-family="Inter, -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, Helvetica Neue, Arial, sans-serif" font-size="12" text-anchor="end" dominant-baseline="central" fill="#14181f">292</text>
+            <text x="53.349" y="224.9" font-family="Inter, -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, Helvetica Neue, Arial, sans-serif" font-size="12" text-anchor="end" dominant-baseline="central" fill="#14181f">293</text>
+            <text x="53.349" y="167.692" font-family="Inter, -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, Helvetica Neue, Arial, sans-serif" font-size="12" text-anchor="end" dominant-baseline="central" fill="#14181f">294</text>
+            <text x="53.349" y="110.484" font-family="Inter, -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, Helvetica Neue, Arial, sans-serif" font-size="12" text-anchor="end" dominant-baseline="central" fill="#14181f">295</text>
+            <text x="26.333" y="190.575" transform="rotate(-90 26.333 190.575)" font-family="Inter, -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, Helvetica Neue, Arial, sans-serif" font-size="13.333" font-weight="500" text-anchor="middle" fill="#14181f">T [K]</text>
+          </g>
+        </g>
+      </g>
+    </g>
+  </g>
+</svg>

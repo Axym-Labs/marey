@@ -1171,6 +1171,154 @@ module SkiaBackend =
     let renderPngToFile (path: string) (extent: Extent<px>) (node: Node) : unit =
         IO.File.WriteAllBytes(path, renderPng extent node)
 
+    /// The resolution a marked subtree is rasterised at, when it is marked (`Layer.Rasterize`).
+    let private markedDpi (s: Semantics) =
+        s.Data
+        |> Array.tryPick (fun (k, v) ->
+            if k = Scene.RasterizeMark then
+                match Double.TryParse(v, Globalization.NumberStyles.Float, Globalization.CultureInfo.InvariantCulture) with
+                | true, dpi when dpi > 0.0 && not (Double.IsInfinity dpi) -> Some dpi
+                | _ -> None
+            else
+                None)
+
+    let rec private hasMark (node: Node) =
+        match node with
+        | Annotated(s, child) -> (markedDpi s).IsSome || hasMark child
+        | Group ns -> Array.exists hasMark ns
+        | Transform(_, child)
+        | Clip(_, child)
+        | Opacity(_, child)
+        | Keyed(_, child) -> hasMark child
+        | _ -> false
+
+    /// `rasterizeMarked` with explicit options: the font files text is shaped with, and whether
+    /// the image is antialiased.
+    let rasterizeMarkedWith (options: SkiaOptions) (extent: Extent<px>) (node: Node) : Node =
+        if not (hasMark node) then
+            node
+        else
+            use shaping =
+                new SkiaTextMeasurer(?fontFile = options.FontFile, dpi = options.Dpi, fontFiles = options.FontFiles)
+
+            let whole: Rect<px> = { X0 = 0.0<px>; Y0 = 0.0<px>; X1 = extent.Width; Y1 = extent.Height }
+
+            // A clip path's box in device px, from its points: a curve's control points bound it.
+            let boxOf (ctm: Affine<nd, px>) (segs: PathSeg[]) : Rect<px> option =
+                let points =
+                    segs
+                    |> Array.collect (fun s ->
+                        match s with
+                        | MoveTo p
+                        | LineTo p -> [| p |]
+                        | CubicTo(a, b, c) -> [| a; b; c |]
+                        | ClosePath -> [||])
+                    |> Array.map (Affine.apply ctm)
+
+                if points.Length = 0 then
+                    None
+                else
+                    Some
+                        { X0 = points |> Array.map (fun p -> p.X) |> Array.min
+                          Y0 = points |> Array.map (fun p -> p.Y) |> Array.min
+                          X1 = points |> Array.map (fun p -> p.X) |> Array.max
+                          Y1 = points |> Array.map (fun p -> p.Y) |> Array.max }
+
+            let intersect (a: Rect<px>) (b: Rect<px>) : Rect<px> =
+                let x0, y0 = max a.X0 b.X0, max a.Y0 b.Y0
+                { X0 = x0; Y0 = y0; X1 = max x0 (min a.X1 b.X1); Y1 = max y0 (min a.Y1 b.Y1) }
+
+            // The local point a device point is: the inverse of the current transform.
+            let local (ctm: Affine<nd, px>) (q: Vec2<px>) : Vec2<nd> =
+                let a, b, c, d = float ctm.M11, float ctm.M12, float ctm.M21, float ctm.M22
+                let det = a * d - b * c
+                let x = float q.X - float ctm.Dx
+                let y = float q.Y - float ctm.Dy
+                { X = (d * x - b * y) / det * 1.0<nd>; Y = (a * y - c * x) / det * 1.0<nd> }
+
+            let rasterize (ctm: Affine<nd, px>) (box: Rect<px>) (dpi: float) (s: Semantics) (child: Node) =
+                let k = dpi / 96.0
+                let w = max 1 (int (ceil (float (box.X1 - box.X0) * k)))
+                let h = max 1 (int (ceil (float (box.Y1 - box.Y0) * k)))
+
+                let toImage: Affine<px, px> =
+                    Affine.fromRects box { X0 = 0.0<px>; Y0 = 0.0<px>; X1 = float w * 1.0<px>; Y1 = float h * 1.0<px> }
+
+                let pixels =
+                    SkiaNative.guard (fun () ->
+                        use surface = SKSurface.Create(SKImageInfo(w, h, SKColorType.Rgba8888, SKAlphaType.Premul))
+
+                        if isNull surface then
+                            invalidOp (sprintf "Marey.SkiaBackend: could not create a %dx%d surface for a rasterised layer." w h)
+
+                        surface.Canvas.Clear SKColors.Transparent
+                        let painter = SkiaPainter(surface.Canvas, shaping, options.Antialias, None, outlines = true)
+                        painter.Draw(Affine.compose ctm toImage, child)
+                        surface.Canvas.Flush()
+                        use image = surface.Snapshot()
+                        let bytes = Array.zeroCreate<byte> (w * h * 4)
+                        let handle = Runtime.InteropServices.GCHandle.Alloc(bytes, Runtime.InteropServices.GCHandleType.Pinned)
+
+                        try
+                            image.ReadPixels(
+                                SKImageInfo(w, h, SKColorType.Rgba8888, SKAlphaType.Unpremul),
+                                handle.AddrOfPinnedObject(),
+                                w * 4,
+                                0,
+                                0
+                            )
+                            |> ignore
+                        finally
+                            handle.Free()
+
+                        bytes)
+
+                // The image's box in the subtree's own coordinates. Its rows run top-first, as a
+                // raster's do, so the box's top in px is its high end in nd.
+                let corners =
+                    [ { X = box.X0; Y = box.Y0 }; { X = box.X1; Y = box.Y1 } ] |> List.map (local ctm)
+
+                let bounds: Rect<nd> =
+                    { X0 = corners |> List.map (fun p -> p.X) |> List.min
+                      Y0 = corners |> List.map (fun p -> p.Y) |> List.min
+                      X1 = corners |> List.map (fun p -> p.X) |> List.max
+                      Y1 = corners |> List.map (fun p -> p.Y) |> List.max }
+
+                Annotated(
+                    { s with Data = s.Data |> Array.filter (fun (key, _) -> key <> Scene.RasterizeMark) },
+                    Raster
+                        { Image = { Width = w; Height = h; Rgba = pixels }
+                          Bounds = bounds
+                          Smooth = true }
+                )
+
+            let rec walk (ctm: Affine<nd, px>) (box: Rect<px>) (node: Node) : Node =
+                match node with
+                | Annotated(s, child) ->
+                    match markedDpi s with
+                    | Some dpi -> rasterize ctm box dpi s child
+                    | None -> Annotated(s, walk ctm box child)
+                | Group ns -> Group(ns |> Array.map (walk ctm box))
+                | Transform(a, child) -> Transform(a, walk (Affine.compose a ctm) box child)
+                | Clip(segs, child) ->
+                    let inner = match boxOf ctm segs with Some b -> intersect box b | None -> box
+                    Clip(segs, walk ctm inner child)
+                | Opacity(a, child) -> Opacity(a, walk ctm box child)
+                | Keyed(k, child) -> Keyed(k, walk ctm box child)
+                | other -> other
+
+            walk (SkiaPainter.RootTransform extent) whole node
+
+    /// **Each marked subtree as one image** (`Chart.withRasterized`): drawn by Skia at the box of
+    /// the clip it stands in, the panel's plot, at the resolution its mark states, and put back
+    /// as a `Raster` inside the same clip, with the axes, the text and every other layer as they
+    /// were. A scene with no mark comes back as it went in, so an unmarked figure is unchanged.
+    ///
+    /// The PDF writer runs it; an SVG or TikZ figure reaches it first:
+    /// `Chart.render (fun e n -> SvgBackend.render e (SkiaBackend.rasterizeMarked e n)) size fig`.
+    let rasterizeMarked (extent: Extent<px>) (node: Node) : Node =
+        rasterizeMarkedWith SkiaOptions.Default extent node
+
     /// Render a scene to a one-page PDF at the `pt` size of the given `px` extent.
     ///
     /// 400 x 250 px is a 300 x 187.5 pt page at the screen convention — exact, fractional part
@@ -1187,8 +1335,9 @@ module SkiaBackend =
         use backend = new SkiaBackend(SkiaOptions.Default, SkiaFormat.Pdf)
         let sink = backend :> IBackend
 
+        // A marked layer is drawn as one image first, while its mark is still in the scene.
         let scene =
-            node |> Degrade.forCaps sink.Caps |> Degrade.splitBatches sink.Caps
+            rasterizeMarked extent node |> Degrade.forCaps sink.Caps |> Degrade.splitBatches sink.Caps
 
         sink.Begin extent
         sink.Draw scene
@@ -1202,7 +1351,7 @@ module SkiaBackend =
         let sink = backend :> IBackend
 
         let scene =
-            node |> Degrade.forCaps sink.Caps |> Degrade.splitBatches sink.Caps
+            rasterizeMarkedWith options extent node |> Degrade.forCaps sink.Caps |> Degrade.splitBatches sink.Caps
 
         sink.Begin extent
         sink.Draw scene
@@ -1213,4 +1362,14 @@ module SkiaBackend =
     /// reason.
     let renderPdfToFile (path: string) (extent: Extent<px>) (node: Node) : unit =
         IO.File.WriteAllBytes(path, renderPdf extent node)
+
+    /// **A scene as EPS**: the PDF `renderPdf` writes, converted by Ghostscript or by `pdftops`
+    /// (`Eps.ofPdf`), which keep the fonts embedded and the bounding box the page. EPS has no
+    /// transparency, so a translucent region is flattened against white. With neither program
+    /// on `PATH` it raises, naming both.
+    let renderEps (extent: Extent<px>) (node: Node) : byte[] = Eps.ofPdf (renderPdf extent node)
+
+    /// Render a scene and write it to a file as EPS.
+    let renderEpsToFile (path: string) (extent: Extent<px>) (node: Node) : unit =
+        IO.File.WriteAllBytes(path, renderEps extent node)
 

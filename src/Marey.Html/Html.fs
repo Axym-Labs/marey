@@ -648,6 +648,9 @@ module Html =
             | ScaleKind.Power e -> sprintf "power %s" (num e)
             | ScaleKind.Reciprocal -> "reciprocal"
             | ScaleKind.Ordinal levels -> sprintf "ordinal, %d levels" levels.Length
+            | ScaleKind.Time zone -> sprintf "time, in %s" zone.Id
+            | ScaleKind.Logit -> "logit"
+            | ScaleKind.Asinh w -> sprintf "asinh, linear width %s" (num w)
 
         let (lo, hi) = s.Domain
 

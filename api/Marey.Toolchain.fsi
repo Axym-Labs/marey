@@ -52,3 +52,8 @@ namespace Marey
             workingDirectory: string -> timeoutMs: int -> ToolOutcome
 
         val commandLine: tool: ResolvedTool -> arguments: string seq -> string
+
+    [<RequireQualifiedAccess>]
+    module Eps =
+
+        val ofPdf: pdf: byte array -> byte array

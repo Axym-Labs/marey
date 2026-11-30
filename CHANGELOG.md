@@ -51,6 +51,41 @@ and reported when missing; Marey does not require a version of them.
 
 ## [Unreleased]
 
+### Added
+
+- **Dates and times on an axis.** An instant is seconds since 1970-01-01 00:00 UTC:
+  `Time.ofDates` makes them from `DateTime`s (a `DateTime` of kind `Unspecified` is UTC, as in
+  matplotlib), `Time.ofOffsets` from `DateTimeOffset`s, `Time.inZone zone` from a zone's naive wall
+  clocks (a time skipped by summer time moves forward, one read twice is the earlier), and
+  `Time.seconds` as raw numbers. `Chart.withXTime zone`, `withYTime` and `withRightYTime` read an
+  axis on a calendar in `TimeZone.utc`, `TimeZone.offset (h, m)`, `TimeZone.named "Europe/Berlin"`
+  or `TimeZone.local`: `ScaleKind.Time`. Its ticks fall on the zone's midnights, month starts and
+  whole hours, by integer arithmetic that is the same under .NET and Node; its labels are concise
+  and culture-independent (`27`, `14:00`, `Mar`, `2027`); the zone is in the title's bracket and
+  what every tick shares after the label, `t, Mar 2026 [Europe/Berlin]`. `TicksCalendar`,
+  `MinorCalendar` and `FormatDate` state calendar ticks and date patterns (`withXTicksCalendar`,
+  `withXDateFormat`); `withXTimeDomain` takes two `DateTime`s; `withTopAxisElapsed` and
+  `withTopAxisTime` read elapsed time over instants and the other way round. A time axis meets
+  only time axes in its own zone, and the refusal names both kinds or zones. The pointer reads an
+  instant to the pixel, a live zoom reaches a microsecond, and a shot keeps one title across a pan
+  through midnight. C#: `Time.OfDates`, `.WithXTime(TimeZones.Named("Europe/Berlin"))`.
+- **Logit and asinh scales.** `Chart.withXLogit` and `withYLogit` (`ScaleKind.Logit`) for
+  probabilities, ticked `0.001 0.01 0.1 0.5 0.9 0.99 0.999` and `1−10⁻⁴` past them, read in the
+  probability; a dimensioned axis is refused, naming the unit, and values outside (0, 1) are not
+  drawn and are counted on the panel. `withXAsinh` and `withYAsinh` (`ScaleKind.Asinh`) for signed
+  data over decades, linear near zero and smooth where symlog has a kink, ticked at zero and ±10ᵏ.
+  C#: `.WithYLogit()`, `.WithYAsinh(1.0)`.
+- **Rasterised layers in vector output.** `Chart.withRasterized dpi` (`Layer.Rasterize`) draws a
+  layer as one image inside a vector figure, as matplotlib's `rasterized=True` does: 10⁵
+  translucent points are 1.1 MB of PDF, not 16.3 MB, with the axes and text still text. The Skia
+  backend's PDF does it; `SkiaBackend.rasterizeMarked` does it for an SVG or TikZ figure in .NET.
+  Elsewhere, under Fable included, the layer stays vector. C#: `.WithRasterized(300)`.
+- **EPS.** `SkiaBackend.renderEps` and `renderEpsToFile` convert the PDF with Ghostscript, or
+  `pdftops` without it (`Eps.ofPdf` in `Marey.Toolchain`); with neither on `PATH` the error names
+  both. Fonts stay embedded; transparency is flattened. C#: `EpsRenderer.Render`.
+- `examples/lab-log.fsx`: four days of a lab's log across the change to summer time, with a second
+  y axis, elapsed hours along the top and a zoom onto one day.
+
 ## [1.0.0] — 2026-11-23
 
 ### Added

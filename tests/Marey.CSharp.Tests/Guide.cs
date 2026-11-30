@@ -96,6 +96,36 @@ public class Guide
         });
 
     [Fact]
+    public void DatesAndScales() =>
+        InTemp(() =>
+        {
+            var stamps = Enumerable.Range(0, 7 * 24).Select(i => new DateTime(2026, 6, 8, 0, 0, 0).AddHours(i)).ToArray();
+            double[] roomTemperature = stamps.Select((_, i) => 295.0 + 1.5 * Math.Sin(i * 2.0 * Math.PI / 24.0)).ToArray();
+
+            var week = Chart.Line(Time.OfDates(stamps), roomTemperature, yUnit: Units.Kelvin)
+                .WithXTime(TimeZones.Named("Europe/Berlin"))
+                .WithTitle("A week of the lab's temperature");
+
+            double[] threshold = Enumerable.Range(0, 81).Select(i => -4.0 + 0.1 * i).ToArray();
+            double[] efficiency = threshold.Select(v => 1.0 / (1.0 + Math.Exp(-1.8 * v))).ToArray();
+            double[] current = threshold.Select(v => 30.0 * Math.Pow(v, 5)).ToArray();
+
+            var scales = Chart.Line(threshold, efficiency, xUnit: Units.Volt, yUnit: Units.One)
+                .WithYLogit()
+                .Beside(Chart.Line(threshold, current, xUnit: Units.Volt, yUnit: Units.Ampere).WithYAsinh(1.0));
+
+            week.Save(SvgRenderer.Render, "week.svg", 720, 450);
+            scales.Save(SvgRenderer.Render, "scales.svg", 720, 450);
+
+            var svg = File.ReadAllText("week.svg");
+            Assert.Contains("Jun 2026 [Europe/Berlin]", svg);
+            Assert.Contains(">11<", svg);
+            var both = File.ReadAllText("scales.svg");
+            Assert.Contains(">0.999<", both);
+            Assert.Contains("10⁴", both);
+        });
+
+    [Fact]
     public void ThePendulum()
     {
         var length = Uncertainty.Resolution("Length", 0.800, 1e-3, Units.Metre);
@@ -127,7 +157,7 @@ public class Guide
         var here = File.ReadAllLines(Path.Combine(root, "tests", "Marey.CSharp.Tests", "Guide.cs")).Select(l => l.Trim()).ToArray();
         var blocks = Regex.Matches(page, @"^```csharp\n(.*?)^```$", RegexOptions.Multiline | RegexOptions.Singleline);
 
-        Assert.Equal(3, blocks.Count);
+        Assert.Equal(4, blocks.Count);
 
         var at = 0;
 

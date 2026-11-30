@@ -52,14 +52,23 @@ type Layer =
 
       /// The layer is drawn against the panel's second y axis, on its right
       /// (`Panel.Y2Axis`). Its y unit is checked against the other layers on that side only.
-      SecondaryY: bool }
+      SecondaryY: bool
+
+      /// **Drawn as one image** at this resolution, in dots per inch, inside a vector figure:
+      /// a layer of 10⁵ points that would otherwise be 10⁵ paths in a PDF. `None` keeps it vector.
+      /// The Skia backend's PDF rasterises it, and so does `SkiaBackend.rasterizeMarked` before
+      /// an SVG or TikZ renderer; anywhere else, under Fable included, it stays vector.
+      Rasterize: float option }
 
 /// A secondary axis's map from the primary axis's numbers to its own and back, kept out
 /// of structural equality as `TickFormatter` is: it compares by reference.
 [<Sealed>]
-type SecondaryMap(forward: float -> float, inverse: float -> float) =
+type SecondaryMap internal (forward: float -> float, inverse: float -> float, zone: TimeZone option) =
+    new(forward: float -> float, inverse: float -> float) = SecondaryMap(forward, inverse, None)
     member _.Forward(value: float) = forward value
     member _.Inverse(value: float) = inverse value
+    /// The zone an axis of instants reads them in, when the map's image is instants.
+    member internal _.Zone = zone
     override _.ToString() = "function"
 
 /// **An axis that reads the primary one in other numbers**: photon energy over a
@@ -321,7 +330,13 @@ type PanelLayout =
           /// Room for an annotation's text past the plot's left and bottom edges, beyond what
           /// the axis already takes there. `RightPad` and `TopPad` take it on the other two sides.
           LeftPad: float<px>
-          BottomPad: float<px> }
+          BottomPad: float<px>
+          /// The domain a time x axis's title reads its context from (`t, Mar 2026`), when a shot
+          /// pins it to the union of its frames: a pan across midnight keeps one title, as a
+          /// prefix is kept. `None` reads it from the figure's own domain.
+          XSpan: (float * float) option
+          YSpan: (float * float) option
+          Y2Span: (float * float) option }
 
 /// Where a panel's legend stands once the layout has resolved it.
 [<RequireQualifiedAccess>]
@@ -355,7 +370,10 @@ module PanelLayout =
           X2TitleH = 0.0<px>
           X2Prefix = None
           LeftPad = 0.0<px>
-          BottomPad = 0.0<px> }
+          BottomPad = 0.0<px>
+          XSpan = None
+          YSpan = None
+          Y2Span = None }
 
     /// The four inside corners, in the order `LegendScores` keeps them.
     let internal legendCorners = [| LegendTopRight; LegendTopLeft; LegendBottomLeft; LegendBottomRight |]
@@ -425,7 +443,10 @@ module PanelLayout =
           X2TitleH = max a.X2TitleH b.X2TitleH
           X2Prefix = a.X2Prefix
           LeftPad = max a.LeftPad b.LeftPad
-          BottomPad = max a.BottomPad b.BottomPad }
+          BottomPad = max a.BottomPad b.BottomPad
+          XSpan = a.XSpan
+          YSpan = a.YSpan
+          Y2Span = a.Y2Span }
 
     /// The room a panel's gutters take on each side of its plot, slack included: what the
     /// outer grid's gutter tracks are sized from.
@@ -628,6 +649,9 @@ module PanelView =
                 let shown =
                     match scale.Kind with
                     | ScaleKind.Ordinal levels -> Scale.levelLabel levels value
+                    // An instant, in the axis's zone, to what one px resolves there: minutes,
+                    // seconds, or their decimals.
+                    | ScaleKind.Time zone -> Calendar.reading zone resolution value + " [" + zone.Id + "]"
                     | _ ->
                         let factor = Prefix.factor spec.Prefix * 10.0 ** float spec.Power
                         let r = resolution / factor
@@ -809,11 +833,25 @@ module Figure =
         p.Accept
             { new ISeriesConsumer<PackedSeries> with
                 member _.Apply<[<Measure>] 'ux, [<Measure>] 'uy>(s: Series<'ux, 'uy>) =
+                    // The values a kind can draw: a log axis the positive ones, a logit axis
+                    // those strictly between 0 and 1.
+                    let drawable k (v: float) =
+                        match k with
+                        | ScaleKind.Log _
+                        | ScaleKind.Reciprocal -> v > 0.0
+                        | ScaleKind.Logit -> v > 0.0 && v < 1.0
+                        | _ -> true
+
                     let needsPositive k =
                         match k with
                         | ScaleKind.Log _
-                        | ScaleKind.Reciprocal -> true
+                        | ScaleKind.Reciprocal
+                        | ScaleKind.Logit -> true
                         | _ -> false
+
+                    // A layer with no probability to draw still has a logit axis, over the
+                    // conventional percent to ninety-nine percent.
+                    let logitFallback () = LanguagePrimitives.FloatWithMeasure 0.01, LanguagePrimitives.FloatWithMeasure 0.99
 
                     let x =
                         match kx with
@@ -821,9 +859,9 @@ module Figure =
                         | Some k ->
                             let d =
                                 if needsPositive k then
-                                    match Scale.domainOf (s.X |> Array.filter (fun v -> float v > 0.0)) with
+                                    match Scale.domainOf (s.X |> Array.filter (fun v -> drawable k (float v))) with
                                     | Some d -> d
-                                    | None -> s.XScale.Domain
+                                    | None -> if k = ScaleKind.Logit then logitFallback () else s.XScale.Domain
                                 else
                                     s.XScale.Domain
 
@@ -835,9 +873,9 @@ module Figure =
                         | Some k ->
                             let d =
                                 if needsPositive k then
-                                    match Scale.domainOf (s.Y |> Array.filter (fun v -> float v > 0.0)) with
+                                    match Scale.domainOf (s.Y |> Array.filter (fun v -> drawable k (float v))) with
                                     | Some d -> d
-                                    | None -> s.YScale.Domain
+                                    | None -> if k = ScaleKind.Logit then logitFallback () else s.YScale.Domain
                                 else
                                     s.YScale.Domain
 
@@ -1028,6 +1066,25 @@ module Figure =
     /// `points` is each thing's `pointsOf` on this axis, so that a constant's padding can be told
     /// from a domain. `included` is whether each thing joins the domain: every one is
     /// checked, and only those that join are shared.
+    /// The zone of a time kind.
+    let private zoneOf (kind: ScaleKind) =
+        match kind with
+        | ScaleKind.Time z -> Some z
+        | _ -> None
+
+    /// A kind's name, for a message.
+    let private kindName (kind: ScaleKind) =
+        match kind with
+        | ScaleKind.Linear -> "linear"
+        | ScaleKind.Log _ -> "log"
+        | ScaleKind.Symlog _ -> "symlog"
+        | ScaleKind.Power _ -> "power"
+        | ScaleKind.Reciprocal -> "reciprocal"
+        | ScaleKind.Ordinal _ -> "categorical"
+        | ScaleKind.Time _ -> "time"
+        | ScaleKind.Logit -> "logit"
+        | ScaleKind.Asinh _ -> "asinh"
+
     let private agreeOn
         (describe: int -> string)
         (axis: string)
@@ -1070,6 +1127,36 @@ module Figure =
                     (describe 0)
                     axis
                     (describe i)
+            | _ -> ()
+
+            // The counterpart for instants. A time axis's values are seconds, as an elapsed
+            // axis's are, so the dimensions agree and only the kind tells them apart: unified,
+            // instants near 1.8 × 10⁹ s and elapsed seconds from 0 share one axis from 1970 on.
+            match zoneOf s0.Kind, zoneOf si.Kind with
+            | Some za, Some zb when za <> zb ->
+                failwithf
+                    "Marey: %s and %s have time %s axes in different zones (%s against %s). One axis reads its instants in one zone; state it with Chart.withXTime or Chart.withYTime."
+                    (describe 0)
+                    (describe i)
+                    axis
+                    za.Id
+                    zb.Id
+            | Some z, None ->
+                failwithf
+                    "Marey: %s has a time %s axis (instants in %s) and %s has a %s one. Instants and other numbers cannot share an axis."
+                    (describe 0)
+                    axis
+                    z.Id
+                    (describe i)
+                    (kindName si.Kind)
+            | None, Some z ->
+                failwithf
+                    "Marey: %s has a %s %s axis and %s has a time one (instants in %s). Instants and other numbers cannot share an axis."
+                    (describe 0)
+                    (kindName s0.Kind)
+                    axis
+                    (describe i)
+                    z.Id
             | _ -> ()
 
             // The dimensional checks compare stated units only, each against the first
@@ -1702,7 +1789,12 @@ module Figure =
             let body = (if num = 1 then "π" else sprintf "%dπ" num) + (if den = 1 then "" else sprintf "/%d" den)
             (if n < 0.0 then minus else "") + body
 
-    let private axisSpecs (theme: Theme) (pinX: Prefix option, pinY: Prefix option) (p: Panel) : AxisSpec * AxisSpec =
+    let private axisSpecs
+        (theme: Theme)
+        (pinX: Prefix option, pinY: Prefix option)
+        (spanX: (float * float) option, spanY: (float * float) option)
+        (p: Panel)
+        : AxisSpec * AxisSpec =
         let (xPacked, yPacked) = axisScales p
 
         // The one place the theme's unit spelling and a per-axis override meet. Resolved here
@@ -1736,6 +1828,7 @@ module Figure =
                 | TicksEvery step -> TicksEvery(step * t.ToSI / scale.ToSI)
                 | TicksAt values -> TicksAt(Array.map at values)
                 | TicksNamed named -> TicksNamed(named |> Array.map (fun (v, n) -> at v, n))
+                | other -> other
 
         // A stated prefix is the axis's, in a still figure and across a shot alike.
         let pin (cfg: AxisConfig) (chosen: Prefix option) =
@@ -1791,8 +1884,8 @@ module Figure =
 
         let xCfg, yCfg = turned 0 xErased p.XAxis, turned 1 yErased p.YAxis
 
-        Axes.specTicked (ticksOf "x" xCfg xErased) xCfg.Minor xCfg.Format (pin xCfg pinX) (unitStyle xCfg) xCfg.TickCount (label 0 xPacked xCfg "x") AxisBottom xPacked,
-        Axes.specTicked (ticksOf "y" yCfg yErased) yCfg.Minor yCfg.Format (pin yCfg pinY) (unitStyle yCfg) yCfg.TickCount (label 1 yPacked yCfg "y") AxisLeft yPacked
+        Axes.specTickedIn spanX (ticksOf "x" xCfg xErased) xCfg.Minor xCfg.Format (pin xCfg pinX) (unitStyle xCfg) xCfg.TickCount (label 0 xPacked xCfg "x") AxisBottom xPacked,
+        Axes.specTickedIn spanY (ticksOf "y" yCfg yErased) yCfg.Minor yCfg.Format (pin yCfg pinY) (unitStyle yCfg) yCfg.TickCount (label 1 yPacked yCfg "y") AxisLeft yPacked
 
     /// The panel letters' face, and the height of the row they need: none without letters.
     let private letterFont (theme: Theme) (letters: PanelLetters) =
@@ -1886,8 +1979,11 @@ module Figure =
             let pinY = match frozen with Some f -> f.YPrefix | None -> pinsY
             let pinY2 = match frozen with Some f -> f.Y2Prefix | None -> pinsY2
             let pinX2 = match frozen with Some f -> f.X2Prefix | None -> pinsX2
+            let spanX = frozen |> Option.bind (fun f -> f.XSpan)
+            let spanY = frozen |> Option.bind (fun f -> f.YSpan)
+            let spanY2 = frozen |> Option.bind (fun f -> f.Y2Span)
 
-            let xSpec, ySpec = axisSpecs theme (pinX, pinY) p
+            let xSpec, ySpec = axisSpecs theme (pinX, pinY) (spanX, spanY) p
 
             // A coord that lays x up the panel and y across it, as `Coord.flipped cartesian`
             // does, takes the axes with it: the one reading x stands on the left and the one
@@ -1916,7 +2012,7 @@ module Figure =
             if second.IsSome && not (Coord.isIdentity p.Coord) then
                 failwith "Marey: a second y axis needs a cartesian panel; this one has another coord."
 
-            let y2 = second |> Option.map (fun sp -> sp.YAxis, snd (axisSpecs theme (pinX, pinY2) sp))
+            let y2 = second |> Option.map (fun sp -> sp.YAxis, snd (axisSpecs theme (pinX, pinY2) (spanX, spanY2) sp))
 
             // An axis reading the primary one in other numbers. Its ticks are chosen in its
             // own numbers over the image of the primary's domain, then placed through the inverse
@@ -1954,7 +2050,12 @@ module Figure =
                             failwithf "Marey: the secondary %s axis's map turns back at %g. A secondary axis must read each point of the primary once." axis x
 
                     let lo2, hi2 = min ws.[0] ws.[n], max ws.[0] ws.[n]
-                    let packed = Erase.packScale (Scale.linear u (LanguagePrimitives.FloatWithMeasure lo2, LanguagePrimitives.FloatWithMeasure hi2))
+                    let packed =
+                        let domain = LanguagePrimitives.FloatWithMeasure lo2, LanguagePrimitives.FloatWithMeasure hi2
+
+                        match sa.Map |> Option.bind (fun m -> m.Zone) with
+                        | Some zone -> Erase.packScale (Scale.time zone u domain)
+                        | None -> Erase.packScale (Scale.linear u domain)
                     let spec = Axes.specTicked TicksAuto cfg.Minor FormatAuto pin (defaultArg cfg.Style theme.UnitStyle) cfg.TickCount sa.Label side packed
                     let factor = Prefix.factor spec.Prefix
                     let at (w: float) = primary.Project(inverse w)
@@ -2253,7 +2354,10 @@ module Figure =
                     SlackTop = 0.0<px>
                     SlackBottom = 0.0<px>
                     LeftPad = 0.0<px>
-                    BottomPad = 0.0<px> }
+                    BottomPad = 0.0<px>
+                    XSpan = spanX
+                    YSpan = spanY
+                    Y2Span = spanY2 }
 
                 // An axis drawn through the coord stands its labels round the plot, on every
                 // side; the gutter on each side holds what stands past it, the bottom's and the
@@ -2363,6 +2467,22 @@ module Figure =
                 // Marks that fell outside the panel, counted on the panel. A dropped
                 // rule's layer is empty and is pruned with its key, so the count cannot live on it.
                 let dropped = ref 0
+
+                // Values a logit axis cannot draw, at 0, at 1 and outside: not drawn, and
+                // counted on the panel, as a mark that misses it is.
+                let undrawable =
+                    p.Layers
+                    |> Array.sumBy (fun l ->
+                        l.Data.Accept
+                            { new ISeriesConsumer<int> with
+                                member _.Apply<[<Measure>] 'ux, [<Measure>] 'uy>(s: Series<'ux, 'uy>) =
+                                    let outside (kind: ScaleKind) (vs: float<'u>[]) =
+                                        match kind with
+                                        | ScaleKind.Logit ->
+                                            vs |> Array.sumBy (fun v -> if float v > 0.0 && float v < 1.0 then 0 else 1)
+                                        | _ -> 0
+
+                                    outside s.XScale.Kind s.X + outside s.YScale.Kind s.Y })
 
                 let data =
                     let layers =
@@ -2481,7 +2601,15 @@ module Figure =
                                          | _ -> RoleSeries)
                                       Label = (if isEmpty l.Name then "series" else l.Name)
                                       Data = Array.append [| "series", l.Name; "points", string pts.Length |] counts },
-                                    body
+                                    match l.Rasterize with
+                                    | Some dpi ->
+                                        Annotated(
+                                            { Role = RoleOther "rasterized"
+                                              Label = "rasterized"
+                                              Data = [| Scene.RasterizeMark, Num.shortest dpi |] },
+                                            body
+                                        )
+                                    | None -> body
                                 )
                             ))
 
@@ -2545,7 +2673,8 @@ module Figure =
                                 | MinorOff -> false
                                 | MinorAuto -> theme.MinorTicks
                                 | MinorEvery _
-                                | MinorCount _ -> true }
+                                | MinorCount _
+                                | MinorCalendar _ -> true }
 
                 // On a panel with two y axes, each takes the colour of its series when it
                 // has exactly one, so the reader can tell which curve is read against which side
@@ -2631,7 +2760,9 @@ module Figure =
                                // Written only when there is something to say, so that every
                                // figure without a dropped mark keeps its baseline.
                                if dropped.Value > 0 then
-                                   "dropped-marks", string dropped.Value |] },
+                                   "dropped-marks", string dropped.Value
+                               if undrawable > 0 then
+                                   "dropped-values", string undrawable |] },
                         // Everything but the background, the frame and the title is
                         // keyed below the panel, so a change to one part replaces that part.
                         // An empty part is pruned with its key, so a panel with no legend
@@ -3523,6 +3654,30 @@ module Figure =
                  secondaryPin "x" (fun p -> p.XAxis) xPacked (axisScalesErased >> fst) (panelPoints >> fst)))
             |> dict
 
+        // A time axis's title context, read from the union of every frame's domain, as the
+        // prefix is: a pan across midnight would otherwise step the title from `29 Mar` to
+        // `30 Mar` mid-shot.
+        let spans =
+            entries
+            |> Array.groupBy fst
+            |> Array.map (fun (key, es) ->
+                let drawn = es |> Array.map (fun (_, (_, _, u)) -> u) |> Array.filter (fun p -> p.Layers.Length > 0)
+
+                let union (erasedOf: Panel -> IScaleErased) (panels: Panel[]) =
+                    match panels |> Array.tryHead |> Option.map erasedOf with
+                    | Some s when (match s.Kind with ScaleKind.Time _ -> true | _ -> false) ->
+                        let domains = panels |> Array.map (fun p -> (erasedOf p).Domain)
+                        let lo = domains |> Array.map (fun (a, b) -> min a b) |> Array.min
+                        let hi = domains |> Array.map (fun (a, b) -> max a b) |> Array.max
+                        Some(lo, hi)
+                    | _ -> None
+
+                key,
+                (union (axisScalesErased >> fst) drawn,
+                 union (axisScalesErased >> snd) drawn,
+                 union (axisScalesErased >> snd) (drawn |> Array.choose secondaryOf)))
+            |> dict
+
         let panels =
             entries
             |> Array.map (fun (key, (fig, region, unified)) ->
@@ -3532,7 +3687,17 @@ module Figure =
             |> Array.map (fun (key, measured) ->
                 let merged = measured |> Array.map snd |> Array.reduce PanelLayout.union
                 let pinX, pinY, pinY2, pinX2 = pins.[key]
-                key, { merged with XPrefix = pinX; YPrefix = pinY; Y2Prefix = pinY2; X2Prefix = pinX2 })
+                let spanX, spanY, spanY2 = spans.[key]
+
+                key,
+                { merged with
+                    XPrefix = pinX
+                    YPrefix = pinY
+                    Y2Prefix = pinY2
+                    X2Prefix = pinX2
+                    XSpan = spanX
+                    YSpan = spanY
+                    Y2Span = spanY2 })
 
         // Every state's scores over the new plot, and the largest each corner had, as `union` does.
         let rescore (key: string) (region: Rect<px>) (l: PanelLayout) =
@@ -3670,7 +3835,7 @@ module Figure =
         let viewOf (row: int, col: int) (inset: int option) (p: Panel) (plot: Rect<px>) (f: PanelLayout) =
             let unified = fitAspect f (unify p)
             let sx, sy = axisScalesErased unified
-            let ax, ay = axisSpecs fig.Theme (f.XPrefix, f.YPrefix) unified
+            let ax, ay = axisSpecs fig.Theme (f.XPrefix, f.YPrefix) (f.XSpan, f.YSpan) unified
             let second = secondaryOf unified
 
             { Row = row
@@ -3684,7 +3849,7 @@ module Figure =
               EqualAspect = (p.Aspect = Some Aspect.Equal)
               Inset = inset
               Y2 = second |> Option.map (fun sp -> snd (axisScalesErased sp))
-              Y2Axis = second |> Option.map (fun sp -> snd (axisSpecs fig.Theme (f.XPrefix, f.Y2Prefix) sp)) }
+              Y2Axis = second |> Option.map (fun sp -> snd (axisSpecs fig.Theme (f.XPrefix, f.Y2Prefix) (f.XSpan, f.Y2Span) sp)) }
 
         // The insets first, so a pointer over one finds it before the host beneath.
         let insets =

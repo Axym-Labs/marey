@@ -390,7 +390,9 @@ module Coverage =
               // Axis modifiers: Marey.Chart's take the axis's own numbers, these a witness to check them by.
               "withXTicksEvery"; "withYTicksEvery"; "withXTicksAt"; "withYTicksAt"; "withXTicksNamed"; "withYTicksNamed"
               // Marey.Chart's take the map in raw numbers, these typed in both directions.
-              "withTopAxisMapped"; "withRightAxisMapped" ]
+              "withTopAxisMapped"; "withRightAxisMapped"
+              // An asinh axis's linear width: Marey.Chart's in the axis's numbers, these checked by a witness.
+              "withXAsinh"; "withYAsinh" ]
 
     let private pairs: (Type * Type) list =
         let plot = typeof<Marey.Figure>.Assembly
@@ -454,6 +456,41 @@ module Coverage =
                     members.Contains name || curriedOnly.Contains name,
                     sprintf "Marey.UnitsOfMeasure.%s.%s takes a witness and has no unit-optional member" required.Name m.Name
                 )
+
+    /// The time, logit and asinh verbs: in `Marey.Chart`, which both modes reach, as an extension
+    /// method of C#'s, and the asinh width also typed in `Marey.UnitsOfMeasure`. The instants and
+    /// zones they take are in `Time` (F# and C# alike) and `TimeZone` (F#) or `TimeZones` (C#).
+    [<Fact>]
+    let ``every time and scale verb is in both modes and in C#`` () =
+        let verbs =
+            [ "withXTime"; "withYTime"; "withRightYTime"; "withXTimeDomain"; "withYTimeDomain"
+              "withXTicksCalendar"; "withYTicksCalendar"; "withXDateFormat"; "withYDateFormat"
+              "withTopAxisElapsed"; "withTopAxisTime"; "withXLogit"; "withYLogit"; "withXAsinh"; "withYAsinh"
+              // And the output option beside them: a layer drawn as one image.
+              "withRasterized" ]
+
+        let plot = typeof<Marey.Figure>.Assembly
+        let shared = plot.GetType("Marey.ChartModule", true) |> methodsOf |> Array.map (fun m -> m.Name) |> set
+        let typed = plot.GetType("Marey.UnitsOfMeasure.Chart", true) |> methodsOf
+        let csharp = typeof<Marey.CSharp.FigureExtensions> |> methodsOf |> Array.map (fun m -> m.Name) |> set
+        let upper (n: string) = string (Char.ToUpperInvariant n.[0]) + n.Substring 1
+
+        for v in verbs do
+            Assert.True(shared.Contains v, sprintf "Marey.Chart has no %s" v)
+            Assert.True(csharp.Contains(upper v), sprintf "C# has no %s" (upper v))
+
+        for v in [ "withXAsinh"; "withYAsinh" ] do
+            Assert.True(typed |> Array.exists (fun m -> m.Name = v && takesWitness m), sprintf "Marey.UnitsOfMeasure.Chart has no %s that takes a witness" v)
+
+        let timeModule = typeof<Marey.CSharp.TimeZones>.Assembly.GetType("Marey.Time", true) |> methodsOf |> Array.map (fun m -> m.Name) |> set
+
+        for n in [ "OfDate"; "OfDates"; "OfOffsets"; "InZone"; "Seconds"; "ToDateTimeOffset" ] do
+            Assert.True(timeModule.Contains n, sprintf "Time has no %s" n)
+
+        let zones = typeof<Marey.CSharp.TimeZones>.GetMembers() |> Array.map (fun m -> m.Name) |> set
+
+        for n in [ "Named"; "Offset"; "get_Utc"; "get_Local" ] do
+            Assert.True(zones.Contains n, sprintf "TimeZones has no %s" n)
 
 /// Gate 6 — the shadow is an error. Compiled through `dotnet fsi`, as the interaction tests
 /// compile theirs, because a compile error is the thing being tested and a test assembly that

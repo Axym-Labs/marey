@@ -632,6 +632,8 @@ namespace Marey
           InDomain: bool * bool
 
           SecondaryY: bool
+
+          Rasterize: float option
         }
 
     [<Sealed>]
@@ -994,6 +996,8 @@ namespace Marey
 
         val withOpacity: o: float -> fig: Figure -> Figure
 
+        val withRasterized: dpi: float -> fig: Figure -> Figure
+
         val withDomainIncluded: fig: Figure -> Figure
 
         val withTextOffset:
@@ -1051,9 +1055,29 @@ namespace Marey
 
         val withRightYLog: fig: Figure -> Figure
 
+        val withXTime: zone: TimeZone -> fig: Figure -> Figure
+
+        val withYTime: zone: TimeZone -> fig: Figure -> Figure
+
+        val withRightYTime: zone: TimeZone -> fig: Figure -> Figure
+
+        val withXLogit: fig: Figure -> Figure
+
+        val withYLogit: fig: Figure -> Figure
+
+        val withXAsinh: linearWidth: float -> fig: Figure -> Figure
+
+        val withYAsinh: linearWidth: float -> fig: Figure -> Figure
+
         val withXDomain: lo: float -> hi: float -> fig: Figure -> Figure
 
         val withYDomain: lo: float -> hi: float -> fig: Figure -> Figure
+
+        val withXTimeDomain:
+          lo: System.DateTime * hi: System.DateTime -> fig: Figure -> Figure
+
+        val withYTimeDomain:
+          lo: System.DateTime * hi: System.DateTime -> fig: Figure -> Figure
 
         val withXTicksEvery: step: float -> fig: Figure -> Figure
 
@@ -1068,6 +1092,16 @@ namespace Marey
 
         val withYTicksNamed:
           ticks: (float * string) seq -> fig: Figure -> Figure
+
+        val withXTicksCalendar:
+          count: int -> unit: CalendarUnit -> fig: Figure -> Figure
+
+        val withYTicksCalendar:
+          count: int -> unit: CalendarUnit -> fig: Figure -> Figure
+
+        val withXDateFormat: pattern: string -> fig: Figure -> Figure
+
+        val withYDateFormat: pattern: string -> fig: Figure -> Figure
 
         val withXPrefix: prefix: Prefix -> fig: Figure -> Figure
 
@@ -1134,6 +1168,12 @@ namespace Marey
           u: U<'v> ->
             forward: (float -> float) ->
             inverse: (float -> float) -> fig: Figure -> Figure
+
+        val withTopAxisElapsed:
+          u: U<'v> -> start: System.DateTime -> fig: Figure -> Figure
+
+        val withTopAxisTime:
+          zone: TimeZone -> start: System.DateTime -> fig: Figure -> Figure
 
         val withTopAxisLabel: label: string -> fig: Figure -> Figure
 
@@ -2303,6 +2343,14 @@ namespace Marey.UnitsOfMeasure
           u: Marey.U<'u> ->
             ticks: (float<'u> * string) seq -> fig: Marey.Figure -> Marey.Figure
 
+        val withXAsinh:
+          u: Marey.U<'u> ->
+            linearWidth: float<'u> -> fig: Marey.Figure -> Marey.Figure
+
+        val withYAsinh:
+          u: Marey.U<'u> ->
+            linearWidth: float<'u> -> fig: Marey.Figure -> Marey.Figure
+
         [<System.Obsolete
           ("Marey.UnitsOfMeasure is open, so an annotation takes a witness per axis: Chart.annotate or Chart.annotation. Chart.Annotation(…) is the unit-optional spelling, for code that does not open this namespace.",
            true)>]
@@ -2782,6 +2830,10 @@ namespace Marey.CSharp
 
         [<System.Runtime.CompilerServices.Extension>]
         static member
+          WithRasterized: fig: Marey.Figure * dpi: float -> Marey.Figure
+
+        [<System.Runtime.CompilerServices.Extension>]
+        static member
           WithRightAxis: fig: Marey.Figure * right: Marey.Figure -> Marey.Figure
 
         [<System.Runtime.CompilerServices.Extension>]
@@ -2810,6 +2862,11 @@ namespace Marey.CSharp
         static member
           WithRightYScaleKind: fig: Marey.Figure * kind: Marey.ScaleKind ->
                                  Marey.Figure
+
+        [<System.Runtime.CompilerServices.Extension>]
+        static member
+          WithRightYTime: fig: Marey.Figure * zone: Marey.TimeZone ->
+                            Marey.Figure
 
         [<System.Runtime.CompilerServices.Extension>]
         static member
@@ -2846,6 +2903,11 @@ namespace Marey.CSharp
 
         [<System.Runtime.CompilerServices.Extension>]
         static member
+          WithTopAxisElapsed: fig: Marey.Figure * unit: Marey.IUnit *
+                              start: System.DateTime -> Marey.Figure
+
+        [<System.Runtime.CompilerServices.Extension>]
+        static member
           WithTopAxisIn: fig: Marey.Figure * unit: Marey.IUnit -> Marey.Figure
 
         [<System.Runtime.CompilerServices.Extension>]
@@ -2860,13 +2922,26 @@ namespace Marey.CSharp
 
         [<System.Runtime.CompilerServices.Extension>]
         static member
+          WithTopAxisTime: fig: Marey.Figure * zone: Marey.TimeZone *
+                           start: System.DateTime -> Marey.Figure
+
+        [<System.Runtime.CompilerServices.Extension>]
+        static member
           WithUnitStyle: fig: Marey.Figure * style: Marey.UnitStyle ->
                            Marey.Figure
 
         [<System.Runtime.CompilerServices.Extension>]
         static member
+          WithXAsinh: fig: Marey.Figure * linearWidth: float -> Marey.Figure
+
+        [<System.Runtime.CompilerServices.Extension>]
+        static member
           WithXAxis: fig: Marey.Figure * config: Marey.AxisConfig ->
                        Marey.Figure
+
+        [<System.Runtime.CompilerServices.Extension>]
+        static member
+          WithXDateFormat: fig: Marey.Figure * pattern: string -> Marey.Figure
 
         [<System.Runtime.CompilerServices.Extension>]
         static member
@@ -2878,6 +2953,9 @@ namespace Marey.CSharp
 
         [<System.Runtime.CompilerServices.Extension>]
         static member WithXLog: fig: Marey.Figure -> Marey.Figure
+
+        [<System.Runtime.CompilerServices.Extension>]
+        static member WithXLogit: fig: Marey.Figure -> Marey.Figure
 
         [<System.Runtime.CompilerServices.Extension>]
         static member
@@ -2919,6 +2997,11 @@ namespace Marey.CSharp
 
         [<System.Runtime.CompilerServices.Extension>]
         static member
+          WithXTicksCalendar: fig: Marey.Figure * count: int *
+                              unit: Marey.CalendarUnit -> Marey.Figure
+
+        [<System.Runtime.CompilerServices.Extension>]
+        static member
           WithXTicksEvery: fig: Marey.Figure * step: float *
                            [<System.Runtime.InteropServices.Optional;
                              System.Runtime.InteropServices.DefaultParameterValue
@@ -2934,8 +3017,30 @@ namespace Marey.CSharp
 
         [<System.Runtime.CompilerServices.Extension>]
         static member
+          WithXTime: fig: Marey.Figure * zone: Marey.TimeZone -> Marey.Figure
+
+        [<System.Runtime.CompilerServices.Extension>]
+        static member
+          WithXTimeDomain: fig: Marey.Figure * from: System.DateTimeOffset *
+                           until: System.DateTimeOffset -> Marey.Figure
+
+        [<System.Runtime.CompilerServices.Extension>]
+        static member
+          WithXTimeDomain: fig: Marey.Figure * from: System.DateTime *
+                           until: System.DateTime -> Marey.Figure
+
+        [<System.Runtime.CompilerServices.Extension>]
+        static member
+          WithYAsinh: fig: Marey.Figure * linearWidth: float -> Marey.Figure
+
+        [<System.Runtime.CompilerServices.Extension>]
+        static member
           WithYAxis: fig: Marey.Figure * config: Marey.AxisConfig ->
                        Marey.Figure
+
+        [<System.Runtime.CompilerServices.Extension>]
+        static member
+          WithYDateFormat: fig: Marey.Figure * pattern: string -> Marey.Figure
 
         [<System.Runtime.CompilerServices.Extension>]
         static member
@@ -2947,6 +3052,9 @@ namespace Marey.CSharp
 
         [<System.Runtime.CompilerServices.Extension>]
         static member WithYLog: fig: Marey.Figure -> Marey.Figure
+
+        [<System.Runtime.CompilerServices.Extension>]
+        static member WithYLogit: fig: Marey.Figure -> Marey.Figure
 
         [<System.Runtime.CompilerServices.Extension>]
         static member
@@ -2988,6 +3096,11 @@ namespace Marey.CSharp
 
         [<System.Runtime.CompilerServices.Extension>]
         static member
+          WithYTicksCalendar: fig: Marey.Figure * count: int *
+                              unit: Marey.CalendarUnit -> Marey.Figure
+
+        [<System.Runtime.CompilerServices.Extension>]
+        static member
           WithYTicksEvery: fig: Marey.Figure * step: float *
                            [<System.Runtime.InteropServices.Optional;
                              System.Runtime.InteropServices.DefaultParameterValue
@@ -3000,6 +3113,20 @@ namespace Marey.CSharp
                            [<System.Runtime.InteropServices.Optional;
                              System.Runtime.InteropServices.DefaultParameterValue
                              ((null :> obj))>] unit: Marey.IUnit -> Marey.Figure
+
+        [<System.Runtime.CompilerServices.Extension>]
+        static member
+          WithYTime: fig: Marey.Figure * zone: Marey.TimeZone -> Marey.Figure
+
+        [<System.Runtime.CompilerServices.Extension>]
+        static member
+          WithYTimeDomain: fig: Marey.Figure * from: System.DateTimeOffset *
+                           until: System.DateTimeOffset -> Marey.Figure
+
+        [<System.Runtime.CompilerServices.Extension>]
+        static member
+          WithYTimeDomain: fig: Marey.Figure * from: System.DateTime *
+                           until: System.DateTime -> Marey.Figure
 
     [<AbstractClass; Sealed; Class>]
     type Figures =

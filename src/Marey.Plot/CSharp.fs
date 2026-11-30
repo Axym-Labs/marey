@@ -308,6 +308,72 @@ type FigureExtensions =
     [<Extension>]
     static member WithRightYScaleKind(fig: Figure, kind: ScaleKind) = Chart.withRightYScaleKind kind fig
 
+    /// The x axis as a time axis, its values instants (`Time.OfDates`) read on a calendar in
+    /// `zone`: `fig.WithXTime(TimeZones.Named("Europe/Berlin"))`.
+    [<Extension>]
+    static member WithXTime(fig: Figure, zone: Marey.TimeZone) = Chart.withXTime zone fig
+
+    [<Extension>]
+    static member WithYTime(fig: Figure, zone: Marey.TimeZone) = Chart.withYTime zone fig
+
+    [<Extension>]
+    static member WithRightYTime(fig: Figure, zone: Marey.TimeZone) = Chart.withRightYTime zone fig
+
+    /// The x domain between two instants. A `DateTime` of kind `Unspecified` is UTC.
+    [<Extension>]
+    static member WithXTimeDomain(fig: Figure, from: DateTime, until: DateTime) = Chart.withXTimeDomain (from, until) fig
+
+    [<Extension>]
+    static member WithXTimeDomain(fig: Figure, from: DateTimeOffset, until: DateTimeOffset) =
+        Chart.withXDomain (float (Time.ofOffsets [ from ]).[0]) (float (Time.ofOffsets [ until ]).[0]) fig
+
+    [<Extension>]
+    static member WithYTimeDomain(fig: Figure, from: DateTime, until: DateTime) = Chart.withYTimeDomain (from, until) fig
+
+    [<Extension>]
+    static member WithYTimeDomain(fig: Figure, from: DateTimeOffset, until: DateTimeOffset) =
+        Chart.withYDomain (float (Time.ofOffsets [ from ]).[0]) (float (Time.ofOffsets [ until ]).[0]) fig
+
+    /// Calendar ticks on a time x axis: `fig.WithXTicksCalendar(6, CalendarUnit.Hour)`.
+    [<Extension>]
+    static member WithXTicksCalendar(fig: Figure, count: int, unit: CalendarUnit) = Chart.withXTicksCalendar count unit fig
+
+    [<Extension>]
+    static member WithYTicksCalendar(fig: Figure, count: int, unit: CalendarUnit) = Chart.withYTicksCalendar count unit fig
+
+    /// A time x axis's labels in a stated pattern: `fig.WithXDateFormat("yyyy-MM-dd HH:mm")`.
+    [<Extension>]
+    static member WithXDateFormat(fig: Figure, pattern: string) = Chart.withXDateFormat pattern fig
+
+    [<Extension>]
+    static member WithYDateFormat(fig: Figure, pattern: string) = Chart.withYDateFormat pattern fig
+
+    /// Elapsed time along the top of a time x axis: `fig.WithTopAxisElapsed(Units.Hour, start)`.
+    [<Extension>]
+    static member WithTopAxisElapsed(fig: Figure, unit: IUnit, start: DateTime) = Chart.withTopAxisElapsed (U.erase unit) start fig
+
+    /// Instants along the top of an elapsed-time x axis.
+    [<Extension>]
+    static member WithTopAxisTime(fig: Figure, zone: Marey.TimeZone, start: DateTime) = Chart.withTopAxisTime zone start fig
+
+    /// Draw the last layer as one image at `dpi` dots per inch: `fig.WithRasterized(300)`.
+    [<Extension>]
+    static member WithRasterized(fig: Figure, dpi: float) = Chart.withRasterized dpi fig
+
+    /// The x axis as a logit axis, for probabilities.
+    [<Extension>]
+    static member WithXLogit(fig: Figure) = Chart.withXLogit fig
+
+    [<Extension>]
+    static member WithYLogit(fig: Figure) = Chart.withYLogit fig
+
+    /// The x axis as an asinh axis, `asinh(x / linearWidth)`, the width in the axis's own numbers.
+    [<Extension>]
+    static member WithXAsinh(fig: Figure, linearWidth: float) = Chart.withXAsinh linearWidth fig
+
+    [<Extension>]
+    static member WithYAsinh(fig: Figure, linearWidth: float) = Chart.withYAsinh linearWidth fig
+
     /// The last panel's coordinate system: `fig.WithCoord(Coords.Polar)`.
     [<Extension>]
     static member WithCoord(fig: Figure, coord: Coord) = Chart.withCoord coord fig

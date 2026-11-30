@@ -110,7 +110,8 @@ module Chart =
           Addressed = [||]
           RowKeys = [||]
           InDomain = (true, true)
-          SecondaryY = false }
+          SecondaryY = false
+          Rasterize = None }
 
     // ---- Constructors ------------------------------------------------------------------------
 
@@ -439,7 +440,8 @@ module Chart =
         { layerOf "" theme i (GeomRule rule) data with
             Style = Geom.ruleStyle theme rule
             InDomain = (false, false)
-            SecondaryY = false }
+            SecondaryY = false
+            Rasterize = None }
 
     let private ruleFigure (rule: RuleSpec<1>) (s: Series<'ux, 'uy>) : Figure =
         figureOf [| ruleLayer Theme.initial 0 rule (Erase.packSeries s) |]
@@ -919,6 +921,17 @@ module Chart =
     let withOpacity (o: float) (fig: Figure) =
         mapLastLayer (fun l -> { l with Style = Geom.withOpacity o l.Style }) fig
 
+    /// **Draw the last layer as one image** at `dpi` dots per inch inside a vector figure: a
+    /// scatter of 10⁵ points is then one picture in a PDF rather than 10⁵ paths, and the axes,
+    /// the text and every other layer stay vector (matplotlib's `rasterized=True`). The Skia
+    /// backend's PDF does it; an SVG or TikZ figure goes through `SkiaBackend.rasterizeMarked`
+    /// first, in .NET. Under Fable, and through any other path, the layer is drawn as vectors.
+    let withRasterized (dpi: float) (fig: Figure) =
+        if not (dpi > 0.0) || Double.IsInfinity dpi then
+            invalidArg "dpi" (sprintf "Marey: a layer is rasterised at a positive resolution in dots per inch, and %g is not one." dpi)
+
+        mapLastLayer (fun l -> { l with Rasterize = Some dpi }) fig
+
     /// **Let the most recently added layer move the axes.** A rule, a span or an
     /// annotation marks a place on the domain the data chose and stays out of it; this puts it
     /// back in, for the figure that must show the rule ("the panel must reach y = 0"). A data
@@ -949,7 +962,8 @@ module Chart =
         { layerOf "" theme i (GeomAnnotation(text, placement, ArrowNone)) data with
             Style = Geom.annotationStyle theme
             InDomain = (false, false)
-            SecondaryY = false }
+            SecondaryY = false
+            Rasterize = None }
 
     let private besidePoint: TextPlacement<1> = TextOffset { X = 6.0<px>; Y = 6.0<px> }
 
@@ -1287,6 +1301,40 @@ module Chart =
     /// there.
     let withRightYLog (fig: Figure) = withRightYScaleKind (ScaleKind.Log 10.0) fig
 
+    // ---- Time, logit and asinh axes ------------------------------------------------------
+
+    /// **The x axis as a time axis**: its values are instants, seconds since 1970 (`Time.ofDates`),
+    /// read on a calendar in `zone`. Calendar ticks fall on local midnights, month starts and
+    /// whole hours of the zone; the labels are concise (`27`, `14:00`, `Mar`); the zone is in the
+    /// title's bracket and what every tick shares after the label, `t, Mar 2026 [Europe/Berlin]`.
+    /// The scale stays linear in seconds, so zoom, a shared x and a twin y work as on seconds. A
+    /// layer of other numbers on it is refused, naming both kinds, and so is one in another zone.
+    let withXTime (zone: Marey.TimeZone) (fig: Figure) = withXScaleKind (ScaleKind.Time zone) fig
+
+    /// The left y axis as a time axis. See `withXTime`.
+    let withYTime (zone: Marey.TimeZone) (fig: Figure) = withYScaleKind (ScaleKind.Time zone) fig
+
+    /// The right y axis as a time axis, for the layers on a second axis. See `withXTime`.
+    let withRightYTime (zone: Marey.TimeZone) (fig: Figure) = withRightYScaleKind (ScaleKind.Time zone) fig
+
+    /// The x axis as a **logit** axis, `ln(p / (1 − p))`, for probabilities: ticks at
+    /// `0.001 0.01 0.1 0.5 0.9 0.99 0.999` as the domain reaches them, and a readout in the
+    /// probability. The axis must be dimensionless; values at 0, at 1 and outside are not drawn,
+    /// and their count is written on the panel.
+    let withXLogit (fig: Figure) = withXScaleKind ScaleKind.Logit fig
+
+    /// The left y axis as a logit axis. See `withXLogit`.
+    let withYLogit (fig: Figure) = withYScaleKind ScaleKind.Logit fig
+
+    /// The x axis as an **asinh** axis, `asinh(x / linearWidth)`: linear within about
+    /// `linearWidth` of zero and logarithmic beyond, without symlog's kink. Ticked at zero and
+    /// ±10ᵏ. `linearWidth` is in the axis's own numbers; `Marey.UnitsOfMeasure` has the spelling
+    /// that takes a witness and checks it.
+    let withXAsinh (linearWidth: float) (fig: Figure) = withXScaleKind (ScaleKind.Asinh linearWidth) fig
+
+    /// The left y axis as an asinh axis. See `withXAsinh`.
+    let withYAsinh (linearWidth: float) (fig: Figure) = withYScaleKind (ScaleKind.Asinh linearWidth) fig
+
     /// The last panel's x domain, in raw numeric values of the axis's own unit. Raw because the
     /// measure has already been erased into the figure; use `Chart.ofSeries` with a hand-built
     /// scale when you want the domain checked. On a shared x it is the group's: every
@@ -1304,6 +1352,15 @@ module Chart =
         else
             let last = fig.Panels.[lastPanel fig]
             Figure.withDomainsShared (fun p -> p.Row = last.Row && p.Col = last.Col) None (Some(lo, hi)) fig
+
+    /// The last panel's x domain between two instants: `withXTimeDomain (DateTime(2026, 3, 29,
+    /// 12, 0, 0), DateTime(2026, 3, 29, 18, 0, 0))`. A `DateTime` of kind `Unspecified` is UTC.
+    let withXTimeDomain (lo: DateTime, hi: DateTime) (fig: Figure) =
+        withXDomain (float (Time.ofDate lo)) (float (Time.ofDate hi)) fig
+
+    /// The last panel's y domain between two instants. See `withXTimeDomain`.
+    let withYTimeDomain (lo: DateTime, hi: DateTime) (fig: Figure) =
+        withYDomain (float (Time.ofDate lo)) (float (Time.ofDate hi)) fig
 
     // ---- Stated ticks, the prefix, reversal ------------------------------
 
@@ -1333,6 +1390,27 @@ module Chart =
     let withXTicksNamed (ticks: seq<float * string>) (fig: Figure) = withXTickSpec (TicksNamed(Array.ofSeq ticks)) U.unspecified fig
 
     let withYTicksNamed (ticks: seq<float * string>) (fig: Figure) = withYTickSpec (TicksNamed(Array.ofSeq ticks)) U.unspecified fig
+
+    /// **Calendar ticks on a time x axis**: every `count` units, counted from the start of the
+    /// next unit up in the axis's zone. `withXTicksCalendar 6 CalendarUnit.Hour` ticks 00:00, 06:00,
+    /// 12:00 and 18:00 of each day; `withXTicksCalendar 1 CalendarUnit.Month` each 1st. A calendar
+    /// day across a change to summer time is 23 hours long, which a step of 86 400 s is not.
+    let withXTicksCalendar (count: int) (unit: CalendarUnit) (fig: Figure) =
+        withXTickSpec (TicksCalendar(count, unit)) U.unspecified fig
+
+    let withYTicksCalendar (count: int) (unit: CalendarUnit) (fig: Figure) =
+        withYTickSpec (TicksCalendar(count, unit)) U.unspecified fig
+
+    /// A time x axis's labels in a stated pattern, `withXDateFormat "yyyy-MM-dd HH:mm"`, of
+    /// `yyyy MMM MM dd HH mm ss fff`. Another letter raises, naming it. The title then has no
+    /// context: the pattern says what each label says.
+    let withXDateFormat (pattern: string) (fig: Figure) =
+        Calendar.pattern pattern (Calendar.civilOfWall 0.0) |> ignore
+        mapLast (fun p -> { p with XAxis = { p.XAxis with Format = FormatDate pattern } }) fig
+
+    let withYDateFormat (pattern: string) (fig: Figure) =
+        Calendar.pattern pattern (Calendar.civilOfWall 0.0) |> ignore
+        mapLast (fun p -> { p with YAxis = { p.YAxis with Format = FormatDate pattern } }) fig
 
     /// Write the x axis in `prefix` rather than the one its domain selects:
     /// `withXPrefix Prefix.none` for an axis in plain metres, `Prefix.milli` for millimetres
@@ -1663,6 +1741,32 @@ module Chart =
     /// The y axis read along the right through a map. See `withTopAxisMapped`.
     let withRightAxisMapped (u: U<'v>) (forward: float -> float) (inverse: float -> float) (fig: Figure) : Figure =
         withSecondary false (U.erase u) (Some(SecondaryMap(forward, inverse))) fig
+
+    /// **Elapsed time along the top of a time x axis**: `withTopAxisElapsed U.hour start` reads
+    /// the instants below as hours since `start`. A `DateTime` of kind `Unspecified` is UTC.
+    let withTopAxisElapsed (u: U<'v>) (start: DateTime) (fig: Figure) : Figure =
+        let unit = U.erase u
+
+        if unit.Stated && unit.Dim <> Dim.time then
+            invalidArg "u" (sprintf "Marey: elapsed time is a time, and %s is not a unit of one." unit.Symbol)
+
+        let t0 = float (Time.ofDate start)
+        let k = unit.ToSI
+        withSecondary true unit (Some(SecondaryMap((fun t -> (t - t0) / k), (fun e -> t0 + e * k)))) fig
+
+    /// **Instants along the top of an elapsed-time x axis**: `withTopAxisTime zone start` reads
+    /// the x axis's elapsed time, in its own unit, as instants from `start`, written on a calendar
+    /// in `zone` as `withXTime` writes them.
+    let withTopAxisTime (zone: Marey.TimeZone) (start: DateTime) (fig: Figure) : Figure =
+        let t0 = float (Time.ofDate start)
+
+        // The elapsed axis's unit, from the layers it has now: hours read as hours.
+        let k =
+            match (if fig.Panels.Length = 0 then None else Array.tryHead fig.Panels.[lastPanel fig].Layers) with
+            | Some l -> (fst (Erase.seriesScales l.Data)).ToSI
+            | None -> 1.0
+
+        withSecondary true (U.erase U.second) (Some(SecondaryMap((fun e -> t0 + e * k), (fun t -> (t - t0) / k), Some zone))) fig
 
     /// The secondary top axis's name, in place of the one its unit suggests.
     let withTopAxisLabel (label: string) (fig: Figure) : Figure =

@@ -276,3 +276,71 @@ module Toolchain =
 
         Seq.append (Seq.singleton (show (defaultArg tool.Path tool.Name))) (Seq.map show arguments)
         |> String.concat " "
+
+/// **EPS from a PDF**, by the programs that convert one: Ghostscript's `eps2write` first, which
+/// writes the smaller file, then Poppler's `pdftops -eps`. Both keep the fonts embedded. EPS has no
+/// transparency, so both flatten it: a translucent region is composited, or by `pdftops`
+/// rasterised, against white.
+[<RequireQualifiedAccess>]
+module Eps =
+
+    let private isWindows = Environment.OSVersion.Platform = PlatformID.Win32NT
+
+    let private ghostscriptInstall =
+        "install Ghostscript (`apt install ghostscript`, `brew install ghostscript`, or https://ghostscript.com)"
+
+    let private popplerInstall =
+        "install Poppler's utilities (`apt install poppler-utils`, `brew install poppler`)"
+
+    /// The converters in the order they are tried, as `find` sees the machine: Ghostscript under
+    /// each of its names (`gswin64c` on Windows), then `pdftops`.
+    let internal converters (find: string -> string option) : ResolvedTool list =
+        let gsNames = if isWindows then [ "gswin64c"; "gswin32c"; "gs" ] else [ "gs" ]
+
+        let gs =
+            gsNames
+            |> List.map (fun n -> { Name = n; Path = find n; Install = ghostscriptInstall })
+            |> List.tryFind (fun t -> t.IsAvailable)
+            |> Option.defaultValue { Name = "gs"; Path = None; Install = ghostscriptInstall }
+
+        [ gs; { Name = "pdftops"; Path = find "pdftops"; Install = popplerInstall } ]
+
+    /// `ofPdf` with the programs found by `find`, for a test that sees an empty `PATH`.
+    let internal ofPdfWith (find: string -> string option) (pdf: byte[]) : byte[] =
+        let tools = converters find
+
+        match tools |> List.tryFind (fun t -> t.IsAvailable) with
+        | None ->
+            failwithf
+                "Marey: an EPS is converted from the PDF by Ghostscript or by Poppler's pdftops, and neither is on PATH. %s"
+                (tools |> List.map (Toolchain.missing "no EPS") |> String.concat " ")
+        | Some tool ->
+            let dir = Path.Combine(Path.GetTempPath(), "marey-eps-" + Guid.NewGuid().ToString "N")
+            Directory.CreateDirectory dir |> ignore
+
+            try
+                let input = Path.Combine(dir, "figure.pdf")
+                let output = Path.Combine(dir, "figure.eps")
+                File.WriteAllBytes(input, pdf)
+
+                let arguments =
+                    if tool.Name = "pdftops" then
+                        [ "-eps"; input; output ]
+                    else
+                        [ "-q"; "-dNOPAUSE"; "-dBATCH"; "-dSAFER"; "-sDEVICE=eps2write"; "-sOutputFile=" + output; input ]
+
+                match Toolchain.runArgs tool arguments dir 120_000 with
+                | ToolRan run when run.ExitCode = 0 && File.Exists output -> File.ReadAllBytes output
+                | ToolRan run ->
+                    failwithf "Marey: %s did not write the EPS (exit code %d): %s" (Toolchain.commandLine tool arguments) run.ExitCode (run.Error + run.Out)
+                | ToolTimedOut why
+                | ToolUnavailable why -> failwithf "Marey: %s" why
+            finally
+                try
+                    Directory.Delete(dir, true)
+                with _ ->
+                    ()
+
+    /// **The EPS of a PDF**, through Ghostscript, or `pdftops` where Ghostscript is missing. With
+    /// neither on `PATH` it raises, naming both and how to install each.
+    let ofPdf (pdf: byte[]) : byte[] = ofPdfWith Toolchain.onPath pdf

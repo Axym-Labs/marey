@@ -70,6 +70,7 @@ let private suiteTools () : Dependency list =
 
     [ of' "the TeX gates did not run" Tools.pdflatex
       of' "the ink gates did not run" Tools.pdftoppm
+      of' "the EPS gate did not run" Tools.pdftops
       of' "the typesetting gates did not run" Tools.latex
       of' "the typesetting gates did not run" Tools.dvisvgm
       of' "the guide and example gates did not run" Tools.dotnet ]
@@ -192,13 +193,13 @@ module ``the toolchain census`` =
     ///
     /// Cheap, and it is the assertion that keeps this file honest: a dependency added to a gate
     /// and not to `census ()` makes the strict switch below quietly weaker, and nothing else in
-    /// the suite would notice. Nine is the count as of M3 phase 9 — five programs the suite
-    /// drives, three the packages drive (the TeX pair as one entry), and the natives. It is a
+    /// the suite would notice. Eleven: six programs the suite drives (`pdftops` the sixth, for the
+    /// EPS gate), the packages' own, and the natives. It is a
     /// literal for the reason `publish.yml`'s package count is one: a number that has to be
     /// edited by hand is what makes somebody notice they changed it.
     [<Fact>]
     let ``the census covers every dependency the gates have`` () =
-        Assert.Equal(10, List.length (census ()))
+        Assert.Equal(11, List.length (census ()))
 
     /// No entry is nameless or wordless, because a census row that says nothing is worse than a
     /// missing one — it looks like it was checked.

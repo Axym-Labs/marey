@@ -244,3 +244,21 @@ type PhysicalConstants =
 
     /// μ_B, the Bohr magneton, in J·T⁻¹. Measured.
     static member BohrMagneton = Constants.Quantities.bohrMagneton
+
+/// **Time zones, for C#**: `TimeZones.Named("Europe/Berlin")`, `TimeZones.Utc`,
+/// `TimeZones.Offset(1, 0)`. F# writes `TimeZone.named`; in C#, `TimeZone` alone would also be
+/// `System.TimeZone` wherever `System` is used, which is everywhere implicit usings are on.
+[<AbstractClass; Sealed>]
+type TimeZones =
+
+    /// Coordinated Universal Time.
+    static member Utc = Marey.TimeZone.utc
+
+    /// A fixed offset east of UTC: `TimeZones.Offset(1, 0)` is `UTC+01:00`.
+    static member Offset(hours: int, minutes: int) = Marey.TimeZone.offset (hours, minutes)
+
+    /// An IANA zone from the machine's tz data; an unknown name throws, naming it.
+    static member Named(id: string) = Marey.TimeZone.named id
+
+    /// The machine's own zone.
+    static member Local = Marey.TimeZone.local

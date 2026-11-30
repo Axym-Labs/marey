@@ -1,0 +1,278 @@
+canvas.width = 1280
+canvas.height = 720
+setTransform 2 0 0 2 0 0
+clearRect 0 0 640 360
+fillStyle = rgba(255,255,255,1)
+fillRect 0 0 640 360
+beginPath
+moveTo 0 360
+lineTo 640 360
+lineTo 640 0
+lineTo 0 0
+closePath
+fillStyle = rgba(255,255,255,1)
+fill nonzero
+save
+font = 600 17.333px "Inter", "-apple-system", "BlinkMacSystemFont", "Segoe UI", "Roboto", "Helvetica Neue", "Arial", sans-serif
+fillStyle = rgba(20,24,31,1)
+fillText 242.606 26.445 "Detection efficiency"
+restore
+beginPath
+moveTo 70.357 308.567
+lineTo 620.666 308.567
+moveTo 70.357 269.076
+lineTo 620.666 269.076
+moveTo 70.357 228.111
+lineTo 620.666 228.111
+moveTo 70.357 190.575
+lineTo 620.666 190.575
+moveTo 70.357 153.039
+lineTo 620.666 153.039
+moveTo 70.357 112.074
+lineTo 620.666 112.074
+moveTo 70.357 72.583
+lineTo 620.666 72.583
+strokeStyle = rgba(231,233,237,1)
+lineWidth = 1
+miterLimit = 4
+lineCap = butt
+lineJoin = miter
+setLineDash []
+lineDashOffset = 0
+stroke
+save
+beginPath
+moveTo 70.357 308.567
+lineTo 620.666 308.567
+lineTo 620.666 72.583
+lineTo 70.357 72.583
+closePath
+clip nonzero
+beginPath
+moveTo 95.371 309.006
+lineTo 101.625 307.709
+lineTo 107.878 306.38
+lineTo 114.132 305.014
+lineTo 120.385 303.612
+lineTo 126.639 302.17
+lineTo 132.892 300.687
+lineTo 139.146 299.159
+lineTo 145.399 297.585
+lineTo 151.653 295.961
+lineTo 157.906 294.285
+lineTo 164.16 292.551
+lineTo 170.413 290.758
+lineTo 176.667 288.899
+lineTo 182.92 286.972
+lineTo 189.174 284.969
+lineTo 195.427 282.886
+lineTo 201.681 280.715
+lineTo 207.935 278.449
+lineTo 214.188 276.08
+lineTo 220.442 273.598
+lineTo 226.695 270.991
+lineTo 232.949 268.247
+lineTo 239.202 265.352
+lineTo 245.456 262.287
+lineTo 251.709 259.034
+lineTo 257.963 255.57
+lineTo 264.216 251.866
+lineTo 270.47 247.892
+lineTo 276.723 243.609
+lineTo 282.977 238.976
+lineTo 289.23 233.946
+lineTo 295.484 228.472
+lineTo 301.737 222.52
+lineTo 307.991 216.102
+lineTo 314.244 209.343
+lineTo 320.498 202.62
+lineTo 326.751 196.709
+lineTo 333.005 192.633
+lineTo 339.258 190.846
+lineTo 345.512 190.575
+lineTo 351.765 190.304
+lineTo 358.019 188.517
+lineTo 364.272 184.441
+lineTo 370.526 178.53
+lineTo 376.779 171.807
+lineTo 383.033 165.048
+lineTo 389.286 158.63
+lineTo 395.54 152.678
+lineTo 401.793 147.204
+lineTo 408.047 142.174
+lineTo 414.3 137.541
+lineTo 420.554 133.258
+lineTo 426.807 129.284
+lineTo 433.061 125.58
+lineTo 439.314 122.116
+lineTo 445.568 118.863
+lineTo 451.821 115.798
+lineTo 458.075 112.903
+lineTo 464.328 110.159
+lineTo 470.582 107.552
+lineTo 476.835 105.07
+lineTo 483.089 102.701
+lineTo 489.342 100.435
+lineTo 495.596 98.264
+lineTo 501.849 96.181
+lineTo 508.103 94.178
+lineTo 514.356 92.251
+lineTo 520.61 90.392
+lineTo 526.863 88.599
+lineTo 533.117 86.865
+lineTo 539.37 85.189
+lineTo 545.624 83.565
+lineTo 551.877 81.991
+lineTo 558.131 80.463
+lineTo 564.384 78.98
+lineTo 570.638 77.538
+lineTo 576.891 76.136
+lineTo 583.145 74.77
+lineTo 589.398 73.441
+lineTo 595.652 72.144
+strokeStyle = rgba(0,114,178,1)
+lineWidth = 2
+miterLimit = 4
+lineCap = round
+lineJoin = round
+setLineDash []
+lineDashOffset = 0
+stroke
+restore
+beginPath
+moveTo 70.357 308.567
+lineTo 620.666 308.567
+strokeStyle = rgba(57,65,77,1)
+lineWidth = 0.9
+miterLimit = 4
+lineCap = butt
+lineJoin = miter
+setLineDash []
+lineDashOffset = 0
+stroke
+beginPath
+moveTo 95.371 308.567
+lineTo 95.371 311.567
+moveTo 220.442 308.567
+lineTo 220.442 311.567
+moveTo 345.512 308.567
+lineTo 345.512 311.567
+moveTo 470.582 308.567
+lineTo 470.582 311.567
+moveTo 595.652 308.567
+lineTo 595.652 311.567
+strokeStyle = rgba(57,65,77,1)
+lineWidth = 0.9
+miterLimit = 4
+lineCap = butt
+lineJoin = miter
+setLineDash []
+lineDashOffset = 0
+stroke
+save
+font = 400 12px "Inter", "-apple-system", "BlinkMacSystemFont", "Segoe UI", "Roboto", "Helvetica Neue", "Arial", sans-serif
+fillStyle = rgba(20,24,31,1)
+fillText 90.037 324.183 "-4"
+restore
+save
+font = 400 12px "Inter", "-apple-system", "BlinkMacSystemFont", "Segoe UI", "Roboto", "Helvetica Neue", "Arial", sans-serif
+fillStyle = rgba(20,24,31,1)
+fillText 215.108 324.183 "-2"
+restore
+save
+font = 400 12px "Inter", "-apple-system", "BlinkMacSystemFont", "Segoe UI", "Roboto", "Helvetica Neue", "Arial", sans-serif
+fillStyle = rgba(20,24,31,1)
+fillText 342.176 324.183 "0"
+restore
+save
+font = 400 12px "Inter", "-apple-system", "BlinkMacSystemFont", "Segoe UI", "Roboto", "Helvetica Neue", "Arial", sans-serif
+fillStyle = rgba(20,24,31,1)
+fillText 467.246 324.183 "2"
+restore
+save
+font = 400 12px "Inter", "-apple-system", "BlinkMacSystemFont", "Segoe UI", "Roboto", "Helvetica Neue", "Arial", sans-serif
+fillStyle = rgba(20,24,31,1)
+fillText 592.316 324.183 "4"
+restore
+save
+font = 500 13.333px "Inter", "-apple-system", "BlinkMacSystemFont", "Segoe UI", "Roboto", "Helvetica Neue", "Arial", sans-serif
+fillStyle = rgba(20,24,31,1)
+fillText 331.058 343.24 "V [V]"
+restore
+beginPath
+moveTo 70.357 308.567
+lineTo 70.357 72.583
+strokeStyle = rgba(57,65,77,1)
+lineWidth = 0.9
+miterLimit = 4
+lineCap = butt
+lineJoin = miter
+setLineDash []
+lineDashOffset = 0
+stroke
+beginPath
+moveTo 70.357 308.567
+lineTo 67.357 308.567
+moveTo 70.357 269.076
+lineTo 67.357 269.076
+moveTo 70.357 228.111
+lineTo 67.357 228.111
+moveTo 70.357 190.575
+lineTo 67.357 190.575
+moveTo 70.357 153.039
+lineTo 67.357 153.039
+moveTo 70.357 112.074
+lineTo 67.357 112.074
+moveTo 70.357 72.583
+lineTo 67.357 72.583
+strokeStyle = rgba(57,65,77,1)
+lineWidth = 0.9
+miterLimit = 4
+lineCap = butt
+lineJoin = miter
+setLineDash []
+lineDashOffset = 0
+stroke
+save
+font = 400 12px "Inter", "-apple-system", "BlinkMacSystemFont", "Segoe UI", "Roboto", "Helvetica Neue", "Arial", sans-serif
+fillStyle = rgba(20,24,31,1)
+fillText 33.333 311.633 "0.001"
+restore
+save
+font = 400 12px "Inter", "-apple-system", "BlinkMacSystemFont", "Segoe UI", "Roboto", "Helvetica Neue", "Arial", sans-serif
+fillStyle = rgba(20,24,31,1)
+fillText 40.005 272.142 "0.01"
+restore
+save
+font = 400 12px "Inter", "-apple-system", "BlinkMacSystemFont", "Segoe UI", "Roboto", "Helvetica Neue", "Arial", sans-serif
+fillStyle = rgba(20,24,31,1)
+fillText 46.677 231.177 "0.1"
+restore
+save
+font = 400 12px "Inter", "-apple-system", "BlinkMacSystemFont", "Segoe UI", "Roboto", "Helvetica Neue", "Arial", sans-serif
+fillStyle = rgba(20,24,31,1)
+fillText 46.677 193.641 "0.5"
+restore
+save
+font = 400 12px "Inter", "-apple-system", "BlinkMacSystemFont", "Segoe UI", "Roboto", "Helvetica Neue", "Arial", sans-serif
+fillStyle = rgba(20,24,31,1)
+fillText 46.677 156.105 "0.9"
+restore
+save
+font = 400 12px "Inter", "-apple-system", "BlinkMacSystemFont", "Segoe UI", "Roboto", "Helvetica Neue", "Arial", sans-serif
+fillStyle = rgba(20,24,31,1)
+fillText 40.005 115.14 "0.99"
+restore
+save
+font = 400 12px "Inter", "-apple-system", "BlinkMacSystemFont", "Segoe UI", "Roboto", "Helvetica Neue", "Arial", sans-serif
+fillStyle = rgba(20,24,31,1)
+fillText 33.333 75.649 "0.999"
+restore
+save
+translate 26.333 190.575
+rotate -1.571
+translate -26.333 -190.575
+font = 500 13.333px "Inter", "-apple-system", "BlinkMacSystemFont", "Segoe UI", "Roboto", "Helvetica Neue", "Arial", sans-serif
+fillStyle = rgba(20,24,31,1)
+fillText -1.453 190.575 "efficiency"
+restore

@@ -321,6 +321,22 @@ module Figures =
     let ``stated ticks`` () =
         check "figure-ticks.tex" (Chart.render TikzBackend.render ticksSurface ticksFigure)
 
+    /// Time axes: calendar ticks, concise labels, the zone in the bracket and the context after
+    /// the label, at four levels from decades to milliseconds.
+    [<Fact>]
+    let ``time axes`` () =
+        check "figure-time-days.tex" (Chart.render TikzBackend.render GoldenScenes.Time.surface GoldenScenes.Time.daysFigure)
+        check "figure-time-offset.tex" (Chart.render TikzBackend.render GoldenScenes.Time.surface GoldenScenes.Time.offsetFigure)
+        check "figure-time-years.tex" (Chart.render TikzBackend.render GoldenScenes.Time.yearsSurface GoldenScenes.Time.yearsFigure)
+        check "figure-time-sub-second.tex" (Chart.render TikzBackend.render GoldenScenes.Time.surface GoldenScenes.Time.subSecondFigure)
+
+    /// A logit axis's decades, past three nines written as `1−10⁻⁴`; and an asinh axis's
+    /// signed decades.
+    [<Fact>]
+    let ``logit and asinh axes`` () =
+        check "figure-logit.tex" (Chart.render TikzBackend.render GoldenScenes.Time.surface GoldenScenes.Time.logitFigure)
+        check "figure-asinh.tex" (Chart.render TikzBackend.render GoldenScenes.Time.asinhSurface GoldenScenes.Time.asinhFigure)
+
     /// The publication box: frame, inward and mirrored ticks, minor ticks.
     [<Fact>]
     let ``the publication theme`` () =

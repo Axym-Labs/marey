@@ -1,0 +1,63 @@
+\begin{tikzpicture}[every node/.style={inner sep=0bp,outer sep=0bp}]
+  \definecolor{qcA}{rgb}{1,1,1}
+  \definecolor{qcB}{rgb}{0.078431,0.094118,0.121569}
+  \definecolor{qcC}{rgb}{0.905882,0.913725,0.929412}
+  \definecolor{qcD}{rgb}{0,0.447059,0.698039}
+  \definecolor{qcE}{rgb}{0.223529,0.254902,0.301961}
+  \useasboundingbox (0bp,0bp) rectangle (480bp,270bp);
+  % marey-key: figure
+  \path[fill=qcA] (0bp,0bp) -- (480bp,0bp) -- (480bp,270bp) -- (0bp,270bp) -- cycle;
+  % marey-role: annotation -- Detection efficiency
+  \node[anchor=north,text=qcB,font=\bfseries\fontsize{13}{15.6}\selectfont] at (240bp,259.5bp) {Detection efficiency};
+  % marey-key: figure/panel-0-0
+  % marey-role: other:panel -- panel
+  % marey-data: row = 0
+  % marey-data: col = 0
+  % marey-data: layers = 1
+  % marey-data: x-tick-rule = all
+  % marey-data: y-tick-rule = all
+  % marey-key: figure/panel-0-0/grid
+  % marey-role: decoration -- gridlines
+  % marey-data: lines = 7
+  \path[draw=qcC,line width=0.75bp] (52.768bp,38.575bp) -- (465.5bp,38.575bp) (52.768bp,68.193bp) -- (465.5bp,68.193bp) (52.768bp,98.917bp) -- (465.5bp,98.917bp) (52.768bp,127.069bp) -- (465.5bp,127.069bp) (52.768bp,155.221bp) -- (465.5bp,155.221bp) (52.768bp,185.944bp) -- (465.5bp,185.944bp) (52.768bp,215.563bp) -- (465.5bp,215.563bp);
+  \begin{scope}
+    \clip (52.768bp,38.575bp) -- (465.5bp,38.575bp) -- (465.5bp,215.563bp) -- (52.768bp,215.563bp) -- cycle;
+    % marey-key: figure/panel-0-0/layer-0
+    % marey-role: series -- series
+    % marey-data: series =
+    % marey-data: points = 81
+    \path[draw=qcD,line width=1.5bp,line cap=round,line join=round] (71.529bp,38.246bp) -- (76.219bp,39.218bp) -- (80.909bp,40.215bp) -- (85.599bp,41.239bp) -- (90.289bp,42.291bp) -- (94.979bp,43.372bp) -- (99.669bp,44.485bp) -- (104.359bp,45.63bp) -- (109.05bp,46.811bp) -- (113.74bp,48.029bp) -- (118.43bp,49.287bp) -- (123.12bp,50.587bp) -- (127.81bp,51.932bp) -- (132.5bp,53.325bp) -- (137.19bp,54.771bp) -- (141.88bp,56.273bp) -- (146.571bp,57.836bp) -- (151.261bp,59.464bp) -- (155.951bp,61.163bp) -- (160.641bp,62.94bp) -- (165.331bp,64.802bp) -- (170.021bp,66.757bp) -- (174.711bp,68.815bp) -- (179.402bp,70.986bp) -- (184.092bp,73.285bp) -- (188.782bp,75.724bp) -- (193.472bp,78.323bp) -- (198.162bp,81.1bp) -- (202.852bp,84.081bp) -- (207.542bp,87.293bp) -- (212.232bp,90.768bp) -- (216.923bp,94.54bp) -- (221.613bp,98.646bp) -- (226.303bp,103.11bp) -- (230.993bp,107.923bp) -- (235.683bp,112.993bp) -- (240.373bp,118.035bp) -- (245.063bp,122.468bp) -- (249.753bp,125.526bp) -- (254.444bp,126.865bp) -- (259.134bp,127.069bp) -- (263.824bp,127.272bp) -- (268.514bp,128.612bp) -- (273.204bp,131.669bp) -- (277.894bp,136.103bp) -- (282.584bp,141.145bp) -- (287.275bp,146.214bp) -- (291.965bp,151.028bp) -- (296.655bp,155.491bp) -- (301.345bp,159.597bp) -- (306.035bp,163.37bp) -- (310.725bp,166.844bp) -- (315.415bp,170.056bp) -- (320.105bp,173.037bp) -- (324.796bp,175.815bp) -- (329.486bp,178.413bp) -- (334.176bp,180.853bp) -- (338.866bp,183.151bp) -- (343.556bp,185.323bp) -- (348.246bp,187.381bp) -- (352.936bp,189.336bp) -- (357.626bp,191.198bp) -- (362.317bp,192.975bp) -- (367.007bp,194.674bp) -- (371.697bp,196.302bp) -- (376.387bp,197.864bp) -- (381.077bp,199.366bp) -- (385.767bp,200.812bp) -- (390.457bp,202.206bp) -- (395.148bp,203.551bp) -- (399.838bp,204.851bp) -- (404.528bp,206.109bp) -- (409.218bp,207.326bp) -- (413.908bp,208.507bp) -- (418.598bp,209.653bp) -- (423.288bp,210.765bp) -- (427.978bp,211.847bp) -- (432.669bp,212.898bp) -- (437.359bp,213.922bp) -- (442.049bp,214.92bp) -- (446.739bp,215.892bp);
+  \end{scope}
+  % marey-key: figure/panel-0-0/axis-x
+  % marey-role: axis -- V [V]
+  % marey-data: side = bottom
+  % marey-data: unit = V
+  % marey-data: prefix =
+  % marey-data: ticks = 5
+  % marey-data: tick-rule = all
+  \path[draw=qcE,line width=0.675bp] (52.768bp,38.575bp) -- (465.5bp,38.575bp);
+  \path[draw=qcE,line width=0.675bp] (71.529bp,38.575bp) -- (71.529bp,36.325bp) (165.331bp,38.575bp) -- (165.331bp,36.325bp) (259.134bp,38.575bp) -- (259.134bp,36.325bp) (352.936bp,38.575bp) -- (352.936bp,36.325bp) (446.739bp,38.575bp) -- (446.739bp,36.325bp);
+  \node[anchor=north,text=qcB,font=\fontsize{9}{10.8}\selectfont] at (71.529bp,33.325bp) {-4};
+  \node[anchor=north,text=qcB,font=\fontsize{9}{10.8}\selectfont] at (165.331bp,33.325bp) {-2};
+  \node[anchor=north,text=qcB,font=\fontsize{9}{10.8}\selectfont] at (259.134bp,33.325bp) {0};
+  \node[anchor=north,text=qcB,font=\fontsize{9}{10.8}\selectfont] at (352.936bp,33.325bp) {2};
+  \node[anchor=north,text=qcB,font=\fontsize{9}{10.8}\selectfont] at (446.739bp,33.325bp) {4};
+  \node[anchor=north,text=qcB,font=\fontsize{10}{12}\selectfont] at (259.134bp,19.75bp) {V [V]};
+  % marey-key: figure/panel-0-0/axis-y
+  % marey-role: axis -- efficiency
+  % marey-data: side = left
+  % marey-data: unit =
+  % marey-data: prefix =
+  % marey-data: ticks = 7
+  % marey-data: tick-rule = all
+  \path[draw=qcE,line width=0.675bp] (52.768bp,38.575bp) -- (52.768bp,215.563bp);
+  \path[draw=qcE,line width=0.675bp] (52.768bp,38.575bp) -- (50.518bp,38.575bp) (52.768bp,68.193bp) -- (50.518bp,68.193bp) (52.768bp,98.917bp) -- (50.518bp,98.917bp) (52.768bp,127.069bp) -- (50.518bp,127.069bp) (52.768bp,155.221bp) -- (50.518bp,155.221bp) (52.768bp,185.944bp) -- (50.518bp,185.944bp) (52.768bp,215.563bp) -- (50.518bp,215.563bp);
+  \node[anchor=east,text=qcB,font=\fontsize{9}{10.8}\selectfont] at (47.518bp,38.575bp) {0.001};
+  \node[anchor=east,text=qcB,font=\fontsize{9}{10.8}\selectfont] at (47.518bp,68.193bp) {0.01};
+  \node[anchor=east,text=qcB,font=\fontsize{9}{10.8}\selectfont] at (47.518bp,98.917bp) {0.1};
+  \node[anchor=east,text=qcB,font=\fontsize{9}{10.8}\selectfont] at (47.518bp,127.069bp) {0.5};
+  \node[anchor=east,text=qcB,font=\fontsize{9}{10.8}\selectfont] at (47.518bp,155.221bp) {0.9};
+  \node[anchor=east,text=qcB,font=\fontsize{9}{10.8}\selectfont] at (47.518bp,185.944bp) {0.99};
+  \node[anchor=east,text=qcB,font=\fontsize{9}{10.8}\selectfont] at (47.518bp,215.563bp) {0.999};
+  \node[anchor=base,text=qcB,rotate=90,font=\fontsize{10}{12}\selectfont] at (19.75bp,127.069bp) {efficiency};
+\end{tikzpicture}

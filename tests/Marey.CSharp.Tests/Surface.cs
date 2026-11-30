@@ -248,6 +248,21 @@ public class Surface
         Assert.Contains("tikzpicture", File.ReadAllText(Path.Combine(dir.FullName, "f.tex")));
         Assert.Equal(new byte[] { 0x89, (byte)'P', (byte)'N', (byte)'G' }, File.ReadAllBytes(Path.Combine(dir.FullName, "f.png")).Take(4));
         Assert.Equal("%PDF", System.Text.Encoding.ASCII.GetString(File.ReadAllBytes(Path.Combine(dir.FullName, "f.pdf")), 0, 4));
+
+        // A dense layer as one image in the PDF; EPS where Ghostscript or pdftops is installed.
+        fig.WithRasterized(150).Save(PdfRenderer.Render, Path.Combine(dir.FullName, "r.pdf"), 400, 300);
+        Assert.Contains("/Subtype /Image", System.Text.Encoding.Latin1.GetString(File.ReadAllBytes(Path.Combine(dir.FullName, "r.pdf"))));
+
+        try
+        {
+            fig.Save(EpsRenderer.Render, Path.Combine(dir.FullName, "f.eps"), 400, 300);
+            Assert.StartsWith("%!PS-Adobe", File.ReadAllText(Path.Combine(dir.FullName, "f.eps")));
+        }
+        catch (Exception e) when (e.Message.Contains("not found on PATH"))
+        {
+            Console.WriteLine("SKIPPED: " + e.Message);
+        }
+
         dir.Delete(true);
     }
 
@@ -320,5 +335,49 @@ public class Surface
         Assert.DoesNotContain(">t [s]<", Svg(fig.WithAxesLook(AxisLook.AxisUntitled)));
         Assert.DoesNotContain(">t [s]<", Svg(fig.WithXLook(AxisLook.AxisHidden)));
         Assert.Contains(">x [m]<", Svg(fig.WithXLook(AxisLook.AxisHidden)));
+    }
+    /// The time, logit and asinh verbs, each called once, with the zones C# reaches them by.
+    [Fact]
+    public void TimeAndScales()
+    {
+        var stamps = new[] { new DateTime(2026, 3, 27, 0, 0, 0), new DateTime(2026, 3, 31, 0, 0, 0) };
+        var offsets = stamps.Select(d => new DateTimeOffset(d, TimeSpan.Zero)).ToArray();
+        Assert.Equal(Time.OfDates(stamps).ToArray(), Time.OfOffsets(offsets).ToArray());
+        Assert.Equal(Time.Seconds(stamps), Time.OfDates(stamps).ToArray());
+        Assert.Equal(offsets[0], Time.ToDateTimeOffset(Time.OfDate(stamps[0])));
+
+        var t = Time.OfDates(stamps);
+        double[] y = { 1.0, 2.0 };
+        Assert.Equal("UTC+01:00", TimeZones.Offset(1, 0).Id);
+        Assert.Equal("UTC", TimeZones.Utc.Id);
+        Assert.Equal(TimeZones.Utc, TimeZones.Named("UTC"));
+        Assert.NotNull(TimeZones.Local.Id);
+
+        var days = Chart.Line(t, y, yUnit: Units.Kelvin)
+            .WithXTime(TimeZones.Utc)
+            .WithXTimeDomain(stamps[0], stamps[1])
+            .WithXTicksCalendar(1, CalendarUnit.Day)
+            .WithTopAxisElapsed(Units.Hour, stamps[0]);
+        Assert.Contains("Mar 2026 [UTC]", Svg(days));
+
+        var dated = Chart.Line(t, y).WithXTime(TimeZones.Utc).WithXTimeDomain(offsets[0], offsets[1]).WithXDateFormat("dd.MM.");
+        Assert.Contains(">27.03.<", Svg(dated));
+
+        var sideways = Chart.Line(y, t).WithYTime(TimeZones.Utc).WithYTimeDomain(stamps[0], stamps[1]).WithYTicksCalendar(2, CalendarUnit.Day).WithYDateFormat("dd");
+        Assert.Contains(">29<", Svg(sideways));
+        Assert.Contains(">29<", Svg(sideways.WithYTimeDomain(offsets[0], offsets[1])));
+
+        var elapsed = Chart.Line(new[] { 0.0, 96.0 }, y, xUnit: Units.Hour).WithTopAxisTime(TimeZones.Utc, stamps[0]);
+        Assert.Contains("[UTC]", Svg(elapsed));
+
+        var twin = Chart.Line(t, y).WithXTime(TimeZones.Utc).WithRightAxis(Chart.Line(t, t.ToArray())).WithRightYTime(TimeZones.Utc);
+        Assert.Contains("[UTC]", Svg(twin));
+
+        double[] p = { 0.01, 0.5, 0.99 };
+        Assert.Contains(">0.99<", Svg(Chart.Line(y.Append(3.0).ToArray(), p).WithYLogit()));
+        Assert.Contains(">0.99<", Svg(Chart.Line(p, y.Append(3.0).ToArray()).WithXLogit()));
+        double[] signed = { -1000.0, 0.0, 1000.0 };
+        Assert.Contains(">0<", Svg(Chart.Line(y.Append(3.0).ToArray(), signed).WithYAsinh(1.0)));
+        Assert.Contains(">0<", Svg(Chart.Line(signed, y.Append(3.0).ToArray()).WithXAsinh(1.0)));
     }
 }
