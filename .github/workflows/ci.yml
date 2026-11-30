@@ -210,7 +210,10 @@ jobs:
 
       # Packaging is part of what CI protects. It has broken on its own before -- a package
       # reference with only prereleases raised NU5104, which TreatWarningsAsErrors turned into
-      # a pack failure that a build-and-test workflow would never have seen.
+      # a pack failure that a build-and-test workflow would never have seen. The pack also compares
+      # each package's assembly with 1.0.0's from nuget.org (package validation), which sees what
+      # api/ cannot: a type that stops being comparable, a constructor gone. What the 1.x statement
+      # allows is recorded in a project's CompatibilitySuppressions.xml; anything else fails here.
       - name: Pack
         run: dotnet pack Marey.slnx --configuration Release --no-build -o artifacts -p:Version=0.0.0-ci
 
@@ -402,12 +405,15 @@ jobs:
       # 1.0, G15: and through the `Marey` metapackage, which the test project references in place
       # of the packages themselves. So Fable follows a package with no code to the sources of what
       # it gathers, and passes over Tikz and Html, which it gathers too and which have none.
+      #
+      # Built at 0.0.0, so each assembly's version is 0.0.0.0, which package validation refuses
+      # beside 1.0.0's; the build job's Pack validated these assemblies already.
       - name: Pack the Fable projects and the metapackage
         run: |
           for p in Core Units Anim Plot Fields Interact Backend.Svg Backend.Web Sim Uncertainty Backend.Tikz Html; do
-            dotnet pack src/Marey.$p --configuration Release -o fable-packages -p:Version=0.0.0-fable
+            dotnet pack src/Marey.$p --configuration Release -o fable-packages -p:Version=0.0.0-fable -p:EnablePackageValidation=false
           done
-          dotnet pack src/Marey --configuration Release -o fable-packages -p:Version=0.0.0-fable
+          dotnet pack src/Marey --configuration Release -o fable-packages -p:Version=0.0.0-fable -p:EnablePackageValidation=false
 
       - name: Compile with Fable from the packages
         env:

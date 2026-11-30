@@ -69,7 +69,7 @@ echo
 
 if [ $published = 0 ]; then
   echo "== packing $(git -C "$repo" rev-parse --short HEAD)$(git -C "$repo" diff --quiet || echo ' (with uncommitted changes)') as $version"
-  dotnet pack "$repo/Marey.slnx" -c Release -o "$feed" -p:Version="$version" -v quiet -nologo >"$work/pack.log" 2>&1 \
+  dotnet pack "$repo/Marey.slnx" -c Release -o "$feed" -p:Version="$version" -p:EnablePackageValidation=false -v quiet -nologo >"$work/pack.log" 2>&1 \
     || { tail -30 "$work/pack.log"; echo "the pack failed; $work/pack.log has all of it" >&2; exit 1; }
   ls "$feed"/*.nupkg | wc -l | xargs echo "  packages:"
   cat >"$work/nuget.config" <<EOF
