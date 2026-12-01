@@ -213,6 +213,10 @@ type GeomOf<[<Measure>] 'p> =
     /// A stem per point, from the baseline to the point, a marker at each tip and the baseline
     /// drawn once under them all: matplotlib's `stem`, as one layer with one legend entry.
     | GeomStem of baseline: float<'p>
+    /// A field over a triangulation: contours and bands by marching triangles, a heatmap
+    /// flat per triangle or interpolated across each. The field marks it takes are
+    /// `FieldContours`, `FieldBands` and `FieldHeatmap`.
+    | GeomTri of tri: TriPayload<'p> * mark: FieldMark
 
 /// A geom in the series' data space — what every constructor returns and every `Layer` holds.
 type Geom = GeomOf<1>
@@ -570,6 +574,14 @@ module Geom =
         | GeomPoint -> GeomPoint
         | GeomArea baseline -> GeomArea(clampBaseline (fy baseline))
         | GeomStem baseline -> GeomStem(clampBaseline (fy baseline))
+        | GeomTri(t, mark) ->
+            GeomTri(
+                { Xs = Array.map fx t.Xs
+                  Ys = Array.map fy t.Ys
+                  Triangles = t.Triangles
+                  Values = t.Values },
+                mark
+            )
         | GeomBar(baseline, w) -> GeomBar(clampBaseline (fy baseline), w)
         // The width is carried in x's numbers and turned into the panel's by x's own projection,
         // which is linear on the axes a bar stands on.
@@ -724,6 +736,36 @@ module Geom =
         | FieldBands levels -> FieldMarks.bands mapPt st.FillOpacity colourOf levels field
         | FieldContoursLabelled(levels, labels) ->
             FieldMarks.contoursLabelled mapPt measurer plotSize stroke st.Font colourOf levels labels field
+
+    /// Draw a triangulation's layer, given the colour each value takes, as `compileField` draws
+    /// a grid's. Contours, bands and the heatmap; any other field mark draws nothing.
+    let internal compileTri
+        (coord: Coord)
+        (plotSize: Extent<px>)
+        (st: GeomStyle)
+        (colourOf: float -> Color option)
+        (tri: TriPayload<nd>)
+        (mark: FieldMark)
+        : Node =
+        let mapPt (v: Vec2<nd>) = if Coord.isIdentity coord then v else coord.ToPanel v
+        let colourOf (v: float) = colourOf v |> Option.map (fun c -> Color.withAlpha (c.A * st.Opacity) c)
+
+        match mark with
+        | FieldContours levels ->
+            FieldMarks.triContours
+                mapPt
+                { Paint = Solid(Color.withAlpha (st.Color.A * st.Opacity) st.Color)
+                  Width = st.Width
+                  Dash = st.Dash
+                  DashOffset = 0.0<px>
+                  Cap = st.Cap
+                  Join = st.Join
+                  MiterLimit = 4.0 }
+                levels
+                tri
+        | FieldBands levels -> FieldMarks.triBands mapPt colourOf levels tri
+        | FieldHeatmap smooth -> FieldMarks.triHeatmap mapPt plotSize colourOf smooth tri
+        | _ -> Scene.empty
 
     let private strokeOf (st: GeomStyle) =
         { Paint = Solid(Color.withAlpha (st.Color.A * st.Opacity) st.Color)
@@ -1624,6 +1666,8 @@ module Geom =
                 // it is drawn once rather than once per colour batch.
                 compileField coord plotSize TextMeasure.approx Color.white st (fun v -> if finiteNum v then Some st.Color else None) field mark
 
+            | GeomTri(tri, mark) -> compileTri coord plotSize st (fun v -> if finiteNum v then Some st.Color else None) tri mark
+
             // `Figure.fs` draws a rule layer through `compileRule` itself, to count one that
             // falls outside the panel; this is the same drawing for a geom compiled alone.
             | GeomRule rule -> compileRule coord st rule |> Option.defaultValue Scene.empty
@@ -1726,7 +1770,8 @@ module Geom =
                 | GeomField _
                 | GeomRule _
                 | GeomAnnotation _
-                | GeomStem _ -> None
+                | GeomStem _
+                | GeomTri _ -> None
 
             compileWith address spacing (Some ix) coord plotSize st geom (ix |> Array.map (fun i -> all.[i]))
 
@@ -1784,6 +1829,8 @@ module Geom =
         | GeomImage _ -> LegendSwatch
         // Contour lines are lines; a heatmap and its bands are areas of colour. A field layer is
         // usually unnamed and so absent from the legend — its colour is the colorbar's to explain.
+        | GeomTri(_, FieldContours _) -> LegendLine st.Dash
+        | GeomTri _ -> LegendSwatch
         | GeomField(_, FieldContours _)
         | GeomField(_, FieldContoursLabelled _)
         | GeomField(_, FieldQuiver _)

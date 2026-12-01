@@ -457,6 +457,14 @@ namespace Marey
           W: float array
         }
 
+    type TriPayload<[<Measure>] 'p> =
+        {
+          Xs: float<'p> array
+          Ys: float<'p> array
+          Triangles: int array
+          Values: float array
+        }
+
 namespace Marey
 
     [<NoComparison>]
@@ -584,6 +592,10 @@ namespace Marey
 
         | GeomAnnotation of
           text: string * placement: TextPlacement<'p> * arrow: ArrowStyle
+
+        | GeomStem of baseline: float<'p>
+
+        | GeomTri of tri: TriPayload<'p> * mark: FieldMark
 
     type Geom = GeomOf<1>
 
@@ -1075,6 +1087,9 @@ namespace Marey
         module Category =
 
             [<Literal>]
+            val RowHeight: float = 0.8
+
+            [<Literal>]
             val GroupWidth: float = 0.8
 
             val count: keys: 'k seq -> Figure when 'k: equality
@@ -1112,6 +1127,13 @@ namespace Marey
                          when 'k: equality
 
             static member
+              Events: rows: ('k * float seq) seq *
+                      [<System.Runtime.InteropServices.Optional;
+                        System.Runtime.InteropServices.DefaultParameterValue
+                        ((null :> obj))>] xUnit: IUnit -> Figure
+                        when 'k: equality
+
+            static member
               Scatter: keys: 'k seq * values: float seq *
                        [<System.Runtime.InteropServices.Optional;
                          System.Runtime.InteropServices.DefaultParameterValue
@@ -1124,6 +1146,13 @@ namespace Marey
                         System.Runtime.InteropServices.DefaultParameterValue
                         ((null :> obj))>] yUnit: IUnit ->
                         Levels<'k> * Series<1,1> when 'k: equality
+
+            static member
+              Spans: rows: ('k * (float * float) seq) seq *
+                     [<System.Runtime.InteropServices.Optional;
+                       System.Runtime.InteropServices.DefaultParameterValue
+                       ((null :> obj))>] xUnit: IUnit -> Figure
+                       when 'k: equality
 
             static member
               StackedBy: keys: 'k seq * groups: 'g seq * values: float seq *
@@ -1168,6 +1197,8 @@ namespace Marey
         val withHollow: fig: Figure -> Figure
 
         val withRasterized: dpi: float -> fig: Figure -> Figure
+
+        val withStemBaseline: baseline: float -> fig: Figure -> Figure
 
         val withDomainIncluded: fig: Figure -> Figure
 
@@ -1247,6 +1278,10 @@ namespace Marey
 
         val withColorbar:
           f: (ColorbarConfig -> ColorbarConfig) -> fig: Figure -> Figure
+
+        val ofBin2d: b: Stat.Bin2d<'ux,'uy> -> Figure
+
+        val withDensity: fig: Figure -> Figure
 
         val ofHexbin: h: Stat.Hexbin<'ux,'uy> -> Figure
 
@@ -1593,6 +1628,24 @@ namespace Marey
                         ((null :> obj))>] yUnit: IUnit -> Figure
 
         static member
+          Hist2d: x: float seq * y: float seq *
+                  [<System.Runtime.InteropServices.Optional;
+                    System.Runtime.InteropServices.DefaultParameterValue
+                    ((null :> obj))>] xUnit: IUnit *
+                  [<System.Runtime.InteropServices.Optional;
+                    System.Runtime.InteropServices.DefaultParameterValue
+                    ((null :> obj))>] yUnit: IUnit -> Figure
+
+        static member
+          Hist2dWith: nx: int * ny: int * x: float seq * y: float seq *
+                      [<System.Runtime.InteropServices.Optional;
+                        System.Runtime.InteropServices.DefaultParameterValue
+                        ((null :> obj))>] xUnit: IUnit *
+                      [<System.Runtime.InteropServices.Optional;
+                        System.Runtime.InteropServices.DefaultParameterValue
+                        ((null :> obj))>] yUnit: IUnit -> Figure
+
+        static member
           Histogram: x: float seq *
                      [<System.Runtime.InteropServices.Optional;
                        System.Runtime.InteropServices.DefaultParameterValue
@@ -1651,6 +1704,18 @@ namespace Marey
                        ((null :> obj))>] yUnit: IUnit -> Figure
 
         static member
+          Mesh: xEdges: float seq * yEdges: float seq * values: float seq *
+                [<System.Runtime.InteropServices.Optional;
+                  System.Runtime.InteropServices.DefaultParameterValue
+                  ((null :> obj))>] xUnit: IUnit *
+                [<System.Runtime.InteropServices.Optional;
+                  System.Runtime.InteropServices.DefaultParameterValue
+                  ((null :> obj))>] yUnit: IUnit *
+                [<System.Runtime.InteropServices.Optional;
+                  System.Runtime.InteropServices.DefaultParameterValue
+                  ((null :> obj))>] valueUnit: IUnit -> Figure
+
+        static member
           Ribbon: x: float seq * low: float seq * high: float seq *
                   [<System.Runtime.InteropServices.Optional;
                     System.Runtime.InteropServices.DefaultParameterValue
@@ -1707,6 +1772,15 @@ namespace Marey
                      [<System.Runtime.InteropServices.Optional;
                        System.Runtime.InteropServices.DefaultParameterValue
                        ((null :> obj))>] yUnit: IUnit -> Figure
+
+        static member
+          Stem: x: float seq * y: float seq *
+                [<System.Runtime.InteropServices.Optional;
+                  System.Runtime.InteropServices.DefaultParameterValue
+                  ((null :> obj))>] xUnit: IUnit *
+                [<System.Runtime.InteropServices.Optional;
+                  System.Runtime.InteropServices.DefaultParameterValue
+                  ((null :> obj))>] yUnit: IUnit -> Figure
 
         static member
           Step: x: float seq * y: float seq *
@@ -2250,6 +2324,13 @@ namespace Marey.UnitsOfMeasure
 
         val bar: x: Marey.Q<'ux> -> y: Marey.Q<'uy> -> Marey.Figure
 
+        val stemIn:
+          ux: Marey.U<'ux> ->
+            uy: Marey.U<'uy> ->
+            x: float<'ux> seq -> y: float<'uy> seq -> Marey.Figure
+
+        val stem: x: Marey.Q<'ux> -> y: Marey.Q<'uy> -> Marey.Figure
+
         val errorbarIn:
           ux: Marey.U<'ux> ->
             uy: Marey.U<'uy> ->
@@ -2345,6 +2426,16 @@ namespace Marey.UnitsOfMeasure
             y: float<'uy> seq -> fig: Marey.Figure -> Marey.Figure
 
         val addScatter:
+          x: Marey.Q<'ux> ->
+            y: Marey.Q<'uy> -> fig: Marey.Figure -> Marey.Figure
+
+        val addStemIn:
+          ux: Marey.U<'ux> ->
+            uy: Marey.U<'uy> ->
+            x: float<'ux> seq ->
+            y: float<'uy> seq -> fig: Marey.Figure -> Marey.Figure
+
+        val addStem:
           x: Marey.Q<'ux> ->
             y: Marey.Q<'uy> -> fig: Marey.Figure -> Marey.Figure
 
@@ -2522,6 +2613,32 @@ namespace Marey.UnitsOfMeasure
             x: float<'ux> seq -> y: float<'uy> seq -> Marey.Figure
 
         val hexbin: x: Marey.Q<'ux> -> y: Marey.Q<'uy> -> Marey.Figure
+
+        val meshIn:
+          ux: Marey.U<'ux> ->
+            uy: Marey.U<'uy> ->
+            uv: Marey.U<'uv> ->
+            xEdges: float<'ux> seq ->
+            yEdges: float<'uy> seq -> values: float<'uv> seq -> Marey.Figure
+
+        val mesh:
+          xEdges: Marey.Q<'ux> ->
+            yEdges: Marey.Q<'uy> -> values: Marey.Q<'uv> -> Marey.Figure
+
+        val hist2dIn:
+          ux: Marey.U<'ux> ->
+            uy: Marey.U<'uy> ->
+            x: float<'ux> seq -> y: float<'uy> seq -> Marey.Figure
+
+        val hist2d: x: Marey.Q<'ux> -> y: Marey.Q<'uy> -> Marey.Figure
+
+        val hist2dWithIn:
+          ux: Marey.U<'ux> ->
+            uy: Marey.U<'uy> ->
+            int * int -> x: float<'ux> seq -> y: float<'uy> seq -> Marey.Figure
+
+        val hist2dWith:
+          int * int -> x: Marey.Q<'ux> -> y: Marey.Q<'uy> -> Marey.Figure
 
         val sizeByWithIn:
           smallest: float<Marey.px> ->
@@ -2806,6 +2923,26 @@ namespace Marey.UnitsOfMeasure
         val HexbinWith: obj -> Marey.Figure
 
         [<System.Obsolete
+          ("Marey.UnitsOfMeasure is open, so a chart takes a witness per axis: Chart.stem. Chart.Stem(…) is the unit-optional spelling, for code that does not open this namespace.",
+           true)>]
+        val Stem: obj -> Marey.Figure
+
+        [<System.Obsolete
+          ("Marey.UnitsOfMeasure is open, so a chart takes a witness per axis: Chart.mesh. Chart.Mesh(…) is the unit-optional spelling, for code that does not open this namespace.",
+           true)>]
+        val Mesh: obj -> Marey.Figure
+
+        [<System.Obsolete
+          ("Marey.UnitsOfMeasure is open, so a chart takes a witness per axis: Chart.hist2d. Chart.Hist2d(…) is the unit-optional spelling, for code that does not open this namespace.",
+           true)>]
+        val Hist2d: obj -> Marey.Figure
+
+        [<System.Obsolete
+          ("Marey.UnitsOfMeasure is open, so a chart takes a witness per axis: Chart.hist2dWith. Chart.Hist2dWith(…) is the unit-optional spelling, for code that does not open this namespace.",
+           true)>]
+        val Hist2dWith: obj -> Marey.Figure
+
+        [<System.Obsolete
           ("Marey.UnitsOfMeasure is open, so a chart takes a witness per axis: Chart.series. Chart.Series(…) is the unit-optional spelling, for code that does not open this namespace.",
            true)>]
         val Series: obj -> Marey.Figure
@@ -2885,6 +3022,23 @@ namespace Marey.UnitsOfMeasure
               keys: 'k seq -> values: Marey.Q<'uy> -> Marey.Figure
                 when 'k: equality
 
+            val eventsIn:
+              ux: Marey.U<'ux> ->
+                rows: ('k * float<'ux> seq) seq -> Marey.Figure
+                when 'k: equality
+
+            val events:
+              rows: ('k * Marey.Q<'ux>) seq -> Marey.Figure when 'k: equality
+
+            val spansIn:
+              ux: Marey.U<'ux> ->
+                rows: ('k * (float<'ux> * float<'ux>) seq) seq -> Marey.Figure
+                when 'k: equality
+
+            val spans:
+              rows: ('k * Marey.Q<'ux> * Marey.Q<'ux>) seq -> Marey.Figure
+                when 'k: equality
+
             val barsByIn:
               uy: Marey.U<'uy> ->
                 keys: 'k seq ->
@@ -2951,6 +3105,16 @@ namespace Marey.UnitsOfMeasure
               ("Marey.UnitsOfMeasure is open, so a categorical chart takes the values' witness: Chart.Category.bar. Chart.Category.Bar(…) is the unit-optional spelling, for code that does not open this namespace.",
                true)>]
             val Bar: obj -> Marey.Figure
+
+            [<System.Obsolete
+              ("Marey.UnitsOfMeasure is open, so the instants take a witness: Chart.Category.events. Chart.Category.Events(…) is the unit-optional spelling, for code that does not open this namespace.",
+               true)>]
+            val Events: obj -> Marey.Figure
+
+            [<System.Obsolete
+              ("Marey.UnitsOfMeasure is open, so the intervals take a witness: Chart.Category.spans. Chart.Category.Spans(…) is the unit-optional spelling, for code that does not open this namespace.",
+               true)>]
+            val Spans: obj -> Marey.Figure
 
             [<System.Obsolete
               ("Marey.UnitsOfMeasure is open, so the values take a witness: Chart.Category.barsBy. Chart.Category.BarsBy(…) is the unit-optional spelling, for code that does not open this namespace.",
@@ -3311,6 +3475,9 @@ namespace Marey.CSharp
                       Marey.Figure
 
         [<System.Runtime.CompilerServices.Extension>]
+        static member WithDensity: fig: Marey.Figure -> Marey.Figure
+
+        [<System.Runtime.CompilerServices.Extension>]
         static member WithDomainIncluded: fig: Marey.Figure -> Marey.Figure
 
         [<System.Runtime.CompilerServices.Extension>]
@@ -3440,6 +3607,10 @@ namespace Marey.CSharp
           WithRowHeights: fig: Marey.Figure *
                           [<System.ParamArray>] heights: float array ->
                             Marey.Figure
+
+        [<System.Runtime.CompilerServices.Extension>]
+        static member
+          WithStemBaseline: fig: Marey.Figure * baseline: float -> Marey.Figure
 
         [<System.Runtime.CompilerServices.Extension>]
         static member
@@ -3775,11 +3946,25 @@ namespace Marey.CSharp
         static member Count: keys: 'k seq -> Marey.Figure when 'k: equality
 
         static member
+          Events: rows: ('k * float seq) seq *
+                  [<System.Runtime.InteropServices.Optional;
+                    System.Runtime.InteropServices.DefaultParameterValue
+                    ((null :> obj))>] xUnit: Marey.IUnit -> Marey.Figure
+                    when 'k: equality
+
+        static member
           Scatter: keys: 'k seq * values: float seq *
                    [<System.Runtime.InteropServices.Optional;
                      System.Runtime.InteropServices.DefaultParameterValue
                      ((null :> obj))>] yUnit: Marey.IUnit -> Marey.Figure
                      when 'k: equality
+
+        static member
+          Spans: rows: ('k * (float * float) seq) seq *
+                 [<System.Runtime.InteropServices.Optional;
+                   System.Runtime.InteropServices.DefaultParameterValue
+                   ((null :> obj))>] xUnit: Marey.IUnit -> Marey.Figure
+                   when 'k: equality
 
         static member
           StackedBy: keys: 'k seq * groups: 'g seq * values: float seq *

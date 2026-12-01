@@ -1098,6 +1098,42 @@ namespace Marey
             uy: U<'uy> ->
             xs: float<'ux> seq -> ys: float<'uy> seq -> Hexbin<'ux,'uy>
 
+        type Bin2d<[<Measure>] 'ux,[<Measure>] 'uy> =
+            {
+              XUnit: U<'ux>
+              YUnit: U<'uy>
+              XEdges: float<'ux> array
+              YEdges: float<'uy> array
+              Counts: float array
+              Density: float</('ux 'uy)> array
+
+              DensityUnit: U</('ux 'uy)>
+
+              N: int
+
+              Dropped: int
+            }
+
+        val bin2dEdges:
+          ux: U<'ux> ->
+            uy: U<'uy> ->
+            xEdges: float<'ux> seq ->
+            yEdges: float<'uy> seq ->
+            xs: float<'ux> seq -> ys: float<'uy> seq -> Bin2d<'ux,'uy>
+
+        val bin2dWith:
+          ux: U<'ux> ->
+            uy: U<'uy> ->
+            nx: int * ny: int ->
+              xs: float<'ux> seq -> ys: float<'uy> seq -> Bin2d<'ux,'uy>
+
+        val bin2d:
+          ux: U<'ux> ->
+            uy: U<'uy> ->
+            xs: float<'ux> seq -> ys: float<'uy> seq -> Bin2d<'ux,'uy>
+
+        val withMinCount: cmin: int -> b: Bin2d<'ux,'uy> -> Bin2d<'ux,'uy>
+
         type Loess<[<Measure>] 'ux,[<Measure>] 'uy> =
             {
               XUnit: U<'ux>
@@ -1319,6 +1355,12 @@ namespace Marey
           Height: int
           Rgba: byte array
         }
+
+    [<RequireQualifiedAccess;
+      CompilationRepresentation (enum<CompilationRepresentationFlags> (4))>]
+    module Image =
+
+        val ofRgb: a: byte array3d -> Image
 
     [<NoComparison>]
     type RasterNode =

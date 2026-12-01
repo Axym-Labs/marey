@@ -19,6 +19,7 @@
     <Compile Include="../Shared/UncertaintyScenes.fs" Link="UncertaintyScenes.fs" />
     <Compile Include="UncertaintyGate.fs" />
     <Compile Include="TimeGate.fs" />
+    <Compile Include="TriGate.fs" />
     <Compile Include="Main.fs" />
   </ItemGroup>
 

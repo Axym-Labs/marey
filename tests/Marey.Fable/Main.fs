@@ -125,6 +125,16 @@ let private timeFailures =
     printfn "the time gate: %s" (if found.IsEmpty then "holds" else "fails")
     found
 
+// Triangulations: a grid's cocircular squares split as .NET splits them.
+let private triFailures =
+    let found = TriGate.check ()
+
+    for f in found do
+        printfn "  FAIL  triangulations: %s" f
+
+    printfn "the triangulation gate: %s" (if found.IsEmpty then "holds" else "fails")
+    found
+
 if
     not (
         failures.IsEmpty
@@ -134,6 +144,7 @@ if
         && simFailures.IsEmpty
         && uncertaintyFailures.IsEmpty
         && timeFailures.IsEmpty
+        && triFailures.IsEmpty
     )
 then
     setExitCode 1

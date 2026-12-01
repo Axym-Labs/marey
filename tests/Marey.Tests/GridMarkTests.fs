@@ -411,3 +411,161 @@ module Hist2d =
         Assert.Equal(1.0, b.Counts.[1])
         Assert.Equal(1.0, b.Counts.[0])
         Assert.Equal(1, b.Dropped)
+
+// ---- B6: triangulations --------------------------------------------------------------------
+
+module Triangulations =
+
+    // P3's 150 probes on a 0.2 × 0.1 m plate.
+    let private rng = System.Random 3
+    let private px = Array.init 150 (fun _ -> rng.NextDouble() * 0.2<m>)
+    let private py = Array.init 150 (fun _ -> rng.NextDouble() * 0.1<m>)
+
+    /// The nodes on the convex hull's boundary, corners and nodes on its edges alike: the
+    /// strict hull by the monotone chain, then every node on one of its edges.
+    let private hullCount (xs: float[]) (ys: float[]) =
+        let pts = Array.zip xs ys |> Array.distinct |> Array.sort
+        let cross (ox, oy) (ax, ay) (bx, by) = (ax - ox) * (by - oy) - (ay - oy) * (bx - ox)
+
+        let half (ps: (float * float)[]) =
+            let h = ResizeArray()
+
+            for p in ps do
+                while h.Count >= 2 && cross h.[h.Count - 2] h.[h.Count - 1] p <= 0.0 do
+                    h.RemoveAt(h.Count - 1)
+
+                h.Add p
+
+            h.RemoveAt(h.Count - 1)
+            h
+
+        let corners = Seq.append (half pts) (half (Array.rev pts)) |> Array.ofSeq
+
+        let onEdge (px, py) =
+            corners
+            |> Array.mapi (fun i a -> a, corners.[(i + 1) % corners.Length])
+            |> Array.exists (fun ((ax, ay), (bx, by)) ->
+                cross (ax, ay) (bx, by) (px, py) = 0.0
+                && px >= min ax bx && px <= max ax bx && py >= min ay by && py <= max ay by)
+
+        pts |> Array.filter onEdge |> Array.length
+
+    /// No node strictly inside any triangle's circle, every triangle counter-clockwise, and as
+    /// many triangles as a triangulation of the hull has (2n − h − 2), so none is missing at the
+    /// hull: on P3's probes, a 20 × 20 grid (every square cocircular) and 10⁴ random nodes.
+    [<Fact>]
+    let ``a Delaunay triangulation, complete to the hull`` () =
+        let rnd = System.Random 1
+        let grid = [| for j in 0..19 do for i in 0..19 -> float i, float j |]
+
+        for name, xs, ys, checkCircles in
+            [ "probes", Array.map float px, Array.map float py, true
+              "grid", Array.map fst grid, Array.map snd grid, true
+              "random", Array.init 10000 (fun _ -> rnd.NextDouble()), Array.init 10000 (fun _ -> rnd.NextDouble()), false ] do
+            let m = TriMesh.delaunay xs ys
+            let t = m.Triangles
+            Assert.Equal(2 * xs.Length - hullCount xs ys - 2, t.Length / 3)
+
+            for k in 0 .. t.Length / 3 - 1 do
+                let a, b, c = t.[3 * k], t.[3 * k + 1], t.[3 * k + 2]
+                Assert.True((xs.[b] - xs.[a]) * (ys.[c] - ys.[a]) - (ys.[b] - ys.[a]) * (xs.[c] - xs.[a]) > 0.0, sprintf "%s: triangle %d turns clockwise" name k)
+
+                if checkCircles then
+                    let ax, ay, bx, by, cx, cy = xs.[a], ys.[a], xs.[b], ys.[b], xs.[c], ys.[c]
+                    let d = 2.0 * (ax * (by - cy) + bx * (cy - ay) + cx * (ay - by))
+                    let ux = ((ax * ax + ay * ay) * (by - cy) + (bx * bx + by * by) * (cy - ay) + (cx * cx + cy * cy) * (ay - by)) / d
+                    let uy = ((ax * ax + ay * ay) * (cx - bx) + (bx * bx + by * by) * (ax - cx) + (cx * cx + cy * cy) * (bx - ax)) / d
+                    let r2 = (ax - ux) ** 2.0 + (ay - uy) ** 2.0
+
+                    for p in 0 .. xs.Length - 1 do
+                        Assert.False(p <> a && p <> b && p <> c && (xs.[p] - ux) ** 2.0 + (ys.[p] - uy) ** 2.0 < r2 * (1.0 - 1e-9), sprintf "%s: node %d inside triangle %d's circle" name p k)
+
+    /// The 20 × 20 grid's triangle list, fixed: the Fable gate checks the same numbers under
+    /// Node, so the diagonals of its cocircular squares do not depend on the platform.
+    ///
+    /// **Break:** remove the tie-break, a cavity taking triangles whose circle only passes
+    /// through the node; the diagonals change and the checksum with them.
+    [<Fact>]
+    let ``a grid's triangles are fixed, ties broken by node order`` () =
+        let xs = [| for _ in 0..19 do for i in 0..19 -> float i |]
+        let ys = [| for j in 0..19 do for _ in 0..19 -> float j |]
+        let t = (TriMesh.delaunay xs ys).Triangles
+        Assert.Equal(722 * 3, t.Length)
+        Assert.Equal(616762002L, t |> Array.mapi (fun i v -> int64 (i + 1) * int64 v) |> Array.sum)
+
+    /// On a Delaunay mesh of P3's probes, contours of a field linear in x and y are straight:
+    /// marching triangles is exact on the linear interpolant, so every vertex of a level's line
+    /// lies on the level's line to 1e-9 of the panel.
+    [<Fact>]
+    let ``contours of a linear field are straight`` () =
+        let mesh = TriMesh.delaunay px py
+        let f (x: float<m>) (y: float<m>) = (3.0 * float x + 5.0 * float y) * 1.0<K>
+        let values = Array.map2 f px py
+        let levels = [ 0.2<K>; 0.4<K>; 0.6<K> ]
+        let fig = Field.tricontoursAt levels U.metre U.metre mesh values
+        let v = (views fig).[0]
+
+        let lines =
+            nodes (scene fig)
+            |> List.choose (function
+                | Path(segs, Some _, None, _) when segs.Length > 20 -> Some segs
+                | _ -> None)
+
+        Assert.NotEmpty lines
+
+        for segs in lines do
+            // In the panel's unit square, back to data by the scales, and onto the level.
+            let pts = points segs
+            let data = pts |> Array.map (fun p -> v.X.Invert p.X, v.Y.Invert p.Y)
+            let value (x, y) = 3.0 * x + 5.0 * y
+
+            for x, y in data do
+                let level = levels |> List.map float |> List.minBy (fun l -> abs (value (x, y) - l))
+                Assert.InRange(value (x, y), level - 1e-9, level + 1e-9)
+
+    /// A grid sampled from the mesh is exact on a linear field inside the hull and NaN outside;
+    /// a mask leaves out every triangle with a longer edge.
+    [<Fact>]
+    let ``interpolation, masking and stated triangles`` () =
+        let mesh = TriMesh.delaunay px py
+        let values = Array.map2 (fun (x: float<m>) (y: float<m>) -> (2.0 * float x - float y) * 1.0<K>) px py
+        let g = TriMesh.interpolate (Grid.linear -0.05<m> 0.25<m> 31) (Grid.linear 0.0<m> 0.1<m> 11) values mesh
+        let mutable inside = 0
+
+        for j in 0 .. g.Ys.Length - 1 do
+            for i in 0 .. g.Xs.Length - 1 do
+                let v = float g.Values.[j * g.Xs.Length + i]
+
+                if not (System.Double.IsNaN v) then
+                    inside <- inside + 1
+                    Assert.InRange(v, 2.0 * float g.Xs.[i] - float g.Ys.[j] - 1e-12, 2.0 * float g.Xs.[i] - float g.Ys.[j] + 1e-12)
+
+        Assert.True(inside > 0)
+        Assert.True(System.Double.IsNaN(float g.Values.[0]), "outside the hull")
+
+        let masked = TriMesh.withoutLongerThan 0.02<m> mesh
+        Assert.True(TriMesh.count masked < TriMesh.count mesh)
+
+        for (a, b) in TriMesh.edges masked do
+            Assert.True(sqrt (float ((px.[a] - px.[b]) * (px.[a] - px.[b]) + (py.[a] - py.[b]) * (py.[a] - py.[b]))) <= 0.02)
+
+        let stated = TriMesh.ofTriangles [ 0.0; 1.0; 0.0 ] [ 0.0; 0.0; 1.0 ] [ 0, 2, 1 ]
+        Assert.Equal<int[]>([| 0; 1; 2 |], stated.Triangles)
+        let e = Assert.Throws<System.ArgumentException>(fun () -> TriMesh.ofTriangles [ 0.0; 1.0 ] [ 0.0; 0.0 ] [ 0, 1, 2 ] |> ignore)
+        Assert.Contains("names node 2, but there are 2 nodes", e.Message)
+
+    /// Bands, a flat and a smooth colouring, and the edges all draw; the bands' bar is one
+    /// strip per band.
+    [<Fact>]
+    let ``the triangle marks draw`` () =
+        let mesh = TriMesh.delaunay px py
+        let values = Array.map2 (fun (x: float<m>) (y: float<m>) -> 300.0<K> + 40.0<K> * exp (-((float x - 0.05) ** 2.0 + (float y - 0.05) ** 2.0) / 0.001)) px py
+
+        for fig in
+            [ Field.tribands U.metre U.metre U.kelvin mesh values
+              Field.tripcolor U.metre U.metre U.kelvin mesh values
+              Field.triplot U.metre U.metre mesh ] do
+            Assert.NotEmpty(cells (scene fig) @ (nodes (scene fig) |> List.choose (function Path(s, Some _, None, _) when s.Length > 100 -> Some(0.0, 0.0) | _ -> None)))
+
+        let smooth = Field.tripcolorWith Palette.viridis true U.metre U.metre U.kelvin mesh values
+        Assert.Equal(1, nodes (scene smooth) |> List.filter (function Raster _ -> true | _ -> false) |> List.length)

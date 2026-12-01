@@ -2953,7 +2953,8 @@ module Figure =
                             // keeps batching intact while the colour varies.
                             let body, counts =
                                 match geom with
-                                | GeomField(field, mark) ->
+                                | GeomField _
+                                | GeomTri _ ->
                                     // A field is drawn once, not once per colour
                                     // batch: its pixels and its contour levels are coloured
                                     // through the channel's own quantiser, the call the
@@ -2978,7 +2979,10 @@ module Figure =
                                                     Some (Channel.restyle c.Map k l.Style).Color
                                         | None -> fun v -> if System.Double.IsNaN v || System.Double.IsInfinity v then None else Some l.Style.Color
 
-                                    Geom.compileField p.Coord plotSize m theme.PanelBackground l.Style colourOf field mark, [||]
+                                    match geom with
+                                    | GeomTri(tri, mark) -> Geom.compileTri p.Coord plotSize l.Style colourOf tri mark, [||]
+                                    | GeomField(field, mark) -> Geom.compileField p.Coord plotSize m theme.PanelBackground l.Style colourOf field mark, [||]
+                                    | _ -> Scene.empty, [||]
                                 | GeomRule rule ->
                                     // Laid across the panel's final domain. One that misses the
                                     // panel is not drawn and says so: what is dropped is counted.
