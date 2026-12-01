@@ -10,7 +10,7 @@ open System
 // of each triangle, a flat or interpolated colouring, the edges themselves, and a grid sampled
 // from the mesh.
 //
-// **Determinism is the risk** (D141: a figure is the same under .NET and Node). A regular grid of
+// **Determinism is the risk**: a figure is the same under .NET and Node. A regular grid of
 // probes has every square cocircular, so two diagonals each are equally Delaunay, and which one
 // is drawn must not depend on the platform. Two things make it not:
 //

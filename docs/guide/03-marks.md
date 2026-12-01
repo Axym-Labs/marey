@@ -134,3 +134,35 @@ grouped |> Chart.beside budget
 The band gaps are in joules and the axis reads `E [zJ]`. The 77 K bars are the last layer, so the
 hatch and the edge are theirs.
 
+## Stems, events and spans
+
+`Chart.stem` draws a stem from zero to each point with a marker at its tip and the baseline once
+under them, one layer and one legend entry; `withStemBaseline` moves where they start.
+`Chart.Category.events` puts a tick at each instant in its row, and `Chart.Category.spans` a bar
+from each interval's start to its end: the rows are named by their keys, from the bottom. Over a
+time axis a list of spans is a schedule.
+
+```fsharp output=small-marks size=760x260
+let stemTimes = Array.init 20 (fun i -> float i * 1.0<s>)
+let impulse = stemTimes |> Array.map (fun t -> exp (-float t / 5.0) * cos (1.1 * float t) * 1.0<V>)
+
+let stemPanel = Chart.stemIn U.second U.volt stemTimes impulse |> Chart.withPanelTitle "An impulse response"
+
+let spikeTrains =
+    [ for unit in 1..4 ->
+          sprintf "unit %d" unit, Seq.init 12 (fun i -> (float i + 0.4 * sin (float (unit * i))) * 0.15<s>) ]
+
+let spikePanel = Chart.Category.eventsIn U.second spikeTrains |> Chart.withPanelTitle "Spike trains"
+
+let morningAt (h: float) = Time.ofDate (System.DateTime(2026, 3, 29, 8, 0, 0, System.DateTimeKind.Utc)) + h * 3600.0<s>
+
+let schedulePanel =
+    Chart.Category.spansIn U.second [ "laser", [ morningAt 0.0, morningAt 2.0; morningAt 3.0, morningAt 4.5 ]; "camera", [ morningAt 1.0, morningAt 5.0 ] ]
+    |> Chart.withXTime TimeZone.utc
+    |> Chart.withPanelTitle "A schedule"
+
+stemPanel |> Chart.beside spikePanel |> Chart.beside schedulePanel
+```
+
+![A stem plot of a decaying oscillation, four rows of spike trains, and a schedule of two instruments over a UTC morning](../figures/small-marks.svg)
+

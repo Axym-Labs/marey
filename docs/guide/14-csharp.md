@@ -131,5 +131,8 @@ A unit known only as text is `Units.Parse("V/m")`, or `Units.Div(Units.Volt, Uni
 physical constants are `PhysicalConstants`, each a `Quantity` that carries its unit through
 arithmetic: `PhysicalConstants.Planck * PhysicalConstants.SpeedOfLight / new Quantity(500e-9,
 Units.Metre)` is a photon's energy, with the joule's dimension, and `.Value` is the `double`.
-`Category` puts categories on the x axis, `Figures.Facet` draws small multiples, and `Grids` samples
-a field from a delegate for §7's marks.
+`Category` puts categories on the x axis, and `Category.Events` and `Category.Spans` rows on y;
+`Figures.Facet` draws small multiples, and `Grids` samples a field from a delegate for §7's marks,
+or reads one from an array, `Grids.OfPixels`. `TriMesh.Delaunay(xs, ys)` joins scattered probes into
+triangles for `Field.Tribands` and its siblings, `Chart.Mesh` draws cells between stated edges, and
+`Chart.Hist2d(x, y)` counts points into rectangles.

@@ -1,0 +1,47 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="560" height="340" viewBox="0 0 560 340">
+  <defs>
+    <clipPath id="qc" clipPathUnits="userSpaceOnUse"><path d="M61.008 288.567L530.988 288.567L530.988 72.583L61.008 72.583Z"/></clipPath>
+  </defs>
+  <g id="figure">
+    <path d="M0 340L560 340L560 0L0 0Z" fill="#ffffff"/>
+    <g role="note" data-marey-role="annotation" aria-label="A schedule">
+      <text x="280" y="14" font-family="Inter, -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, Helvetica Neue, Arial, sans-serif" font-size="17.333" font-weight="600" text-anchor="middle" dominant-baseline="hanging" fill="#14181f">A schedule</text>
+    </g>
+    <g id="figure_panel-0-0">
+      <g role="graphics-object" data-marey-role="other:panel" aria-label="panel" data-row="0" data-col="0" data-layers="1" data-x-tick-rule="all" data-y-tick-rule="all">
+        <g id="figure_panel-0-0_grid">
+          <g role="presentation" data-marey-role="decoration" aria-hidden="true" data-lines="3">
+            <path d="M61.008 252.569L530.988 252.569M61.008 180.575L530.988 180.575M61.008 108.581L530.988 108.581" fill="none" stroke="#e7e9ed" stroke-width="1"/>
+          </g>
+        </g>
+        <g clip-path="url(#qc)">
+          <g id="figure_panel-0-0_layer-0">
+            <g role="graphics-object" data-marey-role="series" aria-label="series" data-series="" data-points="6">
+              <path d="M82.371 281.367L204.443 281.367L204.443 223.772L82.371 223.772ZM265.48 281.367L357.034 281.367L357.034 223.772L265.48 223.772ZM143.407 209.373L387.553 209.373L387.553 151.777L143.407 151.777ZM448.589 209.373L509.625 209.373L509.625 151.777L448.589 151.777ZM112.889 137.378L143.407 137.378L143.407 79.783L112.889 79.783ZM204.443 137.378L509.625 137.378L509.625 79.783L204.443 79.783Z" fill="#0072b2" stroke="#0072b2" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/>
+            </g>
+          </g>
+        </g>
+        <g id="figure_panel-0-0_axis-x">
+          <g role="graphics-object" data-marey-role="axis" aria-label="t, 29 Mar 2026 [UTC]" data-side="bottom" data-unit="UTC" data-prefix="" data-ticks="4" data-tick-rule="all">
+            <path d="M61.008 288.567L530.988 288.567" fill="none" stroke="#39414d" stroke-width="0.9"/>
+            <path d="M82.371 288.567L82.371 291.567M204.443 288.567L204.443 291.567M326.516 288.567L326.516 291.567M448.589 288.567L448.589 291.567" fill="none" stroke="#39414d" stroke-width="0.9"/>
+            <text x="82.371" y="295.567" font-family="Inter, -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, Helvetica Neue, Arial, sans-serif" font-size="12" text-anchor="middle" dominant-baseline="hanging" fill="#14181f">08:00</text>
+            <text x="204.443" y="295.567" font-family="Inter, -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, Helvetica Neue, Arial, sans-serif" font-size="12" text-anchor="middle" dominant-baseline="hanging" fill="#14181f">10:00</text>
+            <text x="326.516" y="295.567" font-family="Inter, -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, Helvetica Neue, Arial, sans-serif" font-size="12" text-anchor="middle" dominant-baseline="hanging" fill="#14181f">12:00</text>
+            <text x="448.589" y="295.567" font-family="Inter, -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, Helvetica Neue, Arial, sans-serif" font-size="12" text-anchor="middle" dominant-baseline="hanging" fill="#14181f">14:00</text>
+            <text x="295.998" y="313.667" font-family="Inter, -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, Helvetica Neue, Arial, sans-serif" font-size="13.333" font-weight="500" text-anchor="middle" dominant-baseline="hanging" fill="#14181f">t, 29 Mar 2026 [UTC]</text>
+          </g>
+        </g>
+        <g id="figure_panel-0-0_axis-y">
+          <g role="graphics-object" data-marey-role="axis" data-side="left" data-unit="" data-prefix="" data-ticks="3" data-tick-rule="all">
+            <path d="M61.008 288.567L61.008 72.583" fill="none" stroke="#39414d" stroke-width="0.9"/>
+            <path d="M61.008 252.569L58.008 252.569M61.008 180.575L58.008 180.575M61.008 108.581L58.008 108.581" fill="none" stroke="#39414d" stroke-width="0.9"/>
+            <text x="54.008" y="252.569" font-family="Inter, -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, Helvetica Neue, Arial, sans-serif" font-size="12" text-anchor="end" dominant-baseline="central" fill="#14181f">laser</text>
+            <text x="54.008" y="180.575" font-family="Inter, -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, Helvetica Neue, Arial, sans-serif" font-size="12" text-anchor="end" dominant-baseline="central" fill="#14181f">camera</text>
+            <text x="54.008" y="108.581" font-family="Inter, -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, Helvetica Neue, Arial, sans-serif" font-size="12" text-anchor="end" dominant-baseline="central" fill="#14181f">shutter</text>
+          </g>
+        </g>
+      </g>
+    </g>
+  </g>
+</svg>
