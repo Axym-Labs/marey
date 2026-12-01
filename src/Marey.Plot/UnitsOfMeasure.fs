@@ -525,6 +525,41 @@ module Chart =
     let hexbin (x: Q<'ux>) (y: Q<'uy>) : Figure =
         hexbinIn x.Unit y.Unit x y
 
+    /// **A mesh** (matplotlib's `pcolormesh`): a rectangle per cell between stated edges, `nx +
+    /// 1` along x and `ny + 1` along y, coloured by `values.[j * nx + i]`; the counts are checked.
+    /// A NaN cell is not drawn. Vector; `withRasterized` makes a large one an image.
+    let meshIn
+        (ux: U<'ux>)
+        (uy: U<'uy>)
+        (uv: U<'uv>)
+        (xEdges: seq<float<'ux>>)
+        (yEdges: seq<float<'uy>>)
+        (values: seq<float<'uv>>)
+        : Figure =
+        Marey.Chart.mesh ux uy uv (Array.ofSeq xEdges) (Array.ofSeq yEdges) (Array.ofSeq values)
+
+    /// `meshIn` with the witnesses the edges and values carry.
+    let mesh (xEdges: Q<'ux>) (yEdges: Q<'uy>) (values: Q<'uv>) : Figure =
+        meshIn xEdges.Unit yEdges.Unit values.Unit xEdges yEdges values
+
+    /// **A 2-D histogram** (matplotlib's `hist2d`): `ofBin2d` over `Stat.bin2d`, as many bins
+    /// each way as a 1-D histogram of that axis takes. Empty bins are not drawn;
+    /// `withDensity` reads the colours as a density.
+    let hist2dIn (ux: U<'ux>) (uy: U<'uy>) (x: seq<float<'ux>>) (y: seq<float<'uy>>) : Figure =
+        Marey.Chart.hist2d ux uy (Array.ofSeq x) (Array.ofSeq y)
+
+    /// `hist2dIn` with the witnesses the series carry.
+    let hist2d (x: Q<'ux>) (y: Q<'uy>) : Figure =
+        hist2dIn x.Unit y.Unit x y
+
+    /// `hist2dIn` with `nx` by `ny` bins over the data's range.
+    let hist2dWithIn (ux: U<'ux>) (uy: U<'uy>) (bins: int * int) (x: seq<float<'ux>>) (y: seq<float<'uy>>) : Figure =
+        Marey.Chart.hist2dWith ux uy bins (Array.ofSeq x) (Array.ofSeq y)
+
+    /// `hist2dWithIn` with the witnesses the series carry.
+    let hist2dWith (bins: int * int) (x: Q<'ux>) (y: Q<'uy>) : Figure =
+        hist2dWithIn x.Unit y.Unit bins x y
+
 
     let sizeByWithIn (smallest: float<px>) (largest: float<px>) (u: U<'u>) (values: seq<float<'u>>) (fig: Figure) : Figure =
         Marey.Chart.sizeByWith smallest largest u (Array.ofSeq values) fig
@@ -793,6 +828,18 @@ module Chart =
     [<Obsolete("Marey.UnitsOfMeasure is open, so a chart takes a witness per axis: Chart.hexbinWith. Chart.HexbinWith(…) is the unit-optional spelling, for code that does not open this namespace.", true)>]
     let HexbinWith (_: obj) : Figure = invalidOp "Marey: unreachable — an error-obsolete shadow."
 
+    [<Obsolete("Marey.UnitsOfMeasure is open, so a chart takes a witness per axis: Chart.stem. Chart.Stem(…) is the unit-optional spelling, for code that does not open this namespace.", true)>]
+    let Stem (_: obj) : Figure = invalidOp "Marey: unreachable — an error-obsolete shadow."
+
+    [<Obsolete("Marey.UnitsOfMeasure is open, so a chart takes a witness per axis: Chart.mesh. Chart.Mesh(…) is the unit-optional spelling, for code that does not open this namespace.", true)>]
+    let Mesh (_: obj) : Figure = invalidOp "Marey: unreachable — an error-obsolete shadow."
+
+    [<Obsolete("Marey.UnitsOfMeasure is open, so a chart takes a witness per axis: Chart.hist2d. Chart.Hist2d(…) is the unit-optional spelling, for code that does not open this namespace.", true)>]
+    let Hist2d (_: obj) : Figure = invalidOp "Marey: unreachable — an error-obsolete shadow."
+
+    [<Obsolete("Marey.UnitsOfMeasure is open, so a chart takes a witness per axis: Chart.hist2dWith. Chart.Hist2dWith(…) is the unit-optional spelling, for code that does not open this namespace.", true)>]
+    let Hist2dWith (_: obj) : Figure = invalidOp "Marey: unreachable — an error-obsolete shadow."
+
     [<Obsolete("Marey.UnitsOfMeasure is open, so a chart takes a witness per axis: Chart.series. Chart.Series(…) is the unit-optional spelling, for code that does not open this namespace.", true)>]
     let Series (_: obj) : Figure = invalidOp "Marey: unreachable — an error-obsolete shadow."
 
@@ -967,6 +1014,12 @@ module Chart =
 
         [<Obsolete("Marey.UnitsOfMeasure is open, so a categorical chart takes the values' witness: Chart.Category.bar. Chart.Category.Bar(…) is the unit-optional spelling, for code that does not open this namespace.", true)>]
         let Bar (_: obj) : Figure = invalidOp "Marey: unreachable — an error-obsolete shadow."
+
+        [<Obsolete("Marey.UnitsOfMeasure is open, so the instants take a witness: Chart.Category.events. Chart.Category.Events(…) is the unit-optional spelling, for code that does not open this namespace.", true)>]
+        let Events (_: obj) : Figure = invalidOp "Marey: unreachable — an error-obsolete shadow."
+
+        [<Obsolete("Marey.UnitsOfMeasure is open, so the intervals take a witness: Chart.Category.spans. Chart.Category.Spans(…) is the unit-optional spelling, for code that does not open this namespace.", true)>]
+        let Spans (_: obj) : Figure = invalidOp "Marey: unreachable — an error-obsolete shadow."
 
         [<Obsolete("Marey.UnitsOfMeasure is open, so the values take a witness: Chart.Category.barsBy. Chart.Category.BarsBy(…) is the unit-optional spelling, for code that does not open this namespace.", true)>]
         let BarsBy (_: obj) : Figure = invalidOp "Marey: unreachable — an error-obsolete shadow."

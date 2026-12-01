@@ -101,6 +101,10 @@ type FigureExtensions =
     [<Extension>]
     static member WithStemBaseline(fig: Figure, baseline: float) = Chart.withStemBaseline baseline fig
 
+    /// The last 2-D histogram's colours as a density, in 1/(x·y).
+    [<Extension>]
+    static member WithDensity(fig: Figure) = Chart.withDensity fig
+
     /// Each bar's value written by it, in each value's own decimals.
     [<Extension>]
     static member AddBarLabels(fig: Figure) = Chart.addBarLabels FormatAuto fig

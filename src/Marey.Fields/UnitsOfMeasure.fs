@@ -21,6 +21,19 @@ module Field =
         : Figure =
         Marey.Field.heatmapWith ramp smooth ux uy uv g
 
+    /// **A mesh** (matplotlib's `pcolormesh`): a cell between stated edges per value, `nx + 1`
+    /// x edges and `ny + 1` y edges for `nx × ny` values, `values.[j * nx + i]`; the counts are
+    /// checked. `Chart.meshIn` by another name, beside the field marks.
+    let mesh<[<Measure>] 'x, [<Measure>] 'y, [<Measure>] 'v>
+        (ux: U<'x>)
+        (uy: U<'y>)
+        (uv: U<'v>)
+        (xEdges: seq<float<'x>>)
+        (yEdges: seq<float<'y>>)
+        (values: seq<float<'v>>)
+        : Figure =
+        Marey.Chart.mesh ux uy uv (Array.ofSeq xEdges) (Array.ofSeq yEdges) (Array.ofSeq values)
+
     /// `heatmapWith` along the theme's sequential ramp, interpolated between nodes.
     let heatmap<[<Measure>] 'x, [<Measure>] 'y, [<Measure>] 'v>
         (ux: U<'x>)
@@ -201,6 +214,9 @@ module Field =
 
     [<Obsolete("Marey.UnitsOfMeasure is open, so this takes a witness per unit: Field.heatmapWith. Field.HeatmapWith(…) is the unit-optional spelling, for code that does not open this namespace.", true)>]
     let HeatmapWith (_: obj) : Figure = invalidOp "Marey: unreachable — an error-obsolete shadow."
+
+    [<Obsolete("Marey.UnitsOfMeasure is open, so this takes a witness per unit: Field.mesh. Field.Mesh(…) is the unit-optional spelling, for code that does not open this namespace.", true)>]
+    let Mesh (_: obj) : Figure = invalidOp "Marey: unreachable — an error-obsolete shadow."
 
     [<Obsolete("Marey.UnitsOfMeasure is open, so this takes a witness per unit: Field.heatmap. Field.Heatmap(…) is the unit-optional spelling, for code that does not open this namespace.", true)>]
     let Heatmap (_: obj) : Figure = invalidOp "Marey: unreachable — an error-obsolete shadow."

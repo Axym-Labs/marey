@@ -1897,6 +1897,34 @@ module Chart =
     let withColorbar (f: ColorbarConfig -> ColorbarConfig) (fig: Figure) : Figure =
         mapColourGroup (fun p -> { p with Colorbar = f p.Colorbar }) fig
 
+    /// The nodes of a full lattice, if the points are one: each pairing of a distinct x with a
+    /// distinct y exactly once. The sorted xs and ys, and for each node (x fastest) its row.
+    let private latticeOf (x: float[]) (y: float[]) : (float[] * float[] * int[]) option =
+        let finite (v: float) = not (System.Double.IsNaN v || System.Double.IsInfinity v)
+
+        if x.Length <> y.Length || not (Array.forall finite x && Array.forall finite y) then
+            None
+        else
+            let xs = x |> Array.distinct |> Array.sort
+            let ys = y |> Array.distinct |> Array.sort
+
+            if xs.Length < 2 || ys.Length < 2 || xs.Length * ys.Length <> x.Length then
+                None
+            else
+                let rows = Array.create x.Length -1
+                let mutable ok = true
+
+                for k in 0 .. x.Length - 1 do
+                    let node = System.Array.BinarySearch(ys, y.[k]) * xs.Length + System.Array.BinarySearch(xs, x.[k])
+
+                    if rows.[node] >= 0 then ok <- false else rows.[node] <- k
+
+                if ok then Some(xs, ys, rows) else None
+
+    /// **A heatmap over positions.** Over a full lattice it is a field heatmap: one raster where
+    /// the lattice is even in panel space, a cell per node with edges midway between neighbours
+    /// where it is not (stated depths). Positions that are not a lattice are tiles at their
+    /// median pitch.
     let internal heatmap
         (ux: U<'ux>)
         (uy: U<'uy>)
@@ -1905,7 +1933,145 @@ module Chart =
         (y: float<'uy>[])
         (z: float<'uz>[])
         : Figure =
-        tile ux uy (pitch x) (pitch y) x y |> colorBy uz z
+        match latticeOf (Array.map float x) (Array.map float y) with
+        | Some(xs, ys, rows) when z.Length = x.Length ->
+            let domain (cs: float[]) =
+                if FieldMarks.evenlySpaced cs then
+                    let half = (cs.[1] - cs.[0]) / 2.0
+                    cs.[0] - half, cs.[cs.Length - 1] + half
+                else
+                    cs.[0], cs.[cs.Length - 1]
+
+            let x0, x1 = domain xs
+            let y0, y1 = domain ys
+            let nx = xs.Length
+
+            let s: Series<'ux, 'uy> =
+                { Name = ""
+                  X = rows |> Array.mapi (fun k _ -> tag<'ux> xs.[k % nx])
+                  Y = rows |> Array.mapi (fun k _ -> tag<'uy> ys.[k / nx])
+                  XScale = Scale.linear ux (tag<'ux> x0, tag<'ux> x1)
+                  YScale = Scale.linear uy (tag<'uy> y0, tag<'uy> y1) }
+
+            let values = rows |> Array.map (fun r -> z.[r])
+
+            ofSeries
+                (GeomField(
+                    { Xs = xs
+                      Ys = ys
+                      Values = values |> Array.map float
+                      U = [||]
+                      W = [||] },
+                    FieldHeatmap false
+                ))
+                s
+            |> colorBy uz values
+        | _ -> tile ux uy (pitch x) (pitch y) x y |> colorBy uz z
+
+    /// **A mesh** (matplotlib's `pcolormesh`): a rectangle per cell between stated edges, `nx + 1`
+    /// along x and `ny + 1` along y, coloured by its value; `values.[j * nx + i]` is the cell
+    /// right of `xEdges.[i]` and above `yEdges.[j]`. A cell whose value is NaN is not drawn.
+    /// Each rectangle is projected corner by corner, so a log or a time axis takes it.
+    let internal mesh
+        (ux: U<'ux>)
+        (uy: U<'uy>)
+        (uv: U<'uv>)
+        (xEdges: float<'ux>[])
+        (yEdges: float<'uy>[])
+        (values: float<'uv>[])
+        : Figure =
+        let nx, ny = xEdges.Length - 1, yEdges.Length - 1
+
+        if nx < 1 || ny < 1 || values.Length <> nx * ny then
+            invalidArg
+                "values"
+                (sprintf
+                    "Marey: %d x edges and %d y edges make %d × %d cells, but %d values were given."
+                    xEdges.Length
+                    yEdges.Length
+                    (max 0 nx)
+                    (max 0 ny)
+                    values.Length)
+
+        let ascending (e: float[]) = e |> Array.pairwise |> Array.forall (fun (a, b) -> b > a)
+
+        if not (ascending (Array.map float xEdges) && ascending (Array.map float yEdges)) then
+            invalidArg "xEdges" "Marey: a mesh's edges ascend strictly along each axis."
+
+        let n = nx * ny
+        let i k = k % nx
+        let j k = k / nx
+
+        let s: Series<'ux, 'uy> =
+            { Name = ""
+              X = Array.init n (fun k -> (xEdges.[i k] + xEdges.[i k + 1]) / 2.0)
+              Y = Array.init n (fun k -> (yEdges.[j k] + yEdges.[j k + 1]) / 2.0)
+              XScale = Scale.linear ux (xEdges.[0], xEdges.[nx])
+              YScale = Scale.linear uy (yEdges.[0], yEdges.[ny]) }
+
+        ofSeries
+            (Geom.rect
+                s
+                (Array.init n (fun k -> xEdges.[i k]))
+                (Array.init n (fun k -> yEdges.[j k]))
+                (Array.init n (fun k -> xEdges.[i k + 1]))
+                (Array.init n (fun k -> yEdges.[j k + 1])))
+            s
+        |> withStyle (fun st -> { st with FillOpacity = 1.0 })
+        |> colorBy uv values
+
+    /// **A 2-D histogram**, drawn: a mesh of its counts, the empty bins (NaN) not drawn, with a
+    /// colorbar of counts. `withDensity` reads it as a density instead.
+    let ofBin2d (b: Stat.Bin2d<'ux, 'uy>) : Figure =
+        mesh b.XUnit b.YUnit U.one b.XEdges b.YEdges (b.Counts |> Array.map tag<1>)
+        |> withColorLabel "count"
+
+    let internal hist2dWith (ux: U<'ux>) (uy: U<'uy>) (bins: int * int) (x: float<'ux>[]) (y: float<'uy>[]) : Figure =
+        ofBin2d (Stat.bin2dWith ux uy bins x y)
+
+    let internal hist2d (ux: U<'ux>) (uy: U<'uy>) (x: float<'ux>[]) (y: float<'uy>[]) : Figure =
+        ofBin2d (Stat.bin2d ux uy x y)
+
+    /// **The last 2-D histogram as a density**: each bin's count over the points drawn times its
+    /// area, in `1/(x·y)`, so the colours integrate to 1; the colorbar reads `p` in that unit.
+    let withDensity (fig: Figure) : Figure =
+        mapLastLayer
+            (fun l ->
+                match l.Geom, l.Channels |> Array.tryFindIndex (fun c -> match c.Map with ColorByValue _ -> true | _ -> false) with
+                | GeomRect(x0, y0, x1, y1), Some ci ->
+                    let ch = l.Channels.[ci]
+
+                    let ramp =
+                        match ch.Map with
+                        | ColorByValue(_, r) -> r
+                        | _ -> fig.Theme.Sequential
+
+                    let finite (v: float) = not (System.Double.IsNaN v || System.Double.IsInfinity v)
+                    let total = ch.Values |> Array.filter finite |> Array.sum
+
+                    let density =
+                        Array.init ch.Values.Length (fun k ->
+                            let area = (float x1.[k] - float x0.[k]) * (float y1.[k] - float y0.[k])
+                            if finite ch.Values.[k] && total > 0.0 then ch.Values.[k] / (total * area) else nan)
+
+                    let recoloured =
+                        l.Data.Accept
+                            { new ISeriesConsumer<Channel> with
+                                member _.Apply<[<Measure>] 'ux, [<Measure>] 'uy>(s: Series<'ux, 'uy>) =
+                                    let u = U.recip (U.mul s.XScale.Unit s.YScale.Unit)
+                                    let values = density |> Array.map LanguagePrimitives.FloatWithMeasure<1 / ('ux * 'uy)>
+
+                                    let domain =
+                                        match Scale.domainOf values with
+                                        | Some d -> d
+                                        | None -> LanguagePrimitives.FloatWithMeasure 0.0, LanguagePrimitives.FloatWithMeasure 1.0
+
+                                    Channel.colorByValue "p" ramp (Scale.linear u domain) values }
+
+                    { l with Channels = l.Channels |> Array.mapi (fun k c -> if k = ci then recoloured else c) }
+                | _ -> invalidArg "fig" "Marey: withDensity needs a 2-D histogram last (Chart.hist2d or a mesh coloured by counts).")
+            fig
+        |> mapColourGroup (fun p -> { p with ColorAxis = { p.ColorAxis with Label = Some "p" } })
 
     /// **A hexbin**, drawn: one hexagon per occupied cell, coloured by its density along
     /// the theme's sequential ramp, with a colorbar in `1/('ux·'uy)`. Positions in metres give
@@ -3136,7 +3302,8 @@ type Chart =
     static member Ecdf(x: seq<float>, [<Optional; DefaultParameterValue(null: IUnit)>] unit: IUnit) : Figure =
         Chart.ecdf (U.erase unit) (Array.ofSeq x)
 
-    /// One tile per `(x, y)`, coloured by `z` in `valueUnit`.
+    /// `z` at each `(x, y)` in `valueUnit`: over a full lattice a field heatmap (cells with
+    /// midpoint edges where it is uneven), otherwise one tile per point.
     static member Heatmap
         (
             x: seq<float>,
@@ -3162,6 +3329,36 @@ type Chart =
             [<Optional; DefaultParameterValue(null: IUnit)>] yUnit: IUnit
         ) : Figure =
         Chart.hexbinWith (U.erase xUnit) (U.erase yUnit) across (Array.ofSeq x) (Array.ofSeq y)
+
+    /// A rectangle per cell between stated edges, coloured by `values[j * nx + i]` in `valueUnit`.
+    static member Mesh
+        (
+            xEdges: seq<float>,
+            yEdges: seq<float>,
+            values: seq<float>,
+            [<Optional; DefaultParameterValue(null: IUnit)>] xUnit: IUnit,
+            [<Optional; DefaultParameterValue(null: IUnit)>] yUnit: IUnit,
+            [<Optional; DefaultParameterValue(null: IUnit)>] valueUnit: IUnit
+        ) : Figure =
+        Chart.mesh (U.erase xUnit) (U.erase yUnit) (U.erase valueUnit) (Array.ofSeq xEdges) (Array.ofSeq yEdges) (Array.ofSeq values)
+
+    /// A 2-D histogram, its empty bins not drawn.
+    static member Hist2d
+        (x: seq<float>, y: seq<float>, [<Optional; DefaultParameterValue(null: IUnit)>] xUnit: IUnit, [<Optional; DefaultParameterValue(null: IUnit)>] yUnit: IUnit)
+        : Figure =
+        Chart.hist2d (U.erase xUnit) (U.erase yUnit) (Array.ofSeq x) (Array.ofSeq y)
+
+    /// A 2-D histogram of `nx` by `ny` bins over the data's range.
+    static member Hist2dWith
+        (
+            nx: int,
+            ny: int,
+            x: seq<float>,
+            y: seq<float>,
+            [<Optional; DefaultParameterValue(null: IUnit)>] xUnit: IUnit,
+            [<Optional; DefaultParameterValue(null: IUnit)>] yUnit: IUnit
+        ) : Figure =
+        Chart.hist2dWith (U.erase xUnit) (U.erase yUnit) (nx, ny) (Array.ofSeq x) (Array.ofSeq y)
 
     /// The typed series under the axes, for `Chart.ofSeries` and the stats that take one.
     static member Series

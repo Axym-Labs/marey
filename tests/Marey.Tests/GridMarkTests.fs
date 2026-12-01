@@ -271,3 +271,143 @@ module ImagesFromArrays =
         let rgba = Array3D.init 1 2 4 (fun _ c ch -> byte (c * 4 + ch))
         Assert.Equal<byte[]>([| 4uy; 5uy; 6uy; 7uy |], (Image.ofRgb rgba).Rgba.[4..7])
         Assert.Throws<System.ArgumentException>(fun () -> Image.ofRgb (Array3D.zeroCreate 1 1 2) |> ignore) |> ignore
+
+// ---- B1: meshes and the uneven heatmap -----------------------------------------------------
+
+/// The filled cells a scene draws outside its colorbar: each closed subpath of a path that is
+/// outlined and filled, as its y extent in the panel's unit square.
+let private cells (node: Node) =
+    let rec walk (n: Node) : (float * float) list =
+        match n with
+        | Annotated(sem, _) when sem.Role = RoleOther "colorbar" -> []
+        | Path(segs, Some _, Some _, _) ->
+            let runs = ResizeArray<ResizeArray<Vec2<nd>>>()
+
+            for seg in segs do
+                match seg with
+                | MoveTo p -> runs.Add(ResizeArray [ p ])
+                | LineTo p when runs.Count > 0 -> runs.[runs.Count - 1].Add p
+                | _ -> ()
+
+            [ for r in runs ->
+                  let ys = r |> Seq.map (fun p -> float p.Y)
+                  Seq.min ys, Seq.max ys ]
+        | Group ns -> ns |> Array.toList |> List.collect walk
+        | Transform(_, c)
+        | Clip(_, c)
+        | Keyed(_, c)
+        | Annotated(_, c)
+        | Opacity(_, c) -> walk c
+        | _ -> []
+
+    walk node
+
+module Meshes =
+
+    // P2's CTD profile: uneven depths, thirty days.
+    let private depths = [| 0.0; 1.0; 2.0; 5.0; 10.0; 20.0; 50.0; 100.0; 200.0; 500.0 |] |> Array.map (fun d -> d * 1.0<m>)
+    let private days = Array.init 30 (fun i -> float i * 1.0<d>)
+
+    let private thermocline (t: float<d>) (z: float<m>) =
+        (4.0 + 14.0 / (1.0 + exp ((float z - 40.0 - 10.0 * sin (float t / 5.0)) / 8.0))) * 1.0<K> + 273.15<K>
+
+    let private ctd = ScalarGrid.sample days depths thermocline
+
+    /// The 50 m row is drawn between its edges, 35 and 75 m, to 0.1 px, and the depth axis ends
+    /// at the deepest sample, 500 m; the same from `Chart.heatmap` over the flat profile.
+    ///
+    /// **Break:** resample the uneven grid evenly, as before; no row stands between 35 and 75 m.
+    [<Fact>]
+    let ``P2's 50 m row between its edges, the domain ending at 500 m`` () =
+        let flat = [| for z in depths do for t in days -> t, z, thermocline t z |]
+
+        for fig in
+            [ Field.heatmap U.day U.metre U.kelvin ctd
+              Chart.heatmapIn U.day U.metre U.kelvin (flat |> Array.map (fun (t, _, _) -> t)) (flat |> Array.map (fun (_, z, _) -> z)) (flat |> Array.map (fun (_, _, v) -> v)) ] do
+            let v = (views fig).[0]
+            Assert.Equal((0.0, 500.0), v.Y.Domain)
+            let tol = 0.1 / float (v.Plot.Y1 - v.Plot.Y0)
+            let lo, hi = float (v.Y.Project 35.0), float (v.Y.Project 75.0)
+            let rows = cells (scene fig) |> List.filter (fun (y0, y1) -> abs (y0 - lo) < tol && abs (y1 - hi) < tol)
+            Assert.Equal(days.Length, rows.Length)
+
+    /// A 512 × 512 even lattice through `Chart.heatmap` is one raster, not 262 144 rectangles:
+    /// its SVG is under 2 MB.
+    [<Fact>]
+    let ``a 512 square heatmap is one raster`` () =
+        let n = 512
+        let x = Array.init (n * n) (fun k -> float (k % n) * 1.0<m>)
+        let y = Array.init (n * n) (fun k -> float (k / n) * 1.0<m>)
+        let z = Array.init (n * n) (fun k -> sin (float (k % n) / 40.0) * cos (float (k / n) / 30.0) * 1.0<K>)
+        let svg = Chart.heatmapIn U.metre U.metre U.kelvin x y z |> Chart.render SvgBackend.render extent
+        Assert.True(svg.Length < 2_000_000, sprintf "%d bytes" svg.Length)
+        Assert.Equal(1, nodes (scene (Chart.heatmapIn U.metre U.metre U.kelvin x y z)) |> List.filter (function Raster _ -> true | _ -> false) |> List.length)
+
+    /// A mesh draws a cell between its stated edges for each value, and refuses counts that do
+    /// not agree, naming all three.
+    [<Fact>]
+    let ``a mesh between stated edges`` () =
+        let xe = [| 0.0<s>; 1.0<s>; 3.0<s> |]
+        let ye = [| 0.0<m>; 10.0<m>; 15.0<m>; 40.0<m> |]
+        let values = Array.init 6 (fun k -> float k * 1.0<K>)
+        let fig = Chart.meshIn U.second U.metre U.kelvin xe ye values
+        let v = (views fig).[0]
+        let drawn = cells (scene fig)
+        Assert.Equal(6, drawn.Length)
+        Assert.Contains(drawn, fun (y0, y1) -> abs (y0 - float (v.Y.Project 15.0)) < 1e-9 && abs (y1 - float (v.Y.Project 40.0)) < 1e-9)
+        let e = Assert.Throws<System.ArgumentException>(fun () -> Chart.meshIn U.second U.metre U.kelvin xe ye values.[1..] |> ignore)
+        Assert.Contains("3 x edges and 4 y edges make 2 × 3 cells, but 5 values", e.Message)
+
+// ---- B2: hist2d ----------------------------------------------------------------------------
+
+module Hist2d =
+
+    let private rng = System.Random 2
+
+    let private gauss () =
+        let u1, u2 = 1.0 - rng.NextDouble(), rng.NextDouble()
+        sqrt (-2.0 * log u1) * cos (2.0 * System.Math.PI * u2)
+
+    // P2's 20 000 correlated points.
+    let private hx = Array.init 20000 (fun _ -> gauss () * 1.0<V>)
+    let private hy = hx |> Array.map (fun x -> (0.6 * float x + 0.8 * gauss ()) * 1.0<A>)
+
+    /// The counts sum to the 20 000 points, the density integrates to 1 to 1e-12, and no
+    /// rectangle is drawn for an empty bin.
+    ///
+    /// **Break:** give an empty bin a count of 0 rather than NaN; every bin is drawn.
+    [<Fact>]
+    let ``counts sum to the points, the density to one, empty bins blank`` () =
+        let b = Stat.bin2dWith U.volt U.ampere (40, 40) hx hy
+        let finite = b.Counts |> Array.filter (fun c -> not (System.Double.IsNaN c))
+        Assert.Equal(20000.0, Array.sum finite)
+        Assert.Equal(20000, b.N)
+        let nx = b.XEdges.Length - 1
+
+        let integral =
+            b.Density
+            |> Array.mapi (fun k d ->
+                let i, j = k % nx, k / nx
+                if System.Double.IsNaN(float d) then 0.0
+                else float d * float (b.XEdges.[i + 1] - b.XEdges.[i]) * float (b.YEdges.[j + 1] - b.YEdges.[j]))
+            |> Array.sum
+
+        Assert.InRange(integral, 1.0 - 1e-12, 1.0 + 1e-12)
+        Assert.True(finite.Length < b.Counts.Length, "some bins are empty")
+        Assert.Equal(finite.Length, (cells (scene (Chart.ofBin2d b))).Length)
+
+    /// `withDensity` recolours the last histogram by its density, in 1/(V·A), and its colorbar
+    /// says so.
+    [<Fact>]
+    let ``withDensity reads the bins as a density`` () =
+        let fig = Chart.hist2dWithIn U.volt U.ampere (30, 30) hx hy |> Chart.withDensity
+        let texts = textsUnder (fun sem -> sem.Role = RoleOther "colorbar") (scene fig)
+        Assert.Contains(texts, fun t -> t.Contains "V⁻¹" && t.Contains "A⁻¹")
+
+    /// The last bin holds its upper edge; a point beyond the edges is dropped and counted.
+    [<Fact>]
+    let ``the last bin holds its upper edge`` () =
+        let b = Stat.bin2dEdges U.metre U.metre [ 0.0<m>; 1.0<m>; 2.0<m> ] [ 0.0<m>; 1.0<m> ] [ 2.0<m>; 0.5<m>; 3.0<m> ] [ 1.0<m>; 0.5<m>; 0.5<m> ]
+        Assert.Equal(1.0, b.Counts.[1])
+        Assert.Equal(1.0, b.Counts.[0])
+        Assert.Equal(1, b.Dropped)

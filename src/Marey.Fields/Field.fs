@@ -218,8 +218,11 @@ module Field =
 
     let inline private raw (xs: float<'u>[]) = xs |> Array.map float
 
-    /// Half a node pitch beyond each end, so that the end rows of a heatmap are whole cells. A
-    /// grid even in log is padded by half a step in log, so the padding is even on a log axis.
+    /// The axis a heatmap's nodes ask for. Even nodes reach half a pitch beyond each end, so the
+    /// end rows are whole cells; nodes even in log, half a step in log, so that holds on a log
+    /// axis. Uneven nodes (stated depths) end at the outer nodes: their cells are drawn half a
+    /// gap past them, and the axis cuts that half off rather than invent depths above the
+    /// surface or past the deepest sample.
     let private paddedDomain<[<Measure>] 'u> (nodes: float<'u>[]) : float<'u> * float<'u> =
         let cs = raw nodes
         let n = cs.Length
@@ -233,8 +236,10 @@ module Field =
         let lo, hi =
             if geometric then
                 cs.[0] / sqrt ratios.[0], cs.[n - 1] * sqrt ratios.[0]
-            else
+            elif FieldMarks.evenlySpaced cs then
                 cs.[0] - (cs.[1] - cs.[0]) / 2.0, cs.[n - 1] + (cs.[n - 1] - cs.[n - 2]) / 2.0
+            else
+                cs.[0], cs.[n - 1]
 
         LanguagePrimitives.FloatWithMeasure<'u> lo, LanguagePrimitives.FloatWithMeasure<'u> hi
 
@@ -556,6 +561,18 @@ type Field =
             [<Optional; DefaultParameterValue(null: IUnit)>] valueUnit: IUnit
         ) : Figure =
         Field.heatmapWith ramp smooth (U.erase xUnit) (U.erase yUnit) (U.erase valueUnit) g
+
+    /// A cell between stated edges per value, `values[j * nx + i]`.
+    static member Mesh
+        (
+            xEdges: seq<float>,
+            yEdges: seq<float>,
+            values: seq<float>,
+            [<Optional; DefaultParameterValue(null: IUnit)>] xUnit: IUnit,
+            [<Optional; DefaultParameterValue(null: IUnit)>] yUnit: IUnit,
+            [<Optional; DefaultParameterValue(null: IUnit)>] valueUnit: IUnit
+        ) : Figure =
+        Chart.Mesh(xEdges, yEdges, values, xUnit, yUnit, valueUnit)
 
     static member Heatmap
         (

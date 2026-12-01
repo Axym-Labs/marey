@@ -255,57 +255,98 @@ module internal FieldMarks =
 
     // ---- The heatmap ----------------------------------------------------------------
 
-    /// One pixel per node, the pixel centres on the nodes. A grid uneven in panel space — a log
-    /// grid on a linear axis — is first resampled to the same counts, evenly, so that pixel
-    /// centres can be on a lattice at all; one even in panel space is used node for node.
+    /// The cell edges of nodes along one axis: midway between neighbours, and half a gap past
+    /// each end, matplotlib's `shading='nearest'`.
+    let cellEdges (cs: float[]) : float[] =
+        let n = cs.Length
+
+        Array.init (n + 1) (fun k ->
+            if k = 0 then cs.[0] - (cs.[1] - cs.[0]) / 2.0
+            elif k = n then cs.[n - 1] + (cs.[n - 1] - cs.[n - 2]) / 2.0
+            else (cs.[k - 1] + cs.[k]) / 2.0)
+
+    /// Whether nodes stand evenly, to a part in 10⁹ of their step.
+    let evenlySpaced (cs: float[]) =
+        cs.Length < 2
+        || (let step = (cs.[cs.Length - 1] - cs.[0]) / float (cs.Length - 1)
+
+            cs
+            |> Array.mapi (fun i c -> abs (c - (cs.[0] + step * float i)))
+            |> Array.forall (fun d -> d <= 1e-9 * (abs step + 1e-300)))
+
+    /// **The heatmap.** A grid even in panel space is one raster, a pixel per node, the pixel
+    /// centres on the nodes. One uneven in panel space (stated depths, a log grid on a linear
+    /// axis) is a cell per node, its edges midway between neighbours, so a row is drawn over the
+    /// depths it stands for; cells of one colour share a path.
     let heatmap (colourOf: float -> Color option) (smooth: bool) (f: FieldPayload<nd>) : Node =
         match plane f with
         | None -> Scene.empty
         | Some p ->
-            let even (cs: float[]) =
-                let step = (cs.[cs.Length - 1] - cs.[0]) / float (cs.Length - 1)
+            let nx, ny = p.X.Length, p.Y.Length
 
-                cs
-                |> Array.mapi (fun i c -> abs (c - (cs.[0] + step * float i)))
-                |> Array.forall (fun d -> d <= 1e-9 * (abs step + 1e-300))
+            if evenlySpaced p.X && evenlySpaced p.Y then
+                let rgba = Array.zeroCreate<byte> (nx * ny * 4)
 
-            let lattice (cs: float[]) =
-                if even cs then cs
-                else Array.init cs.Length (fun i -> cs.[0] + (cs.[cs.Length - 1] - cs.[0]) * float i / float (cs.Length - 1))
+                let byte01 (c: float) = byte (Num.roundEven ((max 0.0 (min 1.0 c)) * 255.0))
 
-            let lx = lattice p.X
-            let ly = lattice p.Y
-            let resampled = not (obj.ReferenceEquals(lx, p.X) && obj.ReferenceEquals(ly, p.Y))
-            let nx, ny = lx.Length, ly.Length
-            let rgba = Array.zeroCreate<byte> (nx * ny * 4)
+                for j in 0 .. ny - 1 do
+                    for i in 0 .. nx - 1 do
+                        let v = p.At i j
 
-            let byte01 (c: float) = byte (Num.roundEven ((max 0.0 (min 1.0 c)) * 255.0))
+                        match (if finite v then colourOf v else None) with
+                        | Some c ->
+                            // Rows run top first and `nd` is y-up, so node row `ny - 1` is image row 0.
+                            let k = (((ny - 1 - j) * nx) + i) * 4
+                            rgba.[k] <- byte01 c.R
+                            rgba.[k + 1] <- byte01 c.G
+                            rgba.[k + 2] <- byte01 c.B
+                            rgba.[k + 3] <- byte01 c.A
+                        | None -> ()
 
-            for j in 0 .. ny - 1 do
-                for i in 0 .. nx - 1 do
-                    let v = if resampled then bilinearAt p lx.[i] ly.[j] else p.At i j
+                let halfX = (p.X.[nx - 1] - p.X.[0]) / float (nx - 1) / 2.0
+                let halfY = (p.Y.[ny - 1] - p.Y.[0]) / float (ny - 1) / 2.0
 
-                    match (if finite v then colourOf v else None) with
-                    | Some c ->
-                        // Rows run top first and `nd` is y-up, so node row `ny - 1` is image row 0.
-                        let k = (((ny - 1 - j) * nx) + i) * 4
-                        rgba.[k] <- byte01 c.R
-                        rgba.[k + 1] <- byte01 c.G
-                        rgba.[k + 2] <- byte01 c.B
-                        rgba.[k + 3] <- byte01 c.A
-                    | None -> ()
+                Raster
+                    { Image = { Width = nx; Height = ny; Rgba = rgba }
+                      Bounds =
+                        { X0 = (p.X.[0] - halfX) * 1.0<nd>
+                          Y0 = (p.Y.[0] - halfY) * 1.0<nd>
+                          X1 = (p.X.[nx - 1] + halfX) * 1.0<nd>
+                          Y1 = (p.Y.[ny - 1] + halfY) * 1.0<nd> }
+                      Smooth = smooth }
+            else
+                let ex = cellEdges p.X
+                let ey = cellEdges p.Y
+                // Colour by colour, in the order each first appears, so the output is the data's.
+                let byColour = System.Collections.Generic.Dictionary<Color, ResizeArray<PathSeg>>()
+                let order = ResizeArray<Color>()
 
-            let halfX = (lx.[nx - 1] - lx.[0]) / float (nx - 1) / 2.0
-            let halfY = (ly.[ny - 1] - ly.[0]) / float (ny - 1) / 2.0
+                for j in 0 .. ny - 1 do
+                    for i in 0 .. nx - 1 do
+                        let v = p.At i j
 
-            Raster
-                { Image = { Width = nx; Height = ny; Rgba = rgba }
-                  Bounds =
-                    { X0 = (lx.[0] - halfX) * 1.0<nd>
-                      Y0 = (ly.[0] - halfY) * 1.0<nd>
-                      X1 = (lx.[nx - 1] + halfX) * 1.0<nd>
-                      Y1 = (ly.[ny - 1] + halfY) * 1.0<nd> }
-                  Smooth = smooth }
+                        match (if finite v then colourOf v else None) with
+                        | Some c ->
+                            let segs =
+                                match byColour.TryGetValue c with
+                                | true, segs -> segs
+                                | _ ->
+                                    let segs = ResizeArray<PathSeg>()
+                                    byColour.[c] <- segs
+                                    order.Add c
+                                    segs
+
+                            let at (x: float) (y: float) : Vec2<nd> = { X = x * 1.0<nd>; Y = y * 1.0<nd> }
+                            segs.Add(MoveTo(at ex.[i] ey.[j]))
+                            segs.Add(LineTo(at ex.[i + 1] ey.[j]))
+                            segs.Add(LineTo(at ex.[i + 1] ey.[j + 1]))
+                            segs.Add(LineTo(at ex.[i] ey.[j + 1]))
+                            segs.Add ClosePath
+                        | None -> ()
+
+                // Outlined in their own colour, as tiles are: a shared edge left to antialiasing
+                // shows a hairline of background, which reads as structure in the data.
+                Group(order.ToArray() |> Array.map (fun c -> Path(byColour.[c].ToArray(), Some(Stroke.solid c 0.5<px>), Some(Solid c), NonZero)))
 
     // ---- Marching squares -------------------------------------------------------------
     //
