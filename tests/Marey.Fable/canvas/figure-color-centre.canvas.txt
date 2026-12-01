@@ -13,16 +13,16 @@ closePath
 fillStyle = rgba(255,255,255,1)
 fill nonzero
 beginPath
-moveTo 61.009 228.919
-lineTo 535.662 228.919
-moveTo 61.009 184.63
-lineTo 535.662 184.63
-moveTo 61.009 140.342
-lineTo 535.662 140.342
-moveTo 61.009 96.053
-lineTo 535.662 96.053
-moveTo 61.009 51.764
-lineTo 535.662 51.764
+moveTo 61.009 203.236
+lineTo 535.662 203.236
+moveTo 61.009 165.289
+lineTo 535.662 165.289
+moveTo 61.009 127.342
+lineTo 535.662 127.342
+moveTo 61.009 89.395
+lineTo 535.662 89.395
+moveTo 61.009 51.447
+lineTo 535.662 51.447
 strokeStyle = rgba(231,233,237,1)
 lineWidth = 1
 miterLimit = 4
@@ -33,8 +33,8 @@ lineDashOffset = 0
 stroke
 save
 beginPath
-moveTo 61.009 231.133
-lineTo 535.662 231.133
+moveTo 61.009 205.133
+lineTo 535.662 205.133
 lineTo 535.662 49.55
 lineTo 61.009 49.55
 closePath
@@ -42,14 +42,14 @@ clip nonzero
 layer L1 41x41
 L1 putImageData 41x41 #988529526 at 0 0
 save
-transform 474.653 0 0 181.583 61.009 49.55
+transform 474.653 0 0 155.583 61.009 49.55
 imageSmoothingEnabled = false
 drawImage 0 0 1 1
 restore
 restore
 beginPath
-moveTo 61.009 231.133
-lineTo 535.662 231.133
+moveTo 61.009 205.133
+lineTo 535.662 205.133
 strokeStyle = rgba(57,65,77,1)
 lineWidth = 0.9
 miterLimit = 4
@@ -59,16 +59,16 @@ setLineDash []
 lineDashOffset = 0
 stroke
 beginPath
-moveTo 66.798 231.133
-lineTo 66.798 234.133
-moveTo 182.567 231.133
-lineTo 182.567 234.133
-moveTo 298.336 231.133
-lineTo 298.336 234.133
-moveTo 414.105 231.133
-lineTo 414.105 234.133
-moveTo 529.874 231.133
-lineTo 529.874 234.133
+moveTo 66.798 205.133
+lineTo 66.798 208.133
+moveTo 182.567 205.133
+lineTo 182.567 208.133
+moveTo 298.336 205.133
+lineTo 298.336 208.133
+moveTo 414.105 205.133
+lineTo 414.105 208.133
+moveTo 529.874 205.133
+lineTo 529.874 208.133
 strokeStyle = rgba(57,65,77,1)
 lineWidth = 0.9
 miterLimit = 4
@@ -80,35 +80,35 @@ stroke
 save
 font = 400 12px "Inter", "-apple-system", "BlinkMacSystemFont", "Segoe UI", "Roboto", "Helvetica Neue", "Arial", sans-serif
 fillStyle = rgba(20,24,31,1)
-fillText 56.46 246.749 "-1.0"
+fillText 56.46 220.749 "-1.0"
 restore
 save
 font = 400 12px "Inter", "-apple-system", "BlinkMacSystemFont", "Segoe UI", "Roboto", "Helvetica Neue", "Arial", sans-serif
 fillStyle = rgba(20,24,31,1)
-fillText 172.229 246.749 "-0.5"
+fillText 172.229 220.749 "-0.5"
 restore
 save
 font = 400 12px "Inter", "-apple-system", "BlinkMacSystemFont", "Segoe UI", "Roboto", "Helvetica Neue", "Arial", sans-serif
 fillStyle = rgba(20,24,31,1)
-fillText 289.996 246.749 "0.0"
+fillText 289.996 220.749 "0.0"
 restore
 save
 font = 400 12px "Inter", "-apple-system", "BlinkMacSystemFont", "Segoe UI", "Roboto", "Helvetica Neue", "Arial", sans-serif
 fillStyle = rgba(20,24,31,1)
-fillText 405.765 246.749 "0.5"
+fillText 405.765 220.749 "0.5"
 restore
 save
 font = 400 12px "Inter", "-apple-system", "BlinkMacSystemFont", "Segoe UI", "Roboto", "Helvetica Neue", "Arial", sans-serif
 fillStyle = rgba(20,24,31,1)
-fillText 521.534 246.749 "1.0"
+fillText 521.534 220.749 "1.0"
 restore
 save
 font = 500 13.333px "Inter", "-apple-system", "BlinkMacSystemFont", "Segoe UI", "Roboto", "Helvetica Neue", "Arial", sans-serif
 fillStyle = rgba(20,24,31,1)
-fillText 283.889 265.807 "x [m]"
+fillText 283.889 239.807 "x [m]"
 restore
 beginPath
-moveTo 61.009 231.133
+moveTo 61.009 205.133
 lineTo 61.009 49.55
 strokeStyle = rgba(57,65,77,1)
 lineWidth = 0.9
@@ -119,16 +119,16 @@ setLineDash []
 lineDashOffset = 0
 stroke
 beginPath
-moveTo 61.009 228.919
-lineTo 58.009 228.919
-moveTo 61.009 184.63
-lineTo 58.009 184.63
-moveTo 61.009 140.342
-lineTo 58.009 140.342
-moveTo 61.009 96.053
-lineTo 58.009 96.053
-moveTo 61.009 51.764
-lineTo 58.009 51.764
+moveTo 61.009 203.236
+lineTo 58.009 203.236
+moveTo 61.009 165.289
+lineTo 58.009 165.289
+moveTo 61.009 127.342
+lineTo 58.009 127.342
+moveTo 61.009 89.395
+lineTo 58.009 89.395
+moveTo 61.009 51.447
+lineTo 58.009 51.447
 strokeStyle = rgba(57,65,77,1)
 lineWidth = 0.9
 miterLimit = 4
@@ -140,35 +140,35 @@ stroke
 save
 font = 400 12px "Inter", "-apple-system", "BlinkMacSystemFont", "Segoe UI", "Roboto", "Helvetica Neue", "Arial", sans-serif
 fillStyle = rgba(20,24,31,1)
-fillText 33.333 231.985 "-1.0"
+fillText 33.333 206.302 "-1.0"
 restore
 save
 font = 400 12px "Inter", "-apple-system", "BlinkMacSystemFont", "Segoe UI", "Roboto", "Helvetica Neue", "Arial", sans-serif
 fillStyle = rgba(20,24,31,1)
-fillText 33.333 187.696 "-0.5"
+fillText 33.333 168.355 "-0.5"
 restore
 save
 font = 400 12px "Inter", "-apple-system", "BlinkMacSystemFont", "Segoe UI", "Roboto", "Helvetica Neue", "Arial", sans-serif
 fillStyle = rgba(20,24,31,1)
-fillText 37.329 143.408 "0.0"
+fillText 37.329 130.408 "0.0"
 restore
 save
 font = 400 12px "Inter", "-apple-system", "BlinkMacSystemFont", "Segoe UI", "Roboto", "Helvetica Neue", "Arial", sans-serif
 fillStyle = rgba(20,24,31,1)
-fillText 37.329 99.119 "0.5"
+fillText 37.329 92.461 "0.5"
 restore
 save
 font = 400 12px "Inter", "-apple-system", "BlinkMacSystemFont", "Segoe UI", "Roboto", "Helvetica Neue", "Arial", sans-serif
 fillStyle = rgba(20,24,31,1)
-fillText 37.329 54.83 "1.0"
+fillText 37.329 54.513 "1.0"
 restore
 save
-translate 26.333 140.342
+translate 26.333 127.342
 rotate -1.571
-translate -26.333 -140.342
+translate -26.333 -127.342
 font = 500 13.333px "Inter", "-apple-system", "BlinkMacSystemFont", "Segoe UI", "Roboto", "Helvetica Neue", "Arial", sans-serif
 fillStyle = rgba(20,24,31,1)
-fillText 11.887 140.342 "y [m]"
+fillText 11.887 127.342 "y [m]"
 restore
 beginPath
 moveTo 108.475 284.567
