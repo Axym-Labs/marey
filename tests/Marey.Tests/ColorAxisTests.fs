@@ -1121,6 +1121,41 @@ module Hatching =
         let legend = textsUnder (fun sem -> sem.Role = RoleLegend) s
         Assert.Equal<string[]>([| "a"; "b"; "c" |], legend)
 
+    /// `hollowByKey` leaves every other level open, and beside `colorByKey` on the same keys the
+    /// legend has one entry per level, not one per channel.
+    ///
+    /// **Break:** restyle `HollowByLevel` as `Hollow = true` for every level; level a is open.
+    [<Fact>]
+    let ``hollow by key opens every other level, one legend entry each`` () =
+        let keys = [| "a"; "a"; "a"; "b"; "b"; "c"; "c"; "c"; "c" |]
+        let x = Array.init keys.Length (fun i -> float i * 1.0<s>)
+
+        let fig =
+            Chart.scatterIn U.second U.second x x
+            |> Chart.colorByKey keys
+            |> Chart.hollowByKey keys
+
+        let s = scene fig
+
+        let rec markers (n: Node) : MarkerBatch list =
+            match n with
+            | Markers m -> [ m ]
+            | Group ns -> ns |> Array.toList |> List.collect markers
+            | Transform(_, c)
+            | Clip(_, c)
+            | Keyed(_, c)
+            | Annotated(_, c)
+            | Opacity(_, c) -> markers c
+            | _ -> []
+
+        let filledWith (n: int) =
+            markers s |> List.filter (fun m -> m.Points.Length = n) |> List.map (fun m -> m.Fill.IsSome)
+
+        Assert.Equal<bool list>([ true ], filledWith 3)
+        Assert.Equal<bool list>([ false ], filledWith 2)
+        Assert.Equal<bool list>([ true ], filledWith 4)
+        Assert.Equal<string[]>([| "a"; "b"; "c" |], textsUnder (fun sem -> sem.Role = RoleLegend) s)
+
 // ---- Gate 10: contour labels ------------------------------------------------------------------
 
 module ContourLabels =

@@ -94,6 +94,9 @@ type FigureExtensions =
     [<Extension>]
     static member HatchByKey(fig: Figure, keys: seq<'k>) = Chart.hatchByKey keys fig
 
+    [<Extension>]
+    static member HollowByKey(fig: Figure, keys: seq<'k>) = Chart.hollowByKey keys fig
+
     /// Each bar's value written by it, in each value's own decimals.
     [<Extension>]
     static member AddBarLabels(fig: Figure) = Chart.addBarLabels FormatAuto fig

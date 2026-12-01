@@ -103,7 +103,8 @@ band, one colour and one legend entry per group; a group missing a key leaves it
 the others stay put. `addErrorbarsBy` puts error bars on the same slots. `stackedBy` stacks the
 groups' parts instead, negative parts down from zero, and `Chart.horizontal` lays a panel on its
 side. `withEdge` outlines filled marks, `withHollow` drops their fill, and `withHatch` draws lines
-over them, clipped to each mark: the three a page printed in grey needs. `addBarLabels` writes
+over them, clipped to each mark: the three a page printed in grey needs. `hatchByKey` and
+`hollowByKey` do the last two by a category. `addBarLabels` writes
 each bar's value by it.
 
 ```fsharp output=bandgaps size=720x340

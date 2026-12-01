@@ -48,7 +48,7 @@ means upgrading all of them; referencing `Marey` does that in one line.
 | Fable | the ten packages that carry their sources are built and tested with Fable 5.28 |
 | Verso | a live figure needs 1.2.3 or newer |
 | The window | Linux and Windows; not macOS, which allows a window only on the main thread |
-| External programs | `latex` and `dvisvgm` for typeset text, `ffmpeg` and `ffprobe` for video: found on `PATH`, reported when missing, and not required at any version |
+| External programs | `latex` and `dvisvgm` for typeset text, `ffmpeg` and `ffprobe` for video, Ghostscript (`gs`) or Poppler's `pdftops` for EPS: found on `PATH`, reported when missing, and not required at any version |
 
 The packages with sources for Fable are Core, Units, Anim, Plot, Fields, Interact, Sim,
 Uncertainty, Backend.Svg and Backend.Web.

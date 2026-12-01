@@ -38,6 +38,9 @@ type ChannelMap =
     /// One hatch per level, index-aligned with `levels`: the greyscale page's other way to tell
     /// categories apart, beside shape.
     | HatchByLevel of levels: string[] * hatches: Hatch[]
+    /// Filled or open per level, index-aligned with `levels` (`true` is open): the commonest way a
+    /// page tells measured points from computed ones, or one source from another, beside shape.
+    | HollowByLevel of levels: string[] * hollow: bool[]
 
 /// **What a continuous channel does with a finite value beyond its domain.**
 ///
@@ -166,6 +169,7 @@ module internal Channel =
         | SizeByValue(_, _, largest) -> int (ceil (largest / SizeStep)) + 1
         | ColorByBins(_, _, colors) -> max 1 colors.Length
         | HatchByLevel(_, hatches) -> max 1 hatches.Length
+        | HollowByLevel(_, hollow) -> max 1 hollow.Length
 
     /// **The bin `v` is in**, between ascending `edges`, by binary search: an edge belongs to the
     /// bin above it, and a value past either end to the end bin. Exact, which is the point: a
@@ -227,6 +231,7 @@ module internal Channel =
         | ColorByLevel(_, colors) -> fun v -> if finite v then level colors.Length v else -1
         | ShapeByLevel(_, shapes) -> fun v -> if finite v then level shapes.Length v else -1
         | HatchByLevel(_, hatches) -> fun v -> if finite v then level hatches.Length v else -1
+        | HollowByLevel(_, hollow) -> fun v -> if finite v then level hollow.Length v else -1
         | ColorByValue(scale, _) ->
             let erased = erasedScale scale
 
@@ -287,6 +292,7 @@ module internal Channel =
                     MarkerSize = float bucket * SizeStep }
             | ColorByBins(_, _, colors) -> { st with Color = colors.[min bucket (colors.Length - 1)] }
             | HatchByLevel(_, hatches) -> { st with Hatch = Some hatches.[bucket % hatches.Length] }
+            | HollowByLevel(_, hollow) -> { st with Hollow = hollow.[bucket % hollow.Length] }
 
     /// **The ramp with its middle moved to `tc`**, a position in [0, 1]: each half of the ramp
     /// stretched over its side of the centre, so `t = tc` takes the colour `t = 0.5` had and the
@@ -312,7 +318,8 @@ module internal Channel =
         match ch.Map with
         | ColorByLevel(levels, _)
         | ShapeByLevel(levels, _)
-        | HatchByLevel(levels, _) -> Some levels
+        | HatchByLevel(levels, _)
+        | HollowByLevel(levels, _) -> Some levels
         | _ -> None
 
     let isCategorical (ch: Channel) = (levelsOf ch).IsSome
@@ -449,6 +456,14 @@ module internal Channel =
         { Label = ""
           Values = values
           Map = HatchByLevel(levels, levelHatches theme levels.Length)
+          Outside = Clamp
+          Centre = None }
+
+    /// A categorical hollow channel: the first level filled, the second open, and so on.
+    let hollowByLevel (levels: string[]) (values: float[]) : Channel =
+        { Label = ""
+          Values = values
+          Map = HollowByLevel(levels, Array.init levels.Length (fun i -> i % 2 = 1))
           Outside = Clamp
           Centre = None }
 

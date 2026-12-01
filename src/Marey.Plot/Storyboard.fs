@@ -392,13 +392,15 @@ module Storyboard =
 
         match src, dst with
         | ColorByLevel(levels, _), ColorByLevel(levels', _)
-        | ShapeByLevel(levels, _), ShapeByLevel(levels', _) -> byName levels levels'
+        | ShapeByLevel(levels, _), ShapeByLevel(levels', _)
+        | HollowByLevel(levels, _), HollowByLevel(levels', _) -> byName levels levels'
         | _ -> v
 
     let private sameKind (a: ChannelMap) (b: ChannelMap) =
         match a, b with
         | ColorByLevel _, ColorByLevel _
         | ShapeByLevel _, ShapeByLevel _
+        | HollowByLevel _, HollowByLevel _
         | ColorByValue _, ColorByValue _
         | SizeByValue _, SizeByValue _ -> true
         | _ -> false
@@ -476,6 +478,9 @@ module Storyboard =
             | ShapeByLevel(levels, shapes), ShapeByLevel(levels', shapes') ->
                 let add = extra levels levels'
                 ShapeByLevel(Array.append levels' (add |> Array.map (fun i -> levels.[i])), Array.append shapes' (add |> Array.map (fun i -> shapes.[i])))
+            | HollowByLevel(levels, hollow), HollowByLevel(levels', hollow') ->
+                let add = extra levels levels'
+                HollowByLevel(Array.append levels' (add |> Array.map (fun i -> levels.[i])), Array.append hollow' (add |> Array.map (fun i -> hollow.[i])))
             | _ -> cd
 
         let channels =
