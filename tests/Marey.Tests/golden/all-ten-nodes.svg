@@ -12,7 +12,7 @@
           <use xlink:href="#qm" x="160" y="90"/>
           <use xlink:href="#qm" x="256" y="70"/>
         </g>
-        <image x="0.6" y="0.68" width="0.3" height="0.18" transform="matrix(320 0 0 200 0 -118)" preserveAspectRatio="none" image-rendering="pixelated" xlink:href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAYAAABytg0kAAAAHUlEQVR4AQESAO3/AMgeHv8eyB7/AB4eyP/IyB6ARrUIOFS+QjQAAAAASUVORK5CYII="/>
+        <image x="0.6" y="0.68" width="0.3" height="0.18" transform="matrix(320 0 0 200 0 -118)" preserveAspectRatio="none" image-rendering="pixelated" xlink:href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAYAAABytg0kAAAAGUlEQVR4AWM4ISf3X+6E3H+mMIZVQMjQCAA++wY0zY5mtgAAAABJRU5ErkJggg=="/>
         <g opacity="0.5">
           <path d="M32 170L96 170L96 138L32 138Z" fill="#2961db"/>
           <path d="M70.4 156L134.4 156L134.4 124L70.4 124Z" fill="#e65c2e"/>

@@ -116,6 +116,10 @@ and reported when missing; Marey does not require a version of them.
 
 ### Changed
 
+- **An image Marey encodes is compressed:** a raster in SVG, a TikZ sidecar `.png`. The encoder
+  stored its pixels; it now filters each row and deflates them, still in F# and byte for byte the
+  same under Fable. A 300 dpi rasterised layer's SVG is about 1/70 of what it was (8.7 MB to
+  112 KB); a heatmap's, smaller by a sixth to a third. Every baseline holding an image moves.
 - **A symmetric-log axis is ticked at its decades,** 0 and ±10ᵏ past the threshold, written as
   powers of ten with no prefix. It had linear ticks.
 - **A value a colour norm cannot place is not drawn,** and is counted as unmapped: a log colour

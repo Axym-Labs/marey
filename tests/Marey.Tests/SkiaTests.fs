@@ -2070,3 +2070,57 @@ module ``carried faces`` =
             let fig = Chart.lineIn U.second U.metre [| 0.0<s>; 1.0<s> |] [| 0.0<m>; 2.0<m> |] |> Chart.withTitle "Inter, carried"
             let png () = fig |> Chart.render SkiaBackend.renderPng (Chart.size 300.0 200.0)
             Assert.Equal<byte[]>(png (), png ()))
+
+// ---- Marey's own PNG encoder, read back by Skia -----------------------------------------------
+
+module ``the png encoder`` =
+
+    /// Every pixel back as it went in, through libpng's decoder: unpremultiplied RGBA, so an
+    /// alpha below 255 does not round the colour.
+    let private roundTrip (w: int) (h: int) (rgba: byte[]) =
+        let png = Png.encode w h rgba
+        use codec = SkiaSharp.SKCodec.Create(new System.IO.MemoryStream(png))
+        let info = SkiaSharp.SKImageInfo(w, h, SkiaSharp.SKColorType.Rgba8888, SkiaSharp.SKAlphaType.Unpremul)
+        let back = Array.zeroCreate<byte> (w * h * 4)
+        let handle = System.Runtime.InteropServices.GCHandle.Alloc(back, System.Runtime.InteropServices.GCHandleType.Pinned)
+
+        try
+            Assert.Equal(SkiaSharp.SKCodecResult.Success, codec.GetPixels(info, handle.AddrOfPinnedObject()))
+        finally
+            handle.Free()
+
+        Assert.Equal<byte[]>(rgba, back)
+        png
+
+    let private image (w: int) (h: int) (f: int -> int -> int -> int) =
+        Array.init (w * h * 4) (fun i -> byte (f ((i / 4) % w) ((i / 4) / w) (i % 4) &&& 0xFF))
+
+    /// A smooth gradient, noise, one colour, a translucent image, and the narrow and short
+    /// shapes: each decodes to the pixels encoded.
+    ///
+    /// **Break:** emit a match's distance one too far; the gradient decodes wrong.
+    [<Fact>]
+    let ``what it encodes is what a decoder reads`` () =
+        let rnd = System.Random 7
+        let noise = Array.init (37 * 29 * 4) (fun _ -> byte (rnd.Next 256))
+        roundTrip 37 29 noise |> ignore
+        roundTrip 200 120 (image 200 120 (fun x y c -> if c = 3 then 255 else x + 2 * y + 40 * c)) |> ignore
+        roundTrip 64 64 (image 64 64 (fun _ _ c -> [| 30; 90; 200; 255 |].[c])) |> ignore
+        roundTrip 50 40 (image 50 40 (fun x y c -> if c = 3 then (x * 5 + y) % 256 else x * y)) |> ignore
+        roundTrip 1 1 [| 1uy; 2uy; 3uy; 4uy |] |> ignore
+        roundTrip 300 1 (image 300 1 (fun x _ c -> x * (c + 1))) |> ignore
+        roundTrip 1 300 (image 1 300 (fun _ y c -> y * (c + 1))) |> ignore
+
+    /// What a heatmap or a rasterised layer is made of, smooth colour, takes a fraction of its
+    /// pixels' bytes.
+    [<Fact>]
+    let ``a smooth image takes a fraction of its pixels`` () =
+        let w, h = 400, 300
+        let png = roundTrip w h (image w h (fun x y c -> if c = 3 then 255 else (x / 2 + y / 3 + 60 * c) % 256))
+        Assert.True(png.Length * 10 < w * h * 4, sprintf "%d bytes for %d of pixels" png.Length (w * h * 4))
+
+    /// The same pixels, the same bytes: the encoder is part of what the goldens fix.
+    [<Fact>]
+    let ``two encodes are byte for byte equal`` () =
+        let rgba = image 120 80 (fun x y c -> x * y + c)
+        Assert.Equal<byte[]>(Png.encode 120 80 rgba, Png.encode 120 80 rgba)
