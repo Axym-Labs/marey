@@ -848,6 +848,48 @@ module Chart =
         let bar (keys: seq<'k>) (values: Q<'uy>) : Figure =
             barIn values.Unit keys values
 
+        /// **Events in rows** (matplotlib's `eventplot`): a tick at each instant, in the band of
+        /// its row's key, the rows named by their keys from the bottom. Over a time axis
+        /// (`withXTime`), the instants are drawn where they fall.
+        let eventsIn (ux: U<'ux>) (rows: seq<'k * seq<float<'ux>>>) : Figure =
+            Marey.Chart.Category.events ux (rows |> Seq.map (fun (k, ts) -> k, Array.ofSeq ts) |> Array.ofSeq)
+
+        /// `eventsIn` with the witness the instants carry.
+        let events (rows: seq<'k * Q<'ux>>) : Figure =
+            let rows = Array.ofSeq rows
+
+            if rows.Length = 0 then
+                invalidArg "rows" "Marey: events need at least one row."
+
+            eventsIn (snd rows.[0]).Unit (rows |> Array.map (fun (k, q) -> k, q :> seq<float<'ux>>))
+
+        /// **Spans in rows** (matplotlib's `broken_barh`): a bar from each interval's start to its
+        /// end, in the band of its row's key. Over a time axis, a schedule.
+        let spansIn (ux: U<'ux>) (rows: seq<'k * seq<float<'ux> * float<'ux>>>) : Figure =
+            Marey.Chart.Category.spans ux (rows |> Seq.map (fun (k, iv) -> k, Array.ofSeq iv) |> Array.ofSeq)
+
+        /// `spansIn` with the witness the starts and ends carry: each row a key, its starts and
+        /// its ends.
+        let spans (rows: seq<'k * Q<'ux> * Q<'ux>>) : Figure =
+            let rows = Array.ofSeq rows
+
+            if rows.Length = 0 then
+                invalidArg "rows" "Marey: spans need at least one row."
+
+            let _, first, _ = rows.[0]
+
+            spansIn
+                first.Unit
+                (rows
+                 |> Array.map (fun (k, starts, ends) ->
+                     let starts = Array.ofSeq starts
+                     let ends = Array.ofSeq ends
+
+                     if starts.Length <> ends.Length then
+                         invalidArg "rows" (sprintf "Marey: the row %A has %d starts and %d ends." k starts.Length ends.Length)
+
+                     k, Array.zip starts ends))
+
         /// **Grouped bars**: a bar per (key, group), the groups side by side in the key's band,
         /// one layer and one legend entry per group. A (key, group) with no row leaves its slot empty.
         let barsByIn (uy: U<'uy>) (keys: seq<'k>) (groups: seq<'g>) (values: seq<float<'uy>>) : Figure =

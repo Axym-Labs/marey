@@ -728,6 +728,59 @@ module Chart =
             let _, s = barSeries uy keys values
             ofSeries (Geom.bar 0.7 s) s |> unlabelledX
 
+        /// How much of its row's band an event's tick or a span's bar takes.
+        [<Literal>]
+        let RowHeight = 0.8
+
+        /// A categorical y is titled by its rows, as a categorical x is by its bands.
+        let private unlabelledY (fig: Figure) =
+            { fig with
+                Panels =
+                    fig.Panels
+                    |> Array.map (fun p ->
+                        { p with
+                            YAxis = { p.YAxis with Label = Some "" } }) }
+
+        /// **Events in rows** (matplotlib's `eventplot`): a short upright tick at each instant,
+        /// in the band of its row's key, the rows named by their keys in first-appearance order
+        /// from the bottom. A row with no events keeps its band.
+        let internal events (ux: U<'ux>) (rows: ('k * float<'ux>[])[]) : Figure =
+            let keys = rows |> Array.map fst
+            let levels = Levels.ofSeq keys
+            let at = Levels.positions levels keys
+            let xs = rows |> Array.collect snd
+            let mids = rows |> Array.mapi (fun i (_, ts) -> Array.create ts.Length at.[i]) |> Array.collect id
+
+            let s: Series<'ux, 1> =
+                { Name = ""
+                  X = xs
+                  Y = mids |> Array.map (fun y -> (y - RowHeight / 2.0) * 1.0<1>)
+                  XScale = Scale.linear ux (paddedOr 0.05 xs)
+                  YScale = Levels.scale levels }
+
+            ofSeries (Geom.segment s xs (mids |> Array.map (fun y -> (y + RowHeight / 2.0) * 1.0<1>))) s |> unlabelledY
+
+        /// **Spans in rows** (matplotlib's `broken_barh`): a bar from each interval's start to its
+        /// end, in the band of its row's key. Over a time axis, a schedule.
+        let internal spans (ux: U<'ux>) (rows: ('k * (float<'ux> * float<'ux>)[])[]) : Figure =
+            let keys = rows |> Array.map fst
+            let levels = Levels.ofSeq keys
+            let at = Levels.positions levels keys
+            let starts = rows |> Array.collect (snd >> Array.map fst)
+            let ends = rows |> Array.collect (snd >> Array.map snd)
+            let mids = rows |> Array.mapi (fun i (_, iv) -> Array.create iv.Length at.[i]) |> Array.collect id
+            let bottom = mids |> Array.map (fun y -> (y - RowHeight / 2.0) * 1.0<1>)
+            let top = mids |> Array.map (fun y -> (y + RowHeight / 2.0) * 1.0<1>)
+
+            let s: Series<'ux, 1> =
+                { Name = ""
+                  X = starts
+                  Y = mids |> Array.map (fun y -> y * 1.0<1>)
+                  XScale = Scale.linear ux (paddedOr 0.05 (Array.append starts ends))
+                  YScale = Levels.scale levels }
+
+            ofSeries (Geom.rect s starts bottom ends top) s |> unlabelledY
+
         let internal scatter (uy: U<'uy>) (keys: 'k[]) (values: float<'uy>[]) : Figure =
             let _, s = series "" uy keys values
             ofSeries GeomPoint s |> unlabelledX
@@ -1017,6 +1070,14 @@ module Chart =
 
         static member Scatter(keys: seq<'k>, values: seq<float>, [<Optional; DefaultParameterValue(null: IUnit)>] yUnit: IUnit) : Figure =
             Category.scatter (U.erase yUnit) (Array.ofSeq keys) (Array.ofSeq values)
+
+        /// Events in rows: a tick at each instant, in its row's band.
+        static member Events(rows: seq<'k * seq<float>>, [<Optional; DefaultParameterValue(null: IUnit)>] xUnit: IUnit) : Figure =
+            Category.events (U.erase xUnit) (rows |> Seq.map (fun (k, ts) -> k, Array.ofSeq ts) |> Array.ofSeq)
+
+        /// Spans in rows: a bar from each interval's start to its end, in its row's band.
+        static member Spans(rows: seq<'k * seq<float * float>>, [<Optional; DefaultParameterValue(null: IUnit)>] xUnit: IUnit) : Figure =
+            Category.spans (U.erase xUnit) (rows |> Seq.map (fun (k, iv) -> k, Array.ofSeq iv) |> Array.ofSeq)
 
         /// Grouped bars: a bar per (key, group), the groups side by side in the key's band.
         static member BarsBy

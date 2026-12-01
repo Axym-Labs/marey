@@ -654,6 +654,14 @@ type Category =
     static member Violin(keys: seq<'k>, values: seq<float>, [<Optional; DefaultParameterValue(null: IUnit)>] yUnit: IUnit) =
         Chart.Category.Violin(keys, values, yUnit)
 
+    /// Events in rows: a tick at each instant, in its row's band.
+    static member Events(rows: seq<'k * seq<float>>, [<Optional; DefaultParameterValue(null: IUnit)>] xUnit: IUnit) =
+        Chart.Category.Events(rows, xUnit)
+
+    /// Spans in rows: a bar from each interval's start to its end, in its row's band.
+    static member Spans(rows: seq<'k * seq<float * float>>, [<Optional; DefaultParameterValue(null: IUnit)>] xUnit: IUnit) =
+        Chart.Category.Spans(rows, xUnit)
+
     /// Grouped bars: a bar per (key, group), the groups side by side in the key's band.
     static member BarsBy(keys: seq<'k>, groups: seq<'g>, values: seq<float>, [<Optional; DefaultParameterValue(null: IUnit)>] yUnit: IUnit) =
         Chart.Category.BarsBy(keys, groups, values, yUnit)
