@@ -761,12 +761,55 @@ module internal Axes =
 
     /// How far an axis drawn through its coord stands past each edge of a plot of `size`, in px,
     /// as left, right, top and bottom: zero where it does not.
-    let overhangThrough (m: ITextMeasurer) (theme: Theme) (coord: Coord) (axis: int) (at: float) (size: Extent<px>) (spec: AxisSpec) (plan: TickPlan) : Rect<px> =
+    /// Whether `coord` turns through less than a whole turn, so that its rim does not close: a
+    /// wedge, whose axis titles stand by their own axes (`titleThrough`) and not in the gutters.
+    let isWedge (coord: Coord) =
+        [ 0; 1 ]
+        |> List.exists (fun axis ->
+            match Coord.roleOf coord axis, Coord.axisAt coord axis with
+            | AxisRole.Angle _, Some at -> not (through coord axis at { Width = 1000.0<px>; Height = 1000.0<px> }).Closed
+            | _ -> false)
+
+    /// **Where a wedge's axis title stands**: out along its line's normal at the line's middle,
+    /// past the tick labels (when they are drawn), upright and anchored away from the line as the
+    /// labels are, so the radius's title is read beside the radius's numbers and the angle's
+    /// outside the rim. The point in the plot's px, y up, with its anchor and baseline.
+    let titleThrough (m: ITextMeasurer) (theme: Theme) (coord: Coord) (axis: int) (at: float) (size: Extent<px>) (spec: AxisSpec) (plan: TickPlan) (labels: bool) =
+        let line = through coord axis at size
+        let x, y = line.At 0.5
+        let nx, ny = line.Normal 0.5
+        let anchor, baseline = placeFor (nx, ny)
+
+        let reach =
+            if not labels then
+                0.0
+            else
+                placed theme line (keptTicks spec plan |> Array.filter (fun k -> inPanel k.Position))
+                |> Array.map (fun (k, _, a, b) ->
+                    let r = TextMeasure.bounds m theme.TickFont a b 0.0<rad> k.Label
+                    float (r.X1 - r.X0) * abs nx + float (r.Y1 - r.Y0) * abs ny)
+                |> Array.fold max 0.0
+
+        let d = float (labelDistance theme) + reach + float theme.TitleGap
+        (x + nx * d, y + ny * d), anchor, baseline
+
+    /// What of an axis drawn through its coord stands past each side of the plot, in px: its tick
+    /// labels when `labels`, and a wedge's title (`titleThrough`) when `title`.
+    let overhangThrough (m: ITextMeasurer) (theme: Theme) (coord: Coord) (axis: int) (at: float) (size: Extent<px>) (spec: AxisSpec) (plan: TickPlan) (labels: bool) (title: bool) : Rect<px> =
         let line = through coord axis at size
         let w, h = size.Width, size.Height
 
-        placed theme line (keptTicks spec plan)
-        |> Array.map (boxOf m theme size)
+        let titleBox =
+            if not title || System.String.IsNullOrEmpty spec.Title then
+                [||]
+            else
+                let (x, y), anchor, baseline = titleThrough m theme coord axis at size spec plan labels
+                let b = TextMeasure.bounds m theme.AxisTitleFont anchor baseline 0.0<rad> spec.Title
+                let x, y = x * 1.0<px>, (float h - y) * 1.0<px>
+                [| { X0 = x + b.X0; X1 = x + b.X1; Y0 = y + b.Y0; Y1 = y + b.Y1 } |]
+
+        (if labels then placed theme line (keptTicks spec plan) |> Array.map (boxOf m theme size) else [||])
+        |> Array.append titleBox
         |> Array.fold
             (fun (acc: Rect<px>) b ->
                 { X0 = max acc.X0 (-b.X0)
@@ -777,8 +820,9 @@ module internal Axes =
 
     /// Compile an axis drawn through its coord, along the line where its other coordinate is
     /// `at`: the line itself as its spine, a mark and a label at each tick out along the line's
-    /// normal, and the title where `a.Side` puts it, `TitleOffset` out from the plot.
-    let compileThrough (coord: Coord) (axis: int) (at: float) (a: AxisRender) : Node =
+    /// normal, and the title at `title` (a wedge's, from `titleThrough`) or else where `a.Side`
+    /// puts it, `TitleOffset` out from the plot.
+    let compileThrough (coord: Coord) (axis: int) (at: float) (title: ((float * float) * TextAnchor * TextBaseline) option) (a: AxisRender) : Node =
         let t = a.Theme
         let e = a.Extent
         let panel = a.Panel
@@ -869,7 +913,23 @@ module internal Axes =
                    "prefix", a.Spec.Prefix.Name
                    "ticks", string kept.Length
                    "tick-rule", a.Plan.Rule |] },
-            Scene.prune (Group [| spine; marks; labels; titleOf a |])
+            // A wedge's title stands by its own line; any other, where its side puts it.
+            let heading =
+                match title with
+                | Some(p, anchor, baseline) when a.ShowTitle && not (System.String.IsNullOrEmpty a.Spec.Title) ->
+                    Text
+                        { Text = a.Spec.Title
+                          Tex = a.Spec.TitleTex
+                          At = nd p
+                          Font = t.AxisTitleFont
+                          Paint = Solid t.Foreground
+                          Anchor = anchor
+                          Baseline = baseline
+                          Rotation = 0.0<rad> }
+                | Some _ -> Scene.empty
+                | None -> titleOf a
+
+            Scene.prune (Group [| spine; marks; labels; heading |])
         )
 
     // ---- Gridlines, panel frame, panel background -----------------------------------------

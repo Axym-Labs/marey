@@ -159,6 +159,20 @@ and reported when missing; Marey does not require a version of them.
   `figure-markers`, `figure-bars` and `figure-contour-labels`; `figure-mesh`, `figure-hist2d`,
   `figure-tri`, `figure-stem`, `figure-events`, `figure-spans` and `figure-image-array`.
 
+### Fixed
+
+- **A box zoom across the seam of a polar panel's turn reads its angles in that turn.** Across
+  θ = 0 of a turn from 0 the rim read `7π/4`, `2π`, `9π/4`; it reads `7π/4`, `0`, `π/4`, ticked
+  on the turn's own angles on both sides of the seam, and the pointer reads the same. The turn is
+  the panel's own angle domain, so one from −π wraps at ±π. A narrower zoom keeps its 1-2-5 ticks,
+  written in the turn.
+- **A polar wedge titles each axis by the axis.** Under `Coord.polarBetween` turning less than a
+  whole turn, `θ` stood below the plot, under the radius's numbers when the radius ran along the
+  bottom, and `r` at the plot's left edge, away from its numbers. The radius's title now stands
+  beside its numbers, past them, and the angle's outside the rim at its middle; both are upright
+  and take no gutter. A zoomed polar sector is a wedge too. A whole turn keeps its titles below
+  and to the left.
+
 ## [1.0.0] — 2026-11-23
 
 ### Added

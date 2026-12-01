@@ -295,3 +295,98 @@ module ``the axes of a polar panel`` =
         let zero = texts s |> List.filter (fun t -> t.Text = "0") |> List.head
         Assert.True(zero.At.Y < plot.Y0, "the x labels below the plot")
         Assert.Equal("x [m]", v.YAxis.Title)
+
+module ``the titles of a polar wedge`` =
+
+    let private quarter = Coord.polarBetween 0.0<rad> (System.Math.PI / 2.0 * 1.0<rad>) 0.0
+
+    let private wedgeOf (c: Coord) =
+        Chart.lineIn U.radian U.metre [| 0.0<rad>; 0.7<rad>; 1.4<rad> |] [| 1.0<m>; 2.0<m>; 2.5<m> |]
+        |> Chart.withCoord c
+
+    /// A figure-nd point in px, y up, so distances read the same both ways.
+    let private px (x: float<nd>, y: float<nd>) = float x * float surface.Width, float y * float surface.Height
+
+    /// The pole, in px, y up.
+    let private poleOf (v: PanelView) =
+        let plot = plotNd v
+        let u = v.Coord.ToPanel { X = 0.0<nd>; Y = 0.0<nd> }
+        px (plot.X0 + u.X * (plot.X1 - plot.X0) / 1.0<nd>, plot.Y0 + u.Y * (plot.Y1 - plot.Y0) / 1.0<nd>)
+
+    /// The radius's labels: those of its ticks strictly inside the axis.
+    let private radiusLabels (v: PanelView) (s: Node) =
+        v.YAxis.Ticks
+        |> Array.filter (fun t -> float t.Position > 0.0 && float t.Position < 1.0)
+        |> Array.map (fun t -> textAt t.Label s)
+
+    /// A quarter wedge's radius runs along its bottom edge: its title stands under the radius's
+    /// numbers, and the angle's stands outside the rim at its middle, up and to the right.
+    [<Fact>]
+    let ``a quarter wedge titles its radius under its numbers and its angle outside the rim`` () =
+        let fig = wedgeOf quarter
+        let v = view fig
+        let s = scene fig
+        let r = textAt "r [m]" s
+        let theta = textAt "θ [rad]" s
+        let labels = radiusLabels v s
+        Assert.NotEmpty labels
+
+        let rx, ry = px (r.At.X, r.At.Y)
+        let lowest = labels |> Array.map (fun t -> snd (px (t.At.X, t.At.Y))) |> Array.min
+        let left = labels |> Array.map (fun t -> fst (px (t.At.X, t.At.Y))) |> Array.min
+        let right = labels |> Array.map (fun t -> fst (px (t.At.X, t.At.Y))) |> Array.max
+        Assert.True(ry < lowest, sprintf "r's title below its numbers: %g against %g" ry lowest)
+        Assert.True(rx > left && rx < right, sprintf "r's title among its numbers: %g in %g … %g" rx left right)
+
+        let ox, oy = poleOf v
+        let tx, ty = px (theta.At.X, theta.At.Y)
+        let angle = atan2 (ty - oy) (tx - ox)
+        let rim = float (Rect.width v.Plot)
+        Assert.True(angle > System.Math.PI / 8.0 && angle < 3.0 * System.Math.PI / 8.0, sprintf "θ's title at the rim's middle: %g rad" angle)
+        Assert.True(sqrt ((tx - ox) ** 2.0 + (ty - oy) ** 2.0) > rim, "θ's title outside the rim")
+
+    /// Where the radius stands on a diagonal, its title stands beside its numbers, farther from
+    /// the ray than they are.
+    [<Fact>]
+    let ``a wedge's radius title stands beside its numbers on a diagonal`` () =
+        let fig = wedgeOf (Coord.polarBetween (System.Math.PI / 4.0 * 1.0<rad>) (3.0 * System.Math.PI / 4.0 * 1.0<rad>) 0.3)
+        let v = view fig
+        let s = scene fig
+        let ox, oy = poleOf v
+        // The ray at π/4, as a unit vector, and a point's distance from its line.
+        let dx, dy = cos (System.Math.PI / 4.0), sin (System.Math.PI / 4.0)
+        let off (x: float, y: float) = abs ((x - ox) * dy - (y - oy) * dx)
+        let along (x: float, y: float) = (x - ox) * dx + (y - oy) * dy
+        let labels = radiusLabels v s |> Array.map (fun t -> px (t.At.X, t.At.Y))
+        let r = textAt "r [m]" s
+        let rp = px (r.At.X, r.At.Y)
+        Assert.True(off rp > (labels |> Array.map off |> Array.max), "r's title past its numbers")
+        let lo, hi = labels |> Array.map along |> Array.min, labels |> Array.map along |> Array.max
+        Assert.True(along rp > lo && along rp < hi, "r's title beside them, along the ray")
+
+    /// A wedge's titles take no gutter of their own and stand inside the figure.
+    [<Fact>]
+    let ``every text of a wedge stands inside the figure`` () =
+        for c in
+            [ quarter
+              Coord.polarBetween 0.0<rad> (System.Math.PI * 1.0<rad>) 0.0
+              Coord.polarBetween (System.Math.PI / 2.0 * 1.0<rad>) (System.Math.PI * 1.0<rad>) 0.0
+              Coord.polarBetween (System.Math.PI / 4.0 * 1.0<rad>) (3.0 * System.Math.PI / 4.0 * 1.0<rad>) 0.3
+              Coord.flipped quarter ] do
+            for t in texts (scene (wedgeOf c)) do
+                let b = TextMeasure.bounds measurer t.Font t.Anchor t.Baseline t.Rotation t.Text
+                let x = float t.At.X * float surface.Width
+                let y = (1.0 - float t.At.Y) * float surface.Height
+                Assert.True(x + float b.X0 >= -0.5 && x + float b.X1 <= float surface.Width + 0.5, sprintf "'%s' across" t.Text)
+                Assert.True(y + float b.Y0 >= -0.5 && y + float b.Y1 <= float surface.Height + 0.5, sprintf "'%s' up" t.Text)
+
+    /// A whole turn keeps its titles where a cartesian panel's stand: the angle's below the
+    /// plot, the radius's left of it.
+    [<Fact>]
+    let ``a full circle keeps its titles below and to the left`` () =
+        let fig = wedgeOf Coord.polar
+        let v = view fig
+        let s = scene fig
+        let plot = plotNd v
+        Assert.True((textAt "θ [rad]" s).At.Y < plot.Y0, "θ below the plot")
+        Assert.True((textAt "r [m]" s).At.X < plot.X0, "r left of it")
