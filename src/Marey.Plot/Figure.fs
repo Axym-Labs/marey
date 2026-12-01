@@ -775,7 +775,14 @@ module PanelView =
                     [| line spec s y2 r |]
                 | _ -> [||]
 
-            Some(Array.append [| line v.XAxis v.X x (span fst); line v.YAxis v.Y y (span snd) |] second)
+            // An angle a zoom shows past the seam of its turn reads as the angle it is in that
+            // turn, as its ticks do.
+            let inTurn (axis: int) (scale: IScaleErased) (value: float) =
+                match Coord.turnOf v.Coord axis scale.Domain with
+                | Some turn -> Coord.intoTurn turn value
+                | None -> value
+
+            Some(Array.append [| line v.XAxis v.X (inTurn 0 v.X x) (span fst); line v.YAxis v.Y (inTurn 1 v.Y y) (span snd) |] second)
 
 /// **The compiler.** A `Figure` in, a `Node` out, nothing in between that a backend can see.
 ///
@@ -2305,10 +2312,71 @@ module Figure =
                     Format = format }
             | _ -> cfg
 
-        let xCfg, yCfg = turned 0 xErased p.XAxis, turned 1 yErased p.YAxis
+        // An angle axis a zoom shows past the seam of its turn is ticked on the turn's own
+        // angles, before the seam and after it, and each tick is written as the angle it is in
+        // that turn: `7π/4`, `0`, `π/4` across θ = 0 of a turn from 0, and not `2π`, `9π/4`.
+        // The numbers are the axis's own, so no prefix rescales them.
+        let wrapped (axis: int) (scale: IScaleErased) (cfg: AxisConfig) (chosen: Prefix option) =
+            let lo, hi = scale.Domain
 
-        Axes.specTickedIn spanX (ticksOf "x" xCfg xErased) xCfg.Minor xCfg.Format (pin xCfg pinX) (unitStyle xCfg) xCfg.TickCount (label 0 xPacked xCfg "x") AxisBottom xPacked,
-        Axes.specTickedIn spanY (ticksOf "y" yCfg yErased) yCfg.Minor yCfg.Format (pin yCfg pinY) (unitStyle yCfg) yCfg.TickCount (label 1 yPacked yCfg "y") AxisLeft yPacked
+            match Coord.turnOf p.Coord axis (lo, hi), scale.Kind with
+            | Some turn, ScaleKind.Linear when cfg.Prefix.IsNone ->
+                let step =
+                    match cfg.Ticks with
+                    | TicksEvery s -> Some s
+                    | TicksAuto -> Some(Ticks.niceStep ((hi - lo) / float (max 1 cfg.TickCount)))
+                    | _ -> None
+
+                match step with
+                | None -> cfg, chosen
+                | Some step ->
+                    let from, till = turn
+                    let whole = till - from
+
+                    // Every multiple of the step in the turn, at each place the domain shows it.
+                    let at =
+                        [| for k in floor ((lo - till) / whole) .. ceil ((hi - from) / whole) do
+                               for m in ceil (from / step - 1e-9) .. floor (till / step - 1e-9) do
+                                   let angle = m * step
+
+                                   if angle < till - 1e-9 * abs whole then
+                                       let v = angle + k * whole
+                                       if v >= lo - 1e-9 * (hi - lo) && v <= hi + 1e-9 * (hi - lo) then yield v |]
+                        |> Array.sort
+                        |> Array.distinct
+
+                    // A tick closer than half a step to the next, the last before a seam the
+                    // step does not divide, gives way to it.
+                    let kept =
+                        at
+                        |> Array.mapi (fun i v -> i, v)
+                        |> Array.filter (fun (i, v) -> i = at.Length - 1 || at.[i + 1] - v >= step / 2.0)
+                        |> Array.map snd
+
+                    // The turn's start is read back from the zoom, a few ulps off; an angle on
+                    // the step's grid is written as that multiple, and never as `-0`.
+                    let write (v: float) =
+                        let a = Coord.intoTurn turn v
+                        let k = System.Math.Round(a / step)
+                        let angle = if abs (a - k * step) <= 1e-6 * step then k * step + 0.0 else a
+
+                        match cfg.Format with
+                        | FormatCustom f -> f.Format angle
+                        | FormatFixed d -> Ticks.format d angle
+                        | _ -> Ticks.format (Ticks.decimalsFor step) angle
+
+                    { cfg with
+                        Ticks = TicksAt kept
+                        Format = FormatCustom(TickFormatter write) },
+                    Some Prefix.none
+            | _ -> cfg, chosen
+
+        let xCfg, yCfg = turned 0 xErased p.XAxis, turned 1 yErased p.YAxis
+        let xCfg, pinX = wrapped 0 xErased xCfg (pin xCfg pinX)
+        let yCfg, pinY = wrapped 1 yErased yCfg (pin yCfg pinY)
+
+        Axes.specTickedIn spanX (ticksOf "x" xCfg xErased) xCfg.Minor xCfg.Format pinX (unitStyle xCfg) xCfg.TickCount (label 0 xPacked xCfg "x") AxisBottom xPacked,
+        Axes.specTickedIn spanY (ticksOf "y" yCfg yErased) yCfg.Minor yCfg.Format pinY (unitStyle yCfg) yCfg.TickCount (label 1 yPacked yCfg "y") AxisLeft yPacked
 
     /// The panel letters' face, and the height of the row they need: none without letters.
     let private letterFont (theme: Theme) (letters: PanelLetters) =

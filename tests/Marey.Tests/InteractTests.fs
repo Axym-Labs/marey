@@ -733,6 +733,69 @@ module ``polar zoom`` =
         let a, b = run (), run ()
         List.iter2 (fun (s: LiveState, x: string) (t: LiveState, y: string) -> Assert.Equal<LiveState>(s, t); Assert.Equal(x, y)) a b
 
+    let private labelsOf (spec: AxisSpec) = spec.Ticks |> Array.map (fun t -> t.Label)
+
+    /// The number in a readout line, `θ = 0.52 rad` read as 0.52.
+    let private numberIn (line: string) =
+        let m = System.Text.RegularExpressions.Regex.Match(line.Replace('\u2212', '-'), @"=\s*(-?[0-9.]+)")
+        Assert.True(m.Success, line)
+        Double.Parse(m.Groups.[1].Value, Globalization.CultureInfo.InvariantCulture)
+
+    /// A box across θ = 0 wide enough for ticks every eighth of a turn: its ticks are the turn's
+    /// own angles, the seam read as the turn's start, as the coord draws them.
+    [<Fact>]
+    let ``a zoom across the start of the turn reads its ticks in the turn`` () =
+        let l = still (rose ())
+        let s1 = dragBox l (Live.init l) ((0.05, 0.4), (-0.3, 0.3))
+        let v1 = first l s1
+        Assert.True(snd v1.X.Domain > turn, sprintf "the zoom runs past the seam: %A" v1.X.Domain)
+        Assert.Equal<string[]>([| "7π/4"; "0"; "π/4" |], labelsOf v1.XAxis)
+
+        // At the seam's tick sits the start of the turn.
+        let seam = v1.XAxis.Ticks |> Array.find (fun t -> t.Label = "0")
+        Assert.True(abs (seam.Value - turn) < 1e-9, sprintf "%A" seam.Value)
+
+    /// A turn that starts at -π wraps there: a box across its seam reads `3π/4`, `-π`, `-3π/4`.
+    [<Fact>]
+    let ``a turn from minus pi wraps at its own seam`` () =
+        let th = Array.init 721 (fun i -> -Math.PI + float i / 720.0 * turn)
+
+        let fig =
+            Chart.lineIn U.radian U.metre (th |> Array.map (fun t -> t * 1.0<rad>)) (th |> Array.map (fun t -> (0.1 + cos t * cos t) * 1.0<m>))
+            |> Chart.withXDomain (-Math.PI) Math.PI
+            |> Chart.withCoord Coord.polar
+
+        let l = still fig
+        let v1 = first l (dragBox l (Live.init l) ((0.05, 0.4), (-0.3, 0.3)))
+        Assert.Equal<string[]>([| "3π/4"; "-π"; "-3π/4" |], labelsOf v1.XAxis)
+
+    /// A zoom narrower than a quarter turn keeps the 1-2-5 ladder, and its labels too are read
+    /// in the turn: none past 2π.
+    [<Fact>]
+    let ``a narrow zoom across the start of the turn reads no angle past it`` () =
+        let l = still (rose ())
+        let v1 = first l (dragBox l (Live.init l) ((0.15, 0.35), (-0.1, 0.1)))
+        let values = v1.XAxis.Ticks |> Array.map (fun t -> numberIn ("= " + t.Label))
+        Assert.True(values.Length >= 3, sprintf "%A" (labelsOf v1.XAxis))
+        Assert.True(values |> Array.forall (fun a -> a >= 0.0 && a < turn), sprintf "%A" (labelsOf v1.XAxis))
+        Assert.Contains("0.0", labelsOf v1.XAxis)
+
+    /// The pointer reads what the ticks say: above θ = 0 a small angle, below it the end of the
+    /// turn, and never past it.
+    [<Fact>]
+    let ``a zoom across the start of the turn reads the pointer in the turn`` () =
+        let l = still (rose ())
+        let s1 = dragBox l (Live.init l) ((0.05, 0.4), (-0.3, 0.3))
+        let v1 = first l s1
+        let x = (v1.Plot.X0 + v1.Plot.X1) / 2.0
+        let y = (v1.Plot.Y0 + v1.Plot.Y1) / 2.0
+        let h = v1.Plot.Y1 - v1.Plot.Y0
+        let angleAt (p: Vec2<px>) = numberIn (PanelView.read p v1).Value.[0]
+        let above = angleAt { X = x; Y = y - 0.2 * h }
+        let below = angleAt { X = x; Y = y + 0.2 * h }
+        Assert.True(above > 0.0 && above < 1.5, sprintf "above the seam: %g" above)
+        Assert.True(below > 4.5 && below < turn, sprintf "below the seam: %g" below)
+
     /// The lower half of a polar plot reads as the second half of the turn, not as angles
     /// before it.
     [<Fact>]

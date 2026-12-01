@@ -85,6 +85,11 @@ type internal ShapingCoord() =
     abstract AxisAt: axis: int -> float option
     default _.AxisAt _ = None
 
+    /// The part of its own unit square, before any zoom, that axis `axis` is drawn across:
+    /// `(0, 1)` unless a zoom narrowed it, and past 1 where a zoom runs on round a turn.
+    abstract Shown: axis: int -> float * float
+    default _.Shown _ = (0.0, 1.0)
+
     static member RoleOf(c: Coord, axis: int) =
         match box c with
         | :? ShapingCoord as s -> s.Role axis
@@ -99,6 +104,11 @@ type internal ShapingCoord() =
         match box c with
         | :? ShapingCoord as s -> s.AxisAt axis
         | _ -> None
+
+    static member ShownOf(c: Coord, axis: int) =
+        match box c with
+        | :? ShapingCoord as s -> s.Shown axis
+        | _ -> (0.0, 1.0)
 
 /// **A coord that zooms by changing its own view**, as a polar one does: a box dragged over it
 /// is shown as the region of its unit square that bounds the box, drawn in that coord's own
@@ -279,6 +289,8 @@ type internal PolarCoord(a0: float, a1: float, r0: float, gx: float * float, gy:
     // The angle round the rim, and the radius along the ray its turn starts at.
     override _.AxisAt axis = Some(if axis = 0 then 1.0 else 0.0)
 
+    override _.Shown axis = if axis = 0 then gx else gy
+
     interface Coord with
         member _.ToPanel p = toPanel p
 
@@ -349,6 +361,7 @@ type internal FlippedCoord(inner: Coord) =
     override _.Role axis = ShapingCoord.RoleOf(inner, 1 - axis)
     override _.Aspect = ShapingCoord.AspectOf inner
     override _.AxisAt axis = ShapingCoord.AxisAtOf(inner, 1 - axis)
+    override _.Shown axis = ShapingCoord.ShownOf(inner, 1 - axis)
 
     interface Coord with
         member _.ToPanel p = inner.ToPanel(swap p)
@@ -449,6 +462,31 @@ module Coord =
     /// What axis `axis` of the coord's unit square is, 0 for x and 1 for y: an angle, a radius,
     /// or neither, as every axis of a coord written outside Marey is.
     let internal roleOf (c: Coord) (axis: int) : AxisRole = ShapingCoord.RoleOf(c, axis)
+
+    /// **The turn a zoomed angle axis runs round**, when a zoom shows it past the end of that
+    /// turn or before its start: the angle domain `(from, till)` of the view the zoom was made
+    /// on, read back from `domain`, the zoomed axis's own, and the part of the view's turn it
+    /// shows. `None` for any other axis, and for an angle axis drawn within its turn.
+    let internal turnOf (c: Coord) (axis: int) (lo: float, hi: float) : (float * float) option =
+        match ShapingCoord.RoleOf(c, axis) with
+        | AxisRole.Angle _ ->
+            let g0, g1 = ShapingCoord.ShownOf(c, axis)
+
+            if not (g1 > g0 && hi > lo) || (g0 >= 0.0 && g1 <= 1.0) then
+                None
+            else
+                let whole = (hi - lo) / (g1 - g0)
+                let from = lo - g0 * whole
+                Some(from, from + whole)
+        | _ -> None
+
+    /// An angle written as the angle it is in the turn `(from, till)`: in `[from, till)`, so
+    /// the seam reads the turn's start.
+    let internal intoTurn (from: float, till: float) (v: float) : float =
+        let whole = till - from
+        let k = floor ((v - from) / whole + 1e-9)
+        let w = v - k * whole
+        if abs (w - from) <= 1e-9 * abs whole then from else w
 
     /// The plot's height over its width that draws the coord undistorted, or `None` for any.
     let internal aspectOf (c: Coord) : float option = ShapingCoord.AspectOf c

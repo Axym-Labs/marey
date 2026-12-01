@@ -159,6 +159,14 @@ and reported when missing; Marey does not require a version of them.
   `figure-markers`, `figure-bars` and `figure-contour-labels`; `figure-mesh`, `figure-hist2d`,
   `figure-tri`, `figure-stem`, `figure-events`, `figure-spans` and `figure-image-array`.
 
+### Fixed
+
+- **A box zoom across the seam of a polar panel's turn reads its angles in that turn.** Across
+  θ = 0 of a turn from 0 the rim read `7π/4`, `2π`, `9π/4`; it reads `7π/4`, `0`, `π/4`, ticked
+  on the turn's own angles on both sides of the seam, and the pointer reads the same. The turn is
+  the panel's own angle domain, so one from −π wraps at ±π. A narrower zoom keeps its 1-2-5 ticks,
+  written in the turn.
+
 ## [1.0.0] — 2026-11-23
 
 ### Added
