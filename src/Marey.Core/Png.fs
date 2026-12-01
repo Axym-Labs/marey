@@ -121,7 +121,7 @@ module internal Png =
 
         member _.Out = out
 
-    /// The fixed literal/length code of a symbol 0–287 (RFC 1951 §3.2.6).
+    /// The fixed literal/length code of a symbol 0–287, as RFC 1951 fixes them.
     let private literal (bits: BitWriter) (symbol: int) =
         if symbol < 144 then bits.Code (0x30 + symbol) 8
         elif symbol < 256 then bits.Code (0x190 + symbol - 144) 9
