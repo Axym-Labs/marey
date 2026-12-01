@@ -2490,6 +2490,12 @@ module Figure =
             let throughX, throughY = Coord.axisAt p.Coord 0, Coord.axisAt p.Coord 1
             let bottomThrough, leftThrough = if transposed then throughY, throughX else throughX, throughY
 
+            // A wedge, a polar panel turning less than a whole turn, stands each title by its
+            // own axis instead: the radius's beside its numbers, the angle's outside the rim at
+            // its middle (`Axes.titleThrough`). The bottom and left of a wedge's plot are often
+            // neither axis, and a title there was read as the other's.
+            let wedge = (throughX.IsSome || throughY.IsSome) && Axes.isWedge p.Coord
+
             // The axes by where they stand, bottom then left, each as config, spec and plan.
             let sides (xPlan: TickPlan) (yPlan: TickPlan) =
                 if transposed then
@@ -2807,13 +2813,13 @@ module Figure =
                       else marksOnly leftCfg
 
                     XTitleH =
-                      if bottomCfg.Visible && bottomCfg.ShowTitle then
+                      if bottomCfg.Visible && bottomCfg.ShowTitle && not (wedge && bottomThrough.IsSome) then
                           Axes.titleExtent m theme bottomSpec.Title
                       else
                           0.0<px>
 
                     YTitleW =
-                      if leftCfg.Visible && leftCfg.ShowTitle then
+                      if leftCfg.Visible && leftCfg.ShowTitle && not (wedge && leftThrough.IsSome) then
                           Axes.titleExtent m theme leftSpec.Title
                       else
                           0.0<px>
@@ -2868,9 +2874,11 @@ module Figure =
                 // left's under the titles.
                 let g =
                     let drawn (axis: int) (through: float option) (cfg: AxisConfig) (spec: AxisSpec) (plan: TickPlan) =
+                        let title = wedge && cfg.ShowTitle
+
                         match through with
-                        | Some at when cfg.Visible && cfg.ShowTickLabels ->
-                            Some(Axes.overhangThrough m theme p.Coord axis at probe spec plan)
+                        | Some at when cfg.Visible && (cfg.ShowTickLabels || title) ->
+                            Some(Axes.overhangThrough m theme p.Coord axis at probe spec plan cfg.ShowTickLabels title)
                         | _ -> None
 
                     match [ drawn 0 throughX p.XAxis xSpec xPlan; drawn 1 throughY p.YAxis ySpec yPlan ] |> List.choose id with
@@ -3152,7 +3160,18 @@ module Figure =
                     else
                         let compile =
                             match through with
-                            | Some(axis, at) -> Axes.compileThrough p.Coord axis at
+                            | Some(axis, at) ->
+                                let title =
+                                    if wedge && cfg.ShowTitle then
+                                        let size: Extent<px> =
+                                            { Width = Layout.pxX extent (plotNd.X1 - plotNd.X0)
+                                              Height = Layout.pxY extent (plotNd.Y1 - plotNd.Y0) }
+
+                                        Some(Axes.titleThrough m theme p.Coord axis at size spec tickPlan cfg.ShowTickLabels)
+                                    else
+                                        None
+
+                                Axes.compileThrough p.Coord axis at title
                             | None -> Axes.compile
 
                         // An axis drawn through the coord took its labels' room in the gutter
