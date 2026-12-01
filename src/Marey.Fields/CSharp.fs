@@ -26,6 +26,13 @@ type Grids =
     static member Vector(xs: seq<float>, ys: seq<float>, f: Func<float, float, struct (float * float)>) : VectorGrid<1, 1, 1, 1> =
         VectorGrid.sample xs ys (fun x y -> f.Invoke(x, y))
 
+#if !FABLE_COMPILER
+    /// A grid from an image's values, `a[row, col]`, over the extent `(x0, x1)` by `(y0, y1)`,
+    /// each pixel's centre half a pixel inside it.
+    static member OfPixels(origin: PixelOrigin, x0: float, x1: float, y0: float, y1: float, a: float[,]) : ScalarGrid<1, 1, 1> =
+        ScalarGrid.ofPixels origin (x0, x1) (y0, y1) a
+#endif
+
     static member Gradient(g: ScalarGrid<1, 1, 1>) : VectorGrid<1, 1, 1, 1> = Field.grad g
 
     static member Divergence(g: VectorGrid<1, 1, 1, 1>) : ScalarGrid<1, 1, 1> = Field.div g

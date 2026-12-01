@@ -1185,12 +1185,13 @@ module ``bars and tiles`` =
         Assert.Equal((2.85, 3.15), xDomain (Marey.Chart.Bar([| 3.0 |], [| 1.0 |])))
 
     /// A heatmap's tiles are drawn in the colour the colorbar gives their value, not the theme's
-    /// translucent area fill, under every theme and after a change of theme.
+    /// translucent area fill, under every theme and after a change of theme. Five points that
+    /// are not a lattice, so they are tiles: a lattice is a field heatmap.
     [<Fact>]
     let ``tiles and hexagons fill opaquely`` () =
-        let xs = [| 0.0; 1.0; 0.0; 1.0 |]
-        let ys = [| 0.0; 0.0; 1.0; 1.0 |]
-        let heat = Marey.Chart.Heatmap(xs, ys, [| 1.0; 2.0; 3.0; 4.0 |])
+        let xs = [| 0.0; 1.0; 0.0; 1.0; 0.5 |]
+        let ys = [| 0.0; 0.0; 1.0; 1.0; 0.5 |]
+        let heat = Marey.Chart.Heatmap(xs, ys, [| 1.0; 2.0; 3.0; 4.0; 2.5 |])
         let hex = Marey.Chart.Hexbin(Array.init 50 (fun i -> sin (float i)), Array.init 50 (fun i -> cos (float i * 1.3)))
 
         for fig in [ heat; hex; heat |> Chart.withTheme Theme.publication; hex |> Chart.withTheme Theme.tikz ] do

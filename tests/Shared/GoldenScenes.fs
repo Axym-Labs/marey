@@ -1537,6 +1537,118 @@ module Rasterized =
         Chart.render (fun e n -> SvgBackend.render e (SkiaBackend.rasterizeMarkedWith options e n)) surface figure
 #endif
 
+/// M11b's marks: a mesh over uneven depths, a 2-D histogram, a triangulation's bands and edges,
+/// stems, events, a schedule over a time axis and an image from an array. Every value is
+/// arithmetic (no `exp`, `sin` or `pow`), so .NET and Node compute the same bits.
+module GridsAndMarks =
+
+    open System
+
+    let surface: Extent<px> = { Width = 560.0<px>; Height = 340.0<px> }
+
+    /// The fractional part of `i · a`: a low-discrepancy sequence in [0, 1) from arithmetic.
+    let private frac (a: float) (i: int) =
+        let v = float i * a
+        v - floor v
+
+    let private golden = 0.6180339887498949
+    let private plastic = 0.7548776662466927
+
+    /// P2's CTD: uneven depths, thirty days, a thermocline that moves; cells between stated edges.
+    let mesh: Figure =
+        let days = Array.init 31 (fun i -> float i * 1.0<d>)
+        let depths = [| 0.0; 1.0; 2.0; 5.0; 10.0; 20.0; 50.0; 100.0; 200.0; 500.0 |] |> Array.map (fun z -> z * 1.0<m>)
+
+        let values =
+            [| for j in 0 .. depths.Length - 2 do
+                   for i in 0 .. days.Length - 2 do
+                       let z = (float depths.[j] + float depths.[j + 1]) / 2.0
+                       let shift = 40.0 + 10.0 * (float (i % 10) / 5.0 - 1.0)
+                       let u = (z - shift) / 12.0
+                       yield (277.0 + 14.0 / (1.0 + u * u)) * 1.0<K> |]
+
+        Chart.meshIn U.day U.metre U.kelvin days depths values
+        |> Chart.withYReversed
+        |> Chart.withXLabel "t"
+        |> Chart.withYLabel "z"
+        |> Chart.withColorLabel "T"
+        |> Chart.withTitle "A mesh over uneven depths"
+
+    /// 2 000 correlated points binned 24 × 24; the empty bins are not drawn.
+    let hist2d: Figure =
+        let x = Array.init 2000 (fun i -> (frac golden i + frac plastic (3 * i) - 1.0) * 1.0<V>)
+        let y = Array.init 2000 (fun i -> (0.6 * float x.[i] + 0.5 * (frac plastic i - 0.5)) * 1.0<A>)
+
+        Chart.hist2dWithIn U.volt U.ampere (24, 24) x y
+        |> Chart.withTitle "A 2-D histogram"
+
+    /// Forty probes on a plate, their Delaunay triangulation, bands of a peaked field, the edges
+    /// over them.
+    let tri: Figure =
+        let px = Array.init 40 (fun i -> frac golden (i + 1) * 0.2<m>)
+        let py = Array.init 40 (fun i -> frac plastic (i + 1) * 0.1<m>)
+
+        let t =
+            Array.map2
+                (fun (x: float<m>) (y: float<m>) ->
+                    let dx, dy = (float x - 0.07) / 0.04, (float y - 0.05) / 0.03
+                    (300.0 + 40.0 / (1.0 + dx * dx + dy * dy)) * 1.0<K>)
+                px
+                py
+
+        let mesh = TriMesh.delaunay px py
+
+        Field.tribandsWith Palette.viridis [ 300.0<K>; 305.0<K>; 310.0<K>; 315.0<K>; 320.0<K>; 330.0<K>; 340.0<K> ] U.metre U.metre U.kelvin mesh t
+        |> Chart.withColorLabel "T"
+        |> Chart.overlay (Field.triplot U.metre U.metre mesh)
+        |> Chart.withEqualAspect
+        |> Chart.withTitle "Bands on a triangulation"
+
+    /// An impulse response: stems from zero, one legend entry.
+    let stem: Figure =
+        let k = Array.init 25 (fun i -> float i * 1.0<s>)
+        let signs = [| 1.0; 0.6; -0.2; -0.7; -0.5; 0.1; 0.5; 0.4 |]
+        let mutable decay = 1.0
+
+        let h =
+            Array.init 25 (fun i ->
+                let v = decay * signs.[i % signs.Length]
+                decay <- decay * 0.85
+                v * 1.0<V>)
+
+        Chart.stemIn U.second U.volt k h
+        |> Chart.withName "h"
+        |> Chart.withTitle "Stems"
+
+    /// Six spike trains in their rows.
+    let events: Figure =
+        let rows =
+            [ for r in 1..6 ->
+                  sprintf "unit %d" r, Seq.init (10 + 3 * r) (fun i -> frac golden (37 * r + i) * 2.0<s>) ]
+
+        Chart.Category.eventsIn U.second rows |> Chart.withTitle "Events in rows"
+
+    /// An instrument schedule over a UTC morning.
+    let spans: Figure =
+        let at (h: float) = Time.ofDate (DateTime(2026, 3, 29, 8, 0, 0, DateTimeKind.Utc)) + h * 3600.0<s>
+
+        Chart.Category.spansIn
+            U.second
+            [ "laser", [ at 0.0, at 2.0; at 3.0, at 4.5 ]
+              "camera", [ at 1.0, at 5.0; at 6.0, at 7.0 ]
+              "shutter", [ at 0.5, at 1.0; at 2.0, at 7.0 ] ]
+        |> Chart.withXTime TimeZone.utc
+        |> Chart.withTitle "A schedule"
+
+    /// An 8 × 6 array, row 0 at the top, as an image over 0–4 by 0–3 m.
+    let imageArray: Figure =
+        let rows = [ for r in 0..5 -> [ for c in 0..7 -> float (r * 8 + c) * 1.0<K> ] |> Seq.ofList ]
+        let g = ScalarGrid.ofPixelRows PixelOrigin.Upper (0.0<m>, 4.0<m>) (0.0<m>, 3.0<m>) rows
+
+        Field.heatmapWith Palette.viridis false U.metre U.metre U.kelvin g
+        |> Chart.withColorLabel "T"
+        |> Chart.withTitle "An image from an array"
+
 /// Every SVG baseline, by file name without the extension, and how to render it.
 /// Every golden's scene, the figures compiled against a measurer: what a backend other than SVG
 /// draws (the GPU's gate 6, the canvas's gate 13).
@@ -1582,7 +1694,14 @@ let scenesWith (m: ITextMeasurer) : (string * Extent<px> * Node) list =
         fig "figure-time-sub-second" Time.surface Time.subSecondFigure
         fig "figure-logit" Time.surface Time.logitFigure
         fig "figure-asinh" Time.asinhSurface Time.asinhFigure
-        fig "figure-rasterized" Rasterized.surface Rasterized.figure ]
+        fig "figure-rasterized" Rasterized.surface Rasterized.figure
+        fig "figure-mesh" GridsAndMarks.surface GridsAndMarks.mesh
+        fig "figure-hist2d" GridsAndMarks.surface GridsAndMarks.hist2d
+        fig "figure-tri" GridsAndMarks.surface GridsAndMarks.tri
+        fig "figure-stem" GridsAndMarks.surface GridsAndMarks.stem
+        fig "figure-events" GridsAndMarks.surface GridsAndMarks.events
+        fig "figure-spans" GridsAndMarks.surface GridsAndMarks.spans
+        fig "figure-image-array" GridsAndMarks.surface GridsAndMarks.imageArray ]
 
 let svg: (string * (unit -> string)) list =
     let wide = Chart.size 480.0 300.0
@@ -1625,7 +1744,14 @@ let svg: (string * (unit -> string)) list =
         "figure-time-years", figureAt Time.yearsSurface Time.yearsFigure
         "figure-time-sub-second", figureAt Time.surface Time.subSecondFigure
         "figure-logit", figureAt Time.surface Time.logitFigure
-        "figure-asinh", figureAt Time.asinhSurface Time.asinhFigure ]
+        "figure-asinh", figureAt Time.asinhSurface Time.asinhFigure
+        "figure-mesh", figureAt GridsAndMarks.surface GridsAndMarks.mesh
+        "figure-hist2d", figureAt GridsAndMarks.surface GridsAndMarks.hist2d
+        "figure-tri", figureAt GridsAndMarks.surface GridsAndMarks.tri
+        "figure-stem", figureAt GridsAndMarks.surface GridsAndMarks.stem
+        "figure-events", figureAt GridsAndMarks.surface GridsAndMarks.events
+        "figure-spans", figureAt GridsAndMarks.surface GridsAndMarks.spans
+        "figure-image-array", figureAt GridsAndMarks.surface GridsAndMarks.imageArray ]
 #if !FABLE_COMPILER
     @ [ "figure-rasterized", Rasterized.svg ]
 #endif

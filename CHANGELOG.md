@@ -111,12 +111,33 @@ and reported when missing; Marey does not require a version of them.
 - **Bars beyond one series.** `Chart.Category.barsBy` (grouped, with `addErrorbarsBy`),
   `Chart.Category.stackedBy`, `Chart.stackArea`, `Chart.horizontal` and `addBarLabels`. `Geom`
   gains `GeomBarOn`, bars each on a baseline of its own.
+- **Meshes.** `Chart.meshIn`/`mesh` and `Field.mesh` (matplotlib's `pcolormesh`): a cell between
+  stated edges per value, the three counts checked, a NaN cell not drawn; on any axis kind.
+- **2-D histograms.** `Chart.hist2dIn`/`hist2d` and `hist2dWith` over `Stat.bin2d`,
+  `bin2dWith` and `bin2dEdges` (the last bin closed at its upper edge), an empty bin NaN and so not
+  drawn; `Stat.withMinCount` blanks bins below a count; `Chart.withDensity` colours by density in
+  `1/(x·y)`.
+- **Triangulations.** `TriMesh.delaunay` (exact predicates, the same triangles under .NET and Node,
+  a cocircular tie broken by node order), `ofTriangles`, `withoutLongerThan`, `edges` and
+  `interpolate`; `Field.tricontours`/`tricontoursAt`, `tribands`/`tribandsWith`,
+  `tripcolor`/`tripcolorWith` (flat or smooth) and `triplot`, through `Geom.GeomTri` (new).
+- **Images from arrays.** `ScalarGrid.ofPixels` (`a.[row, col]`, `PixelOrigin.Upper` or `Lower`, pixel
+  centres half a pixel inside the extent) and `Image.ofRgb`, on .NET; `ScalarGrid.ofPixelRows`
+  everywhere, Fable included.
+- **Stems, events and spans.** `Chart.stemIn`/`stem`, `addStem` and `withStemBaseline` through
+  `Geom.GeomStem` (new): one layer, one legend entry. `Chart.Category.eventsIn`/`events` and
+  `spansIn`/`spans`: ticks and bars in rows named by their keys, over a time axis a schedule.
 - **Contour labels.** `Field.withContourLabels` writes each level on its line in the level's unit
   (`5 mm`), the line cut under the label; `withContourLabelFormat` writes the numbers another way.
 - All of it in both F# modes and from C#.
 
 ### Changed
 
+- **A field heatmap on a grid uneven on its axis is drawn as cells** whose edges lie midway between
+  the nodes, and its axis ends at the outer nodes; it was resampled to an even grid, which moved
+  rows off the depths they stand for. **`Chart.heatmap` over a full lattice is a field heatmap**,
+  one raster when even, where it drew a tile per point at the median pitch: `figure-heatmap` moves
+  (the same picture).
 - **An image Marey encodes is compressed:** a raster in SVG, a TikZ sidecar `.png`. The encoder
   stored its pixels; it now filters each row and deflates them, still in F# and byte for byte the
   same under Fable. A 300 dpi rasterised layer's SVG is about 1/70 of what it was (8.7 MB to
@@ -135,7 +156,8 @@ and reported when missing; Marey does not require a version of them.
 - **The wire format is version 2** for a scene that uses one of the new marker shapes. A scene
   without them is still written as version 1, byte for byte, and both versions are read.
 - New baselines: `figure-color-norms`, `figure-color-centre`, `figure-color-bins`,
-  `figure-markers`, `figure-bars` and `figure-contour-labels`.
+  `figure-markers`, `figure-bars` and `figure-contour-labels`; `figure-mesh`, `figure-hist2d`,
+  `figure-tri`, `figure-stem`, `figure-events`, `figure-spans` and `figure-image-array`.
 
 ## [1.0.0] — 2026-11-23
 

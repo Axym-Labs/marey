@@ -1,0 +1,3076 @@
+canvas.width = 1120
+canvas.height = 680
+setTransform 2 0 0 2 0 0
+clearRect 0 0 560 340
+fillStyle = rgba(255,255,255,1)
+fillRect 0 0 560 340
+beginPath
+moveTo 0 340
+lineTo 560 340
+lineTo 560 0
+lineTo 0 0
+closePath
+fillStyle = rgba(255,255,255,1)
+fill nonzero
+save
+font = 600 17.333px "Inter", "-apple-system", "BlinkMacSystemFont", "Segoe UI", "Roboto", "Helvetica Neue", "Arial", sans-serif
+fillStyle = rgba(20,24,31,1)
+fillText 215.514 26.445 "A 2-D histogram"
+restore
+beginPath
+moveTo 64.345 243.596
+lineTo 449.985 243.596
+moveTo 64.345 179.351
+lineTo 449.985 179.351
+moveTo 64.345 115.107
+lineTo 449.985 115.107
+strokeStyle = rgba(231,233,237,1)
+lineWidth = 1
+miterLimit = 4
+lineCap = butt
+lineJoin = miter
+setLineDash []
+lineDashOffset = 0
+stroke
+save
+beginPath
+moveTo 64.345 288.567
+lineTo 449.985 288.567
+lineTo 449.985 72.583
+lineTo 64.345 72.583
+closePath
+clip nonzero
+beginPath
+moveTo 144.687 243.57
+lineTo 160.755 243.57
+lineTo 160.755 234.571
+lineTo 144.687 234.571
+closePath
+moveTo 369.643 162.576
+lineTo 385.711 162.576
+lineTo 385.711 153.577
+lineTo 369.643 153.577
+closePath
+moveTo 257.165 144.578
+lineTo 273.233 144.578
+lineTo 273.233 135.578
+lineTo 257.165 135.578
+closePath
+moveTo 401.78 144.578
+lineTo 417.848 144.578
+lineTo 417.848 135.578
+lineTo 401.78 135.578
+closePath
+moveTo 385.711 135.578
+lineTo 401.78 135.578
+lineTo 401.78 126.579
+lineTo 385.711 126.579
+closePath
+moveTo 433.916 117.58
+lineTo 449.985 117.58
+lineTo 449.985 108.581
+lineTo 433.916 108.581
+closePath
+moveTo 369.643 99.581
+lineTo 385.711 99.581
+lineTo 385.711 90.582
+lineTo 369.643 90.582
+closePath
+fillStyle = rgba(68,2,85,1)
+fill nonzero
+strokeStyle = rgba(68,2,85,1)
+lineWidth = 1
+miterLimit = 4
+lineCap = round
+lineJoin = round
+setLineDash []
+lineDashOffset = 0
+stroke
+beginPath
+moveTo 64.345 288.567
+lineTo 80.414 288.567
+lineTo 80.414 279.567
+lineTo 64.345 279.567
+closePath
+moveTo 128.619 252.569
+lineTo 144.687 252.569
+lineTo 144.687 243.57
+lineTo 128.619 243.57
+closePath
+moveTo 112.55 216.572
+lineTo 128.619 216.572
+lineTo 128.619 207.573
+lineTo 112.55 207.573
+closePath
+moveTo 257.165 216.572
+lineTo 273.233 216.572
+lineTo 273.233 207.573
+lineTo 257.165 207.573
+closePath
+moveTo 369.643 117.58
+lineTo 385.711 117.58
+lineTo 385.711 108.581
+lineTo 369.643 108.581
+closePath
+moveTo 401.78 108.581
+lineTo 417.848 108.581
+lineTo 417.848 99.581
+lineTo 401.78 99.581
+closePath
+moveTo 433.916 108.581
+lineTo 449.985 108.581
+lineTo 449.985 99.581
+lineTo 433.916 99.581
+closePath
+moveTo 417.848 81.583
+lineTo 433.916 81.583
+lineTo 433.916 72.583
+lineTo 417.848 72.583
+closePath
+fillStyle = rgba(70,15,95,1)
+fill nonzero
+strokeStyle = rgba(70,15,95,1)
+lineWidth = 1
+miterLimit = 4
+lineCap = round
+lineJoin = round
+setLineDash []
+lineDashOffset = 0
+stroke
+beginPath
+moveTo 80.414 243.57
+lineTo 96.482 243.57
+lineTo 96.482 234.571
+lineTo 80.414 234.571
+closePath
+moveTo 80.414 234.571
+lineTo 96.482 234.571
+lineTo 96.482 225.572
+lineTo 80.414 225.572
+closePath
+moveTo 96.482 225.572
+lineTo 112.55 225.572
+lineTo 112.55 216.572
+lineTo 96.482 216.572
+closePath
+moveTo 321.438 162.576
+lineTo 337.507 162.576
+lineTo 337.507 153.577
+lineTo 321.438 153.577
+closePath
+moveTo 385.711 153.577
+lineTo 401.78 153.577
+lineTo 401.78 144.578
+lineTo 385.711 144.578
+closePath
+moveTo 353.575 108.581
+lineTo 369.643 108.581
+lineTo 369.643 99.581
+lineTo 353.575 99.581
+closePath
+moveTo 385.711 108.581
+lineTo 401.78 108.581
+lineTo 401.78 99.581
+lineTo 385.711 99.581
+closePath
+fillStyle = rgba(71,28,106,1)
+fill nonzero
+strokeStyle = rgba(71,28,106,1)
+lineWidth = 1
+miterLimit = 4
+lineCap = round
+lineJoin = round
+setLineDash []
+lineDashOffset = 0
+stroke
+beginPath
+moveTo 96.482 279.567
+lineTo 112.55 279.567
+lineTo 112.55 270.568
+lineTo 96.482 270.568
+closePath
+moveTo 112.55 252.569
+lineTo 128.619 252.569
+lineTo 128.619 243.57
+lineTo 112.55 243.57
+closePath
+moveTo 208.96 234.571
+lineTo 225.028 234.571
+lineTo 225.028 225.572
+lineTo 208.96 225.572
+closePath
+moveTo 241.097 153.577
+lineTo 257.165 153.577
+lineTo 257.165 144.578
+lineTo 241.097 144.578
+closePath
+moveTo 369.643 144.578
+lineTo 385.711 144.578
+lineTo 385.711 135.578
+lineTo 369.643 135.578
+closePath
+moveTo 337.507 135.578
+lineTo 353.575 135.578
+lineTo 353.575 126.579
+lineTo 337.507 126.579
+closePath
+moveTo 305.37 126.579
+lineTo 321.438 126.579
+lineTo 321.438 117.58
+lineTo 305.37 117.58
+closePath
+moveTo 353.575 126.579
+lineTo 369.643 126.579
+lineTo 369.643 117.58
+lineTo 353.575 117.58
+closePath
+moveTo 433.916 99.581
+lineTo 449.985 99.581
+lineTo 449.985 90.582
+lineTo 433.916 90.582
+closePath
+fillStyle = rgba(72,38,117,1)
+fill nonzero
+strokeStyle = rgba(72,38,117,1)
+lineWidth = 1
+miterLimit = 4
+lineCap = round
+lineJoin = round
+setLineDash []
+lineDashOffset = 0
+stroke
+beginPath
+moveTo 112.55 261.569
+lineTo 128.619 261.569
+lineTo 128.619 252.569
+lineTo 112.55 252.569
+closePath
+moveTo 192.892 243.57
+lineTo 208.96 243.57
+lineTo 208.96 234.571
+lineTo 192.892 234.571
+closePath
+moveTo 128.619 225.572
+lineTo 144.687 225.572
+lineTo 144.687 216.572
+lineTo 128.619 216.572
+closePath
+moveTo 273.233 207.573
+lineTo 289.302 207.573
+lineTo 289.302 198.574
+lineTo 273.233 198.574
+closePath
+moveTo 417.848 135.578
+lineTo 433.916 135.578
+lineTo 433.916 126.579
+lineTo 417.848 126.579
+closePath
+moveTo 417.848 126.579
+lineTo 433.916 126.579
+lineTo 433.916 117.58
+lineTo 417.848 117.58
+closePath
+moveTo 433.916 126.579
+lineTo 449.985 126.579
+lineTo 449.985 117.58
+lineTo 433.916 117.58
+closePath
+moveTo 385.711 117.58
+lineTo 401.78 117.58
+lineTo 401.78 108.581
+lineTo 385.711 108.581
+closePath
+fillStyle = rgba(71,49,124,1)
+fill nonzero
+strokeStyle = rgba(71,49,124,1)
+lineWidth = 1
+miterLimit = 4
+lineCap = round
+lineJoin = round
+setLineDash []
+lineDashOffset = 0
+stroke
+beginPath
+moveTo 96.482 270.568
+lineTo 112.55 270.568
+lineTo 112.55 261.569
+lineTo 96.482 261.569
+closePath
+moveTo 144.687 261.569
+lineTo 160.755 261.569
+lineTo 160.755 252.569
+lineTo 144.687 252.569
+closePath
+moveTo 160.755 216.572
+lineTo 176.823 216.572
+lineTo 176.823 207.573
+lineTo 160.755 207.573
+closePath
+moveTo 192.892 198.574
+lineTo 208.96 198.574
+lineTo 208.96 189.574
+lineTo 192.892 189.574
+closePath
+moveTo 225.028 162.576
+lineTo 241.097 162.576
+lineTo 241.097 153.577
+lineTo 225.028 153.577
+closePath
+moveTo 337.507 153.577
+lineTo 353.575 153.577
+lineTo 353.575 144.578
+lineTo 337.507 144.578
+closePath
+moveTo 353.575 153.577
+lineTo 369.643 153.577
+lineTo 369.643 144.578
+lineTo 353.575 144.578
+closePath
+moveTo 369.643 135.578
+lineTo 385.711 135.578
+lineTo 385.711 126.579
+lineTo 369.643 126.579
+closePath
+moveTo 401.78 90.582
+lineTo 417.848 90.582
+lineTo 417.848 81.583
+lineTo 401.78 81.583
+closePath
+moveTo 433.916 81.583
+lineTo 449.985 81.583
+lineTo 449.985 72.583
+lineTo 433.916 72.583
+closePath
+fillStyle = rgba(68,60,130,1)
+fill nonzero
+strokeStyle = rgba(68,60,130,1)
+lineWidth = 1
+miterLimit = 4
+lineCap = round
+lineJoin = round
+setLineDash []
+lineDashOffset = 0
+stroke
+beginPath
+moveTo 80.414 279.567
+lineTo 96.482 279.567
+lineTo 96.482 270.568
+lineTo 80.414 270.568
+closePath
+moveTo 128.619 234.571
+lineTo 144.687 234.571
+lineTo 144.687 225.572
+lineTo 128.619 225.572
+closePath
+moveTo 176.823 207.573
+lineTo 192.892 207.573
+lineTo 192.892 198.574
+lineTo 176.823 198.574
+closePath
+moveTo 321.438 144.578
+lineTo 337.507 144.578
+lineTo 337.507 135.578
+lineTo 321.438 135.578
+closePath
+moveTo 289.302 135.578
+lineTo 305.37 135.578
+lineTo 305.37 126.579
+lineTo 289.302 126.579
+closePath
+moveTo 417.848 108.581
+lineTo 433.916 108.581
+lineTo 433.916 99.581
+lineTo 417.848 99.581
+closePath
+moveTo 401.78 99.581
+lineTo 417.848 99.581
+lineTo 417.848 90.582
+lineTo 401.78 90.582
+closePath
+fillStyle = rgba(64,69,134,1)
+fill nonzero
+strokeStyle = rgba(64,69,134,1)
+lineWidth = 1
+miterLimit = 4
+lineCap = round
+lineJoin = round
+setLineDash []
+lineDashOffset = 0
+stroke
+beginPath
+moveTo 80.414 261.569
+lineTo 96.482 261.569
+lineTo 96.482 252.569
+lineTo 80.414 252.569
+closePath
+moveTo 176.823 225.572
+lineTo 192.892 225.572
+lineTo 192.892 216.572
+lineTo 176.823 216.572
+closePath
+moveTo 305.37 189.574
+lineTo 321.438 189.574
+lineTo 321.438 180.575
+lineTo 305.37 180.575
+closePath
+moveTo 417.848 90.582
+lineTo 433.916 90.582
+lineTo 433.916 81.583
+lineTo 417.848 81.583
+closePath
+fillStyle = rgba(61,79,138,1)
+fill nonzero
+strokeStyle = rgba(61,79,138,1)
+lineWidth = 1
+miterLimit = 4
+lineCap = round
+lineJoin = round
+setLineDash []
+lineDashOffset = 0
+stroke
+beginPath
+moveTo 160.755 234.571
+lineTo 176.823 234.571
+lineTo 176.823 225.572
+lineTo 160.755 225.572
+closePath
+moveTo 144.687 216.572
+lineTo 160.755 216.572
+lineTo 160.755 207.573
+lineTo 144.687 207.573
+closePath
+moveTo 176.823 189.574
+lineTo 192.892 189.574
+lineTo 192.892 180.575
+lineTo 176.823 180.575
+closePath
+moveTo 192.892 180.575
+lineTo 208.96 180.575
+lineTo 208.96 171.576
+lineTo 192.892 171.576
+closePath
+fillStyle = rgba(57,89,140,1)
+fill nonzero
+strokeStyle = rgba(57,89,140,1)
+lineWidth = 1
+miterLimit = 4
+lineCap = round
+lineJoin = round
+setLineDash []
+lineDashOffset = 0
+stroke
+beginPath
+moveTo 112.55 243.57
+lineTo 128.619 243.57
+lineTo 128.619 234.571
+lineTo 112.55 234.571
+closePath
+moveTo 144.687 225.572
+lineTo 160.755 225.572
+lineTo 160.755 216.572
+lineTo 144.687 216.572
+closePath
+moveTo 225.028 225.572
+lineTo 241.097 225.572
+lineTo 241.097 216.572
+lineTo 225.028 216.572
+closePath
+moveTo 208.96 171.576
+lineTo 225.028 171.576
+lineTo 225.028 162.576
+lineTo 208.96 162.576
+closePath
+moveTo 289.302 153.577
+lineTo 305.37 153.577
+lineTo 305.37 144.578
+lineTo 289.302 144.578
+closePath
+moveTo 401.78 135.578
+lineTo 417.848 135.578
+lineTo 417.848 126.579
+lineTo 401.78 126.579
+closePath
+fillStyle = rgba(53,98,141,1)
+fill nonzero
+strokeStyle = rgba(53,98,141,1)
+lineWidth = 1
+miterLimit = 4
+lineCap = round
+lineJoin = round
+setLineDash []
+lineDashOffset = 0
+stroke
+beginPath
+moveTo 96.482 252.569
+lineTo 112.55 252.569
+lineTo 112.55 243.57
+lineTo 96.482 243.57
+closePath
+moveTo 96.482 234.571
+lineTo 112.55 234.571
+lineTo 112.55 225.572
+lineTo 96.482 225.572
+closePath
+moveTo 192.892 216.572
+lineTo 208.96 216.572
+lineTo 208.96 207.573
+lineTo 192.892 207.573
+closePath
+moveTo 321.438 180.575
+lineTo 337.507 180.575
+lineTo 337.507 171.576
+lineTo 321.438 171.576
+closePath
+moveTo 305.37 171.576
+lineTo 321.438 171.576
+lineTo 321.438 162.576
+lineTo 305.37 162.576
+closePath
+moveTo 353.575 144.578
+lineTo 369.643 144.578
+lineTo 369.643 135.578
+lineTo 353.575 135.578
+closePath
+moveTo 385.711 126.579
+lineTo 401.78 126.579
+lineTo 401.78 117.58
+lineTo 385.711 117.58
+closePath
+moveTo 337.507 117.58
+lineTo 353.575 117.58
+lineTo 353.575 108.581
+lineTo 337.507 108.581
+closePath
+fillStyle = rgba(48,107,142,1)
+fill nonzero
+strokeStyle = rgba(48,107,142,1)
+lineWidth = 1
+miterLimit = 4
+lineCap = round
+lineJoin = round
+setLineDash []
+lineDashOffset = 0
+stroke
+beginPath
+moveTo 112.55 270.568
+lineTo 128.619 270.568
+lineTo 128.619 261.569
+lineTo 112.55 261.569
+closePath
+moveTo 176.823 243.57
+lineTo 192.892 243.57
+lineTo 192.892 234.571
+lineTo 176.823 234.571
+closePath
+moveTo 128.619 216.572
+lineTo 144.687 216.572
+lineTo 144.687 207.573
+lineTo 128.619 207.573
+closePath
+moveTo 289.302 198.574
+lineTo 305.37 198.574
+lineTo 305.37 189.574
+lineTo 289.302 189.574
+closePath
+moveTo 208.96 189.574
+lineTo 225.028 189.574
+lineTo 225.028 180.575
+lineTo 208.96 180.575
+closePath
+moveTo 385.711 99.581
+lineTo 401.78 99.581
+lineTo 401.78 90.582
+lineTo 385.711 90.582
+closePath
+fillStyle = rgba(45,115,142,1)
+fill nonzero
+strokeStyle = rgba(45,115,142,1)
+lineWidth = 1
+miterLimit = 4
+lineCap = round
+lineJoin = round
+setLineDash []
+lineDashOffset = 0
+stroke
+beginPath
+moveTo 112.55 225.572
+lineTo 128.619 225.572
+lineTo 128.619 216.572
+lineTo 112.55 216.572
+closePath
+moveTo 160.755 207.573
+lineTo 176.823 207.573
+lineTo 176.823 198.574
+lineTo 160.755 198.574
+closePath
+moveTo 225.028 207.573
+lineTo 241.097 207.573
+lineTo 241.097 198.574
+lineTo 225.028 198.574
+closePath
+moveTo 369.643 126.579
+lineTo 385.711 126.579
+lineTo 385.711 117.58
+lineTo 369.643 117.58
+closePath
+fillStyle = rgba(42,122,142,1)
+fill nonzero
+strokeStyle = rgba(42,122,142,1)
+lineWidth = 1
+miterLimit = 4
+lineCap = round
+lineJoin = round
+setLineDash []
+lineDashOffset = 0
+stroke
+beginPath
+moveTo 160.755 252.569
+lineTo 176.823 252.569
+lineTo 176.823 243.57
+lineTo 160.755 243.57
+closePath
+moveTo 192.892 225.572
+lineTo 208.96 225.572
+lineTo 208.96 216.572
+lineTo 192.892 216.572
+closePath
+moveTo 369.643 153.577
+lineTo 385.711 153.577
+lineTo 385.711 144.578
+lineTo 369.643 144.578
+closePath
+moveTo 337.507 126.579
+lineTo 353.575 126.579
+lineTo 353.575 117.58
+lineTo 337.507 117.58
+closePath
+moveTo 401.78 117.58
+lineTo 417.848 117.58
+lineTo 417.848 108.581
+lineTo 401.78 108.581
+closePath
+fillStyle = rgba(38,131,142,1)
+fill nonzero
+strokeStyle = rgba(38,131,142,1)
+lineWidth = 1
+miterLimit = 4
+lineCap = round
+lineJoin = round
+setLineDash []
+lineDashOffset = 0
+stroke
+beginPath
+moveTo 144.687 234.571
+lineTo 160.755 234.571
+lineTo 160.755 225.572
+lineTo 144.687 225.572
+closePath
+moveTo 208.96 216.572
+lineTo 225.028 216.572
+lineTo 225.028 207.573
+lineTo 208.96 207.573
+closePath
+moveTo 273.233 180.575
+lineTo 289.302 180.575
+lineTo 289.302 171.576
+lineTo 273.233 171.576
+closePath
+moveTo 289.302 171.576
+lineTo 305.37 171.576
+lineTo 305.37 162.576
+lineTo 289.302 162.576
+closePath
+moveTo 337.507 162.576
+lineTo 353.575 162.576
+lineTo 353.575 153.577
+lineTo 337.507 153.577
+closePath
+moveTo 273.233 144.578
+lineTo 289.302 144.578
+lineTo 289.302 135.578
+lineTo 273.233 135.578
+closePath
+moveTo 321.438 126.579
+lineTo 337.507 126.579
+lineTo 337.507 117.58
+lineTo 321.438 117.58
+closePath
+fillStyle = rgba(36,140,141,1)
+fill nonzero
+strokeStyle = rgba(36,140,141,1)
+lineWidth = 1
+miterLimit = 4
+lineCap = round
+lineJoin = round
+setLineDash []
+lineDashOffset = 0
+stroke
+beginPath
+moveTo 128.619 243.57
+lineTo 144.687 243.57
+lineTo 144.687 234.571
+lineTo 128.619 234.571
+closePath
+moveTo 160.755 198.574
+lineTo 176.823 198.574
+lineTo 176.823 189.574
+lineTo 160.755 189.574
+closePath
+moveTo 257.165 162.576
+lineTo 273.233 162.576
+lineTo 273.233 153.577
+lineTo 257.165 153.577
+closePath
+moveTo 305.37 153.577
+lineTo 321.438 153.577
+lineTo 321.438 144.578
+lineTo 305.37 144.578
+closePath
+moveTo 305.37 144.578
+lineTo 321.438 144.578
+lineTo 321.438 135.578
+lineTo 305.37 135.578
+closePath
+moveTo 337.507 144.578
+lineTo 353.575 144.578
+lineTo 353.575 135.578
+lineTo 337.507 135.578
+closePath
+moveTo 385.711 144.578
+lineTo 401.78 144.578
+lineTo 401.78 135.578
+lineTo 385.711 135.578
+closePath
+moveTo 305.37 135.578
+lineTo 321.438 135.578
+lineTo 321.438 126.579
+lineTo 305.37 126.579
+closePath
+moveTo 353.575 117.58
+lineTo 369.643 117.58
+lineTo 369.643 108.581
+lineTo 353.575 108.581
+closePath
+fillStyle = rgba(34,148,139,1)
+fill nonzero
+strokeStyle = rgba(34,148,139,1)
+lineWidth = 1
+miterLimit = 4
+lineCap = round
+lineJoin = round
+setLineDash []
+lineDashOffset = 0
+stroke
+beginPath
+moveTo 160.755 243.57
+lineTo 176.823 243.57
+lineTo 176.823 234.571
+lineTo 160.755 234.571
+closePath
+moveTo 208.96 198.574
+lineTo 225.028 198.574
+lineTo 225.028 189.574
+lineTo 208.96 189.574
+closePath
+moveTo 273.233 198.574
+lineTo 289.302 198.574
+lineTo 289.302 189.574
+lineTo 273.233 189.574
+closePath
+moveTo 208.96 180.575
+lineTo 225.028 180.575
+lineTo 225.028 171.576
+lineTo 208.96 171.576
+closePath
+moveTo 337.507 171.576
+lineTo 353.575 171.576
+lineTo 353.575 162.576
+lineTo 337.507 162.576
+closePath
+moveTo 353.575 135.578
+lineTo 369.643 135.578
+lineTo 369.643 126.579
+lineTo 353.575 126.579
+closePath
+fillStyle = rgba(31,157,137,1)
+fill nonzero
+strokeStyle = rgba(31,157,137,1)
+lineWidth = 1
+miterLimit = 4
+lineCap = round
+lineJoin = round
+setLineDash []
+lineDashOffset = 0
+stroke
+beginPath
+moveTo 128.619 261.569
+lineTo 144.687 261.569
+lineTo 144.687 252.569
+lineTo 128.619 252.569
+closePath
+moveTo 144.687 252.569
+lineTo 160.755 252.569
+lineTo 160.755 243.57
+lineTo 144.687 243.57
+closePath
+moveTo 176.823 234.571
+lineTo 192.892 234.571
+lineTo 192.892 225.572
+lineTo 176.823 225.572
+closePath
+moveTo 241.097 198.574
+lineTo 257.165 198.574
+lineTo 257.165 189.574
+lineTo 241.097 189.574
+closePath
+moveTo 225.028 189.574
+lineTo 241.097 189.574
+lineTo 241.097 180.575
+lineTo 225.028 180.575
+closePath
+moveTo 241.097 189.574
+lineTo 257.165 189.574
+lineTo 257.165 180.575
+lineTo 241.097 180.575
+closePath
+moveTo 241.097 180.575
+lineTo 257.165 180.575
+lineTo 257.165 171.576
+lineTo 241.097 171.576
+closePath
+moveTo 289.302 180.575
+lineTo 305.37 180.575
+lineTo 305.37 171.576
+lineTo 289.302 171.576
+closePath
+moveTo 225.028 171.576
+lineTo 241.097 171.576
+lineTo 241.097 162.576
+lineTo 225.028 162.576
+closePath
+moveTo 289.302 162.576
+lineTo 305.37 162.576
+lineTo 305.37 153.577
+lineTo 289.302 153.577
+closePath
+moveTo 353.575 162.576
+lineTo 369.643 162.576
+lineTo 369.643 153.577
+lineTo 353.575 153.577
+closePath
+fillStyle = rgba(38,165,133,1)
+fill nonzero
+strokeStyle = rgba(38,165,133,1)
+lineWidth = 1
+miterLimit = 4
+lineCap = round
+lineJoin = round
+setLineDash []
+lineDashOffset = 0
+stroke
+beginPath
+moveTo 160.755 225.572
+lineTo 176.823 225.572
+lineTo 176.823 216.572
+lineTo 160.755 216.572
+closePath
+moveTo 273.233 189.574
+lineTo 289.302 189.574
+lineTo 289.302 180.575
+lineTo 273.233 180.575
+closePath
+moveTo 321.438 171.576
+lineTo 337.507 171.576
+lineTo 337.507 162.576
+lineTo 321.438 162.576
+closePath
+moveTo 273.233 162.576
+lineTo 289.302 162.576
+lineTo 289.302 153.577
+lineTo 273.233 153.577
+closePath
+fillStyle = rgba(44,172,129,1)
+fill nonzero
+strokeStyle = rgba(44,172,129,1)
+lineWidth = 1
+miterLimit = 4
+lineCap = round
+lineJoin = round
+setLineDash []
+lineDashOffset = 0
+stroke
+beginPath
+moveTo 192.892 234.571
+lineTo 208.96 234.571
+lineTo 208.96 225.572
+lineTo 192.892 225.572
+closePath
+moveTo 257.165 153.577
+lineTo 273.233 153.577
+lineTo 273.233 144.578
+lineTo 257.165 144.578
+closePath
+fillStyle = rgba(51,180,123,1)
+fill nonzero
+strokeStyle = rgba(51,180,123,1)
+lineWidth = 1
+miterLimit = 4
+lineCap = round
+lineJoin = round
+setLineDash []
+lineDashOffset = 0
+stroke
+beginPath
+moveTo 192.892 207.573
+lineTo 208.96 207.573
+lineTo 208.96 198.574
+lineTo 192.892 198.574
+closePath
+moveTo 241.097 207.573
+lineTo 257.165 207.573
+lineTo 257.165 198.574
+lineTo 241.097 198.574
+closePath
+moveTo 241.097 171.576
+lineTo 257.165 171.576
+lineTo 257.165 162.576
+lineTo 241.097 162.576
+closePath
+moveTo 369.643 108.581
+lineTo 385.711 108.581
+lineTo 385.711 99.581
+lineTo 369.643 99.581
+closePath
+fillStyle = rgba(67,188,116,1)
+fill nonzero
+strokeStyle = rgba(67,188,116,1)
+lineWidth = 1
+miterLimit = 4
+lineCap = round
+lineJoin = round
+setLineDash []
+lineDashOffset = 0
+stroke
+beginPath
+moveTo 241.097 216.572
+lineTo 257.165 216.572
+lineTo 257.165 207.573
+lineTo 241.097 207.573
+closePath
+moveTo 144.687 207.573
+lineTo 160.755 207.573
+lineTo 160.755 198.574
+lineTo 144.687 198.574
+closePath
+moveTo 208.96 207.573
+lineTo 225.028 207.573
+lineTo 225.028 198.574
+lineTo 208.96 198.574
+closePath
+moveTo 257.165 198.574
+lineTo 273.233 198.574
+lineTo 273.233 189.574
+lineTo 257.165 189.574
+closePath
+moveTo 289.302 189.574
+lineTo 305.37 189.574
+lineTo 305.37 180.575
+lineTo 289.302 180.575
+closePath
+moveTo 257.165 180.575
+lineTo 273.233 180.575
+lineTo 273.233 171.576
+lineTo 257.165 171.576
+closePath
+fillStyle = rgba(86,195,106,1)
+fill nonzero
+strokeStyle = rgba(86,195,106,1)
+lineWidth = 1
+miterLimit = 4
+lineCap = round
+lineJoin = round
+setLineDash []
+lineDashOffset = 0
+stroke
+beginPath
+moveTo 225.028 216.572
+lineTo 241.097 216.572
+lineTo 241.097 207.573
+lineTo 225.028 207.573
+closePath
+moveTo 176.823 198.574
+lineTo 192.892 198.574
+lineTo 192.892 189.574
+lineTo 176.823 189.574
+closePath
+fillStyle = rgba(102,202,95,1)
+fill nonzero
+strokeStyle = rgba(102,202,95,1)
+lineWidth = 1
+miterLimit = 4
+lineCap = round
+lineJoin = round
+setLineDash []
+lineDashOffset = 0
+stroke
+beginPath
+moveTo 321.438 135.578
+lineTo 337.507 135.578
+lineTo 337.507 126.579
+lineTo 321.438 126.579
+closePath
+fillStyle = rgba(122,209,83,1)
+fill nonzero
+strokeStyle = rgba(122,209,83,1)
+lineWidth = 1
+miterLimit = 4
+lineCap = round
+lineJoin = round
+setLineDash []
+lineDashOffset = 0
+stroke
+beginPath
+moveTo 257.165 207.573
+lineTo 273.233 207.573
+lineTo 273.233 198.574
+lineTo 257.165 198.574
+closePath
+moveTo 225.028 180.575
+lineTo 241.097 180.575
+lineTo 241.097 171.576
+lineTo 225.028 171.576
+closePath
+moveTo 257.165 171.576
+lineTo 273.233 171.576
+lineTo 273.233 162.576
+lineTo 257.165 162.576
+closePath
+moveTo 305.37 162.576
+lineTo 321.438 162.576
+lineTo 321.438 153.577
+lineTo 305.37 153.577
+closePath
+fillStyle = rgba(143,213,73,1)
+fill nonzero
+strokeStyle = rgba(143,213,73,1)
+lineWidth = 1
+miterLimit = 4
+lineCap = round
+lineJoin = round
+setLineDash []
+lineDashOffset = 0
+stroke
+beginPath
+moveTo 241.097 162.576
+lineTo 257.165 162.576
+lineTo 257.165 153.577
+lineTo 241.097 153.577
+closePath
+moveTo 321.438 153.577
+lineTo 337.507 153.577
+lineTo 337.507 144.578
+lineTo 321.438 144.578
+closePath
+fillStyle = rgba(165,218,59,1)
+fill nonzero
+strokeStyle = rgba(165,218,59,1)
+lineWidth = 1
+miterLimit = 4
+lineCap = round
+lineJoin = round
+setLineDash []
+lineDashOffset = 0
+stroke
+beginPath
+moveTo 176.823 216.572
+lineTo 192.892 216.572
+lineTo 192.892 207.573
+lineTo 176.823 207.573
+closePath
+fillStyle = rgba(186,223,43,1)
+fill nonzero
+strokeStyle = rgba(186,223,43,1)
+lineWidth = 1
+miterLimit = 4
+lineCap = round
+lineJoin = round
+setLineDash []
+lineDashOffset = 0
+stroke
+beginPath
+moveTo 225.028 198.574
+lineTo 241.097 198.574
+lineTo 241.097 189.574
+lineTo 225.028 189.574
+closePath
+moveTo 305.37 180.575
+lineTo 321.438 180.575
+lineTo 321.438 171.576
+lineTo 305.37 171.576
+closePath
+moveTo 289.302 144.578
+lineTo 305.37 144.578
+lineTo 305.37 135.578
+lineTo 289.302 135.578
+closePath
+fillStyle = rgba(210,226,41,1)
+fill nonzero
+strokeStyle = rgba(210,226,41,1)
+lineWidth = 1
+miterLimit = 4
+lineCap = round
+lineJoin = round
+setLineDash []
+lineDashOffset = 0
+stroke
+beginPath
+moveTo 208.96 225.572
+lineTo 225.028 225.572
+lineTo 225.028 216.572
+lineTo 208.96 216.572
+closePath
+moveTo 273.233 171.576
+lineTo 289.302 171.576
+lineTo 289.302 162.576
+lineTo 273.233 162.576
+closePath
+moveTo 273.233 153.577
+lineTo 289.302 153.577
+lineTo 289.302 144.578
+lineTo 273.233 144.578
+closePath
+fillStyle = rgba(232,229,39,1)
+fill nonzero
+strokeStyle = rgba(232,229,39,1)
+lineWidth = 1
+miterLimit = 4
+lineCap = round
+lineJoin = round
+setLineDash []
+lineDashOffset = 0
+stroke
+beginPath
+moveTo 192.892 189.574
+lineTo 208.96 189.574
+lineTo 208.96 180.575
+lineTo 192.892 180.575
+closePath
+moveTo 257.165 189.574
+lineTo 273.233 189.574
+lineTo 273.233 180.575
+lineTo 257.165 180.575
+closePath
+fillStyle = rgba(252,231,37,1)
+fill nonzero
+strokeStyle = rgba(252,231,37,1)
+lineWidth = 1
+miterLimit = 4
+lineCap = round
+lineJoin = round
+setLineDash []
+lineDashOffset = 0
+stroke
+restore
+beginPath
+moveTo 64.345 288.567
+lineTo 449.985 288.567
+strokeStyle = rgba(57,65,77,1)
+lineWidth = 0.9
+miterLimit = 4
+lineCap = butt
+lineJoin = miter
+setLineDash []
+lineDashOffset = 0
+stroke
+beginPath
+moveTo 64.345 288.567
+lineTo 64.345 291.567
+moveTo 162.047 288.567
+lineTo 162.047 291.567
+moveTo 259.75 288.567
+lineTo 259.75 291.567
+moveTo 357.452 288.567
+lineTo 357.452 291.567
+strokeStyle = rgba(57,65,77,1)
+lineWidth = 0.9
+miterLimit = 4
+lineCap = butt
+lineJoin = miter
+setLineDash []
+lineDashOffset = 0
+stroke
+save
+font = 400 12px "Inter", "-apple-system", "BlinkMacSystemFont", "Segoe UI", "Roboto", "Helvetica Neue", "Arial", sans-serif
+fillStyle = rgba(20,24,31,1)
+fillText 54.007 304.183 "-1.0"
+restore
+save
+font = 400 12px "Inter", "-apple-system", "BlinkMacSystemFont", "Segoe UI", "Roboto", "Helvetica Neue", "Arial", sans-serif
+fillStyle = rgba(20,24,31,1)
+fillText 151.709 304.183 "-0.5"
+restore
+save
+font = 400 12px "Inter", "-apple-system", "BlinkMacSystemFont", "Segoe UI", "Roboto", "Helvetica Neue", "Arial", sans-serif
+fillStyle = rgba(20,24,31,1)
+fillText 251.41 304.183 "0.0"
+restore
+save
+font = 400 12px "Inter", "-apple-system", "BlinkMacSystemFont", "Segoe UI", "Roboto", "Helvetica Neue", "Arial", sans-serif
+fillStyle = rgba(20,24,31,1)
+fillText 349.112 304.183 "0.5"
+restore
+save
+font = 500 13.333px "Inter", "-apple-system", "BlinkMacSystemFont", "Segoe UI", "Roboto", "Helvetica Neue", "Arial", sans-serif
+fillStyle = rgba(20,24,31,1)
+fillText 242.712 323.24 "V [V]"
+restore
+beginPath
+moveTo 64.345 288.567
+lineTo 64.345 72.583
+strokeStyle = rgba(57,65,77,1)
+lineWidth = 0.9
+miterLimit = 4
+lineCap = butt
+lineJoin = miter
+setLineDash []
+lineDashOffset = 0
+stroke
+beginPath
+moveTo 64.345 243.596
+lineTo 61.345 243.596
+moveTo 64.345 179.351
+lineTo 61.345 179.351
+moveTo 64.345 115.107
+lineTo 61.345 115.107
+strokeStyle = rgba(57,65,77,1)
+lineWidth = 0.9
+miterLimit = 4
+lineCap = butt
+lineJoin = miter
+setLineDash []
+lineDashOffset = 0
+stroke
+save
+font = 400 12px "Inter", "-apple-system", "BlinkMacSystemFont", "Segoe UI", "Roboto", "Helvetica Neue", "Arial", sans-serif
+fillStyle = rgba(20,24,31,1)
+fillText 33.333 246.662 "-500"
+restore
+save
+font = 400 12px "Inter", "-apple-system", "BlinkMacSystemFont", "Segoe UI", "Roboto", "Helvetica Neue", "Arial", sans-serif
+fillStyle = rgba(20,24,31,1)
+fillText 50.673 182.417 "0"
+restore
+save
+font = 400 12px "Inter", "-apple-system", "BlinkMacSystemFont", "Segoe UI", "Roboto", "Helvetica Neue", "Arial", sans-serif
+fillStyle = rgba(20,24,31,1)
+fillText 37.329 118.173 "500"
+restore
+save
+translate 26.333 180.575
+rotate -1.571
+translate -26.333 -180.575
+font = 500 13.333px "Inter", "-apple-system", "BlinkMacSystemFont", "Segoe UI", "Roboto", "Helvetica Neue", "Arial", sans-serif
+fillStyle = rgba(20,24,31,1)
+fillText 8.92 180.575 "I [mA]"
+restore
+beginPath
+moveTo 490.323 288.567
+lineTo 502.323 288.567
+lineTo 502.323 287.217
+lineTo 490.323 287.217
+closePath
+fillStyle = rgba(68,2,85,1)
+fill nonzero
+beginPath
+moveTo 490.323 287.567
+lineTo 502.323 287.567
+lineTo 502.323 286.217
+lineTo 490.323 286.217
+closePath
+fillStyle = rgba(68,4,86,1)
+fill nonzero
+beginPath
+moveTo 490.323 286.567
+lineTo 502.323 286.567
+lineTo 502.323 285.217
+lineTo 490.323 285.217
+closePath
+fillStyle = rgba(69,6,88,1)
+fill nonzero
+beginPath
+moveTo 490.323 285.567
+lineTo 502.323 285.567
+lineTo 502.323 284.217
+lineTo 490.323 284.217
+closePath
+fillStyle = rgba(69,8,89,1)
+fill nonzero
+beginPath
+moveTo 490.323 284.567
+lineTo 502.323 284.567
+lineTo 502.323 283.217
+lineTo 490.323 283.217
+closePath
+fillStyle = rgba(69,10,91,1)
+fill nonzero
+beginPath
+moveTo 490.323 283.567
+lineTo 502.323 283.567
+lineTo 502.323 282.217
+lineTo 490.323 282.217
+closePath
+fillStyle = rgba(69,12,92,1)
+fill nonzero
+beginPath
+moveTo 490.323 282.567
+lineTo 502.323 282.567
+lineTo 502.323 281.217
+lineTo 490.323 281.217
+closePath
+fillStyle = rgba(70,14,94,1)
+fill nonzero
+beginPath
+moveTo 490.323 281.567
+lineTo 502.323 281.567
+lineTo 502.323 280.217
+lineTo 490.323 280.217
+closePath
+fillStyle = rgba(70,16,95,1)
+fill nonzero
+beginPath
+moveTo 490.323 280.567
+lineTo 502.323 280.567
+lineTo 502.323 279.217
+lineTo 490.323 279.217
+closePath
+fillStyle = rgba(70,18,96,1)
+fill nonzero
+beginPath
+moveTo 490.323 279.567
+lineTo 502.323 279.567
+lineTo 502.323 278.217
+lineTo 490.323 278.217
+closePath
+fillStyle = rgba(70,19,98,1)
+fill nonzero
+beginPath
+moveTo 490.323 278.567
+lineTo 502.323 278.567
+lineTo 502.323 277.218
+lineTo 490.323 277.218
+closePath
+fillStyle = rgba(71,21,99,1)
+fill nonzero
+beginPath
+moveTo 490.323 277.568
+lineTo 502.323 277.568
+lineTo 502.323 276.218
+lineTo 490.323 276.218
+closePath
+fillStyle = rgba(71,23,101,1)
+fill nonzero
+beginPath
+moveTo 490.323 276.568
+lineTo 502.323 276.568
+lineTo 502.323 275.218
+lineTo 490.323 275.218
+closePath
+fillStyle = rgba(71,24,102,1)
+fill nonzero
+beginPath
+moveTo 490.323 275.568
+lineTo 502.323 275.568
+lineTo 502.323 274.218
+lineTo 490.323 274.218
+closePath
+fillStyle = rgba(71,26,104,1)
+fill nonzero
+beginPath
+moveTo 490.323 274.568
+lineTo 502.323 274.568
+lineTo 502.323 273.218
+lineTo 490.323 273.218
+closePath
+fillStyle = rgba(71,27,105,1)
+fill nonzero
+beginPath
+moveTo 490.323 273.568
+lineTo 502.323 273.568
+lineTo 502.323 272.218
+lineTo 490.323 272.218
+closePath
+fillStyle = rgba(71,29,107,1)
+fill nonzero
+beginPath
+moveTo 490.323 272.568
+lineTo 502.323 272.568
+lineTo 502.323 271.218
+lineTo 490.323 271.218
+closePath
+fillStyle = rgba(71,30,109,1)
+fill nonzero
+beginPath
+moveTo 490.323 271.568
+lineTo 502.323 271.568
+lineTo 502.323 270.218
+lineTo 490.323 270.218
+closePath
+fillStyle = rgba(72,31,110,1)
+fill nonzero
+beginPath
+moveTo 490.323 270.568
+lineTo 502.323 270.568
+lineTo 502.323 269.218
+lineTo 490.323 269.218
+closePath
+fillStyle = rgba(72,33,112,1)
+fill nonzero
+beginPath
+moveTo 490.323 269.568
+lineTo 502.323 269.568
+lineTo 502.323 268.218
+lineTo 490.323 268.218
+closePath
+fillStyle = rgba(72,34,113,1)
+fill nonzero
+beginPath
+moveTo 490.323 268.568
+lineTo 502.323 268.568
+lineTo 502.323 267.218
+lineTo 490.323 267.218
+closePath
+fillStyle = rgba(72,35,115,1)
+fill nonzero
+beginPath
+moveTo 490.323 267.568
+lineTo 502.323 267.568
+lineTo 502.323 266.218
+lineTo 490.323 266.218
+closePath
+fillStyle = rgba(72,37,116,1)
+fill nonzero
+beginPath
+moveTo 490.323 266.568
+lineTo 502.323 266.568
+lineTo 502.323 265.218
+lineTo 490.323 265.218
+closePath
+fillStyle = rgba(72,38,118,1)
+fill nonzero
+beginPath
+moveTo 490.323 265.568
+lineTo 502.323 265.568
+lineTo 502.323 264.219
+lineTo 490.323 264.219
+closePath
+fillStyle = rgba(72,39,119,1)
+fill nonzero
+beginPath
+moveTo 490.323 264.569
+lineTo 502.323 264.569
+lineTo 502.323 263.219
+lineTo 490.323 263.219
+closePath
+fillStyle = rgba(72,41,120,1)
+fill nonzero
+beginPath
+moveTo 490.323 263.569
+lineTo 502.323 263.569
+lineTo 502.323 262.219
+lineTo 490.323 262.219
+closePath
+fillStyle = rgba(72,42,121,1)
+fill nonzero
+beginPath
+moveTo 490.323 262.569
+lineTo 502.323 262.569
+lineTo 502.323 261.219
+lineTo 490.323 261.219
+closePath
+fillStyle = rgba(71,44,122,1)
+fill nonzero
+beginPath
+moveTo 490.323 261.569
+lineTo 502.323 261.569
+lineTo 502.323 260.219
+lineTo 490.323 260.219
+closePath
+fillStyle = rgba(71,45,122,1)
+fill nonzero
+beginPath
+moveTo 490.323 260.569
+lineTo 502.323 260.569
+lineTo 502.323 259.219
+lineTo 490.323 259.219
+closePath
+fillStyle = rgba(71,47,123,1)
+fill nonzero
+beginPath
+moveTo 490.323 259.569
+lineTo 502.323 259.569
+lineTo 502.323 258.219
+lineTo 490.323 258.219
+closePath
+fillStyle = rgba(71,48,124,1)
+fill nonzero
+beginPath
+moveTo 490.323 258.569
+lineTo 502.323 258.569
+lineTo 502.323 257.219
+lineTo 490.323 257.219
+closePath
+fillStyle = rgba(70,50,125,1)
+fill nonzero
+beginPath
+moveTo 490.323 257.569
+lineTo 502.323 257.569
+lineTo 502.323 256.219
+lineTo 490.323 256.219
+closePath
+fillStyle = rgba(70,51,125,1)
+fill nonzero
+beginPath
+moveTo 490.323 256.569
+lineTo 502.323 256.569
+lineTo 502.323 255.219
+lineTo 490.323 255.219
+closePath
+fillStyle = rgba(70,53,126,1)
+fill nonzero
+beginPath
+moveTo 490.323 255.569
+lineTo 502.323 255.569
+lineTo 502.323 254.219
+lineTo 490.323 254.219
+closePath
+fillStyle = rgba(69,54,127,1)
+fill nonzero
+beginPath
+moveTo 490.323 254.569
+lineTo 502.323 254.569
+lineTo 502.323 253.219
+lineTo 490.323 253.219
+closePath
+fillStyle = rgba(69,56,127,1)
+fill nonzero
+beginPath
+moveTo 490.323 253.569
+lineTo 502.323 253.569
+lineTo 502.323 252.219
+lineTo 490.323 252.219
+closePath
+fillStyle = rgba(69,57,128,1)
+fill nonzero
+beginPath
+moveTo 490.323 252.569
+lineTo 502.323 252.569
+lineTo 502.323 251.22
+lineTo 490.323 251.22
+closePath
+fillStyle = rgba(68,58,129,1)
+fill nonzero
+beginPath
+moveTo 490.323 251.57
+lineTo 502.323 251.57
+lineTo 502.323 250.22
+lineTo 490.323 250.22
+closePath
+fillStyle = rgba(68,60,130,1)
+fill nonzero
+beginPath
+moveTo 490.323 250.57
+lineTo 502.323 250.57
+lineTo 502.323 249.22
+lineTo 490.323 249.22
+closePath
+fillStyle = rgba(67,61,130,1)
+fill nonzero
+beginPath
+moveTo 490.323 249.57
+lineTo 502.323 249.57
+lineTo 502.323 248.22
+lineTo 490.323 248.22
+closePath
+fillStyle = rgba(67,63,131,1)
+fill nonzero
+beginPath
+moveTo 490.323 248.57
+lineTo 502.323 248.57
+lineTo 502.323 247.22
+lineTo 490.323 247.22
+closePath
+fillStyle = rgba(67,64,132,1)
+fill nonzero
+beginPath
+moveTo 490.323 247.57
+lineTo 502.323 247.57
+lineTo 502.323 246.22
+lineTo 490.323 246.22
+closePath
+fillStyle = rgba(66,65,132,1)
+fill nonzero
+beginPath
+moveTo 490.323 246.57
+lineTo 502.323 246.57
+lineTo 502.323 245.22
+lineTo 490.323 245.22
+closePath
+fillStyle = rgba(65,67,133,1)
+fill nonzero
+beginPath
+moveTo 490.323 245.57
+lineTo 502.323 245.57
+lineTo 502.323 244.22
+lineTo 490.323 244.22
+closePath
+fillStyle = rgba(65,68,134,1)
+fill nonzero
+beginPath
+moveTo 490.323 244.57
+lineTo 502.323 244.57
+lineTo 502.323 243.22
+lineTo 490.323 243.22
+closePath
+fillStyle = rgba(64,69,135,1)
+fill nonzero
+beginPath
+moveTo 490.323 243.57
+lineTo 502.323 243.57
+lineTo 502.323 242.22
+lineTo 490.323 242.22
+closePath
+fillStyle = rgba(64,71,135,1)
+fill nonzero
+beginPath
+moveTo 490.323 242.57
+lineTo 502.323 242.57
+lineTo 502.323 241.22
+lineTo 490.323 241.22
+closePath
+fillStyle = rgba(63,72,136,1)
+fill nonzero
+beginPath
+moveTo 490.323 241.57
+lineTo 502.323 241.57
+lineTo 502.323 240.22
+lineTo 490.323 240.22
+closePath
+fillStyle = rgba(62,73,137,1)
+fill nonzero
+beginPath
+moveTo 490.323 240.57
+lineTo 502.323 240.57
+lineTo 502.323 239.22
+lineTo 490.323 239.22
+closePath
+fillStyle = rgba(62,75,137,1)
+fill nonzero
+beginPath
+moveTo 490.323 239.57
+lineTo 502.323 239.57
+lineTo 502.323 238.221
+lineTo 490.323 238.221
+closePath
+fillStyle = rgba(62,76,137,1)
+fill nonzero
+beginPath
+moveTo 490.323 238.571
+lineTo 502.323 238.571
+lineTo 502.323 237.221
+lineTo 490.323 237.221
+closePath
+fillStyle = rgba(61,77,138,1)
+fill nonzero
+beginPath
+moveTo 490.323 237.571
+lineTo 502.323 237.571
+lineTo 502.323 236.221
+lineTo 490.323 236.221
+closePath
+fillStyle = rgba(61,79,138,1)
+fill nonzero
+beginPath
+moveTo 490.323 236.571
+lineTo 502.323 236.571
+lineTo 502.323 235.221
+lineTo 490.323 235.221
+closePath
+fillStyle = rgba(60,80,138,1)
+fill nonzero
+beginPath
+moveTo 490.323 235.571
+lineTo 502.323 235.571
+lineTo 502.323 234.221
+lineTo 490.323 234.221
+closePath
+fillStyle = rgba(60,81,138,1)
+fill nonzero
+beginPath
+moveTo 490.323 234.571
+lineTo 502.323 234.571
+lineTo 502.323 233.221
+lineTo 490.323 233.221
+closePath
+fillStyle = rgba(60,82,138,1)
+fill nonzero
+beginPath
+moveTo 490.323 233.571
+lineTo 502.323 233.571
+lineTo 502.323 232.221
+lineTo 490.323 232.221
+closePath
+fillStyle = rgba(59,84,139,1)
+fill nonzero
+beginPath
+moveTo 490.323 232.571
+lineTo 502.323 232.571
+lineTo 502.323 231.221
+lineTo 490.323 231.221
+closePath
+fillStyle = rgba(59,85,139,1)
+fill nonzero
+beginPath
+moveTo 490.323 231.571
+lineTo 502.323 231.571
+lineTo 502.323 230.221
+lineTo 490.323 230.221
+closePath
+fillStyle = rgba(58,86,139,1)
+fill nonzero
+beginPath
+moveTo 490.323 230.571
+lineTo 502.323 230.571
+lineTo 502.323 229.221
+lineTo 490.323 229.221
+closePath
+fillStyle = rgba(58,87,139,1)
+fill nonzero
+beginPath
+moveTo 490.323 229.571
+lineTo 502.323 229.571
+lineTo 502.323 228.221
+lineTo 490.323 228.221
+closePath
+fillStyle = rgba(57,89,140,1)
+fill nonzero
+beginPath
+moveTo 490.323 228.571
+lineTo 502.323 228.571
+lineTo 502.323 227.221
+lineTo 490.323 227.221
+closePath
+fillStyle = rgba(57,90,140,1)
+fill nonzero
+beginPath
+moveTo 490.323 227.571
+lineTo 502.323 227.571
+lineTo 502.323 226.221
+lineTo 490.323 226.221
+closePath
+fillStyle = rgba(56,91,140,1)
+fill nonzero
+beginPath
+moveTo 490.323 226.571
+lineTo 502.323 226.571
+lineTo 502.323 225.222
+lineTo 490.323 225.222
+closePath
+fillStyle = rgba(56,92,140,1)
+fill nonzero
+beginPath
+moveTo 490.323 225.572
+lineTo 502.323 225.572
+lineTo 502.323 224.222
+lineTo 490.323 224.222
+closePath
+fillStyle = rgba(55,94,140,1)
+fill nonzero
+beginPath
+moveTo 490.323 224.572
+lineTo 502.323 224.572
+lineTo 502.323 223.222
+lineTo 490.323 223.222
+closePath
+fillStyle = rgba(54,95,141,1)
+fill nonzero
+beginPath
+moveTo 490.323 223.572
+lineTo 502.323 223.572
+lineTo 502.323 222.222
+lineTo 490.323 222.222
+closePath
+fillStyle = rgba(54,96,141,1)
+fill nonzero
+beginPath
+moveTo 490.323 222.572
+lineTo 502.323 222.572
+lineTo 502.323 221.222
+lineTo 490.323 221.222
+closePath
+fillStyle = rgba(53,97,141,1)
+fill nonzero
+beginPath
+moveTo 490.323 221.572
+lineTo 502.323 221.572
+lineTo 502.323 220.222
+lineTo 490.323 220.222
+closePath
+fillStyle = rgba(52,98,141,1)
+fill nonzero
+beginPath
+moveTo 490.323 220.572
+lineTo 502.323 220.572
+lineTo 502.323 219.222
+lineTo 490.323 219.222
+closePath
+fillStyle = rgba(52,100,141,1)
+fill nonzero
+beginPath
+moveTo 490.323 219.572
+lineTo 502.323 219.572
+lineTo 502.323 218.222
+lineTo 490.323 218.222
+closePath
+fillStyle = rgba(51,101,142,1)
+fill nonzero
+beginPath
+moveTo 490.323 218.572
+lineTo 502.323 218.572
+lineTo 502.323 217.222
+lineTo 490.323 217.222
+closePath
+fillStyle = rgba(50,102,142,1)
+fill nonzero
+beginPath
+moveTo 490.323 217.572
+lineTo 502.323 217.572
+lineTo 502.323 216.222
+lineTo 490.323 216.222
+closePath
+fillStyle = rgba(49,103,142,1)
+fill nonzero
+beginPath
+moveTo 490.323 216.572
+lineTo 502.323 216.572
+lineTo 502.323 215.222
+lineTo 490.323 215.222
+closePath
+fillStyle = rgba(49,105,142,1)
+fill nonzero
+beginPath
+moveTo 490.323 215.572
+lineTo 502.323 215.572
+lineTo 502.323 214.222
+lineTo 490.323 214.222
+closePath
+fillStyle = rgba(49,106,142,1)
+fill nonzero
+beginPath
+moveTo 490.323 214.572
+lineTo 502.323 214.572
+lineTo 502.323 213.222
+lineTo 490.323 213.222
+closePath
+fillStyle = rgba(48,107,142,1)
+fill nonzero
+beginPath
+moveTo 490.323 213.572
+lineTo 502.323 213.572
+lineTo 502.323 212.223
+lineTo 490.323 212.223
+closePath
+fillStyle = rgba(48,108,142,1)
+fill nonzero
+beginPath
+moveTo 490.323 212.573
+lineTo 502.323 212.573
+lineTo 502.323 211.223
+lineTo 490.323 211.223
+closePath
+fillStyle = rgba(47,109,142,1)
+fill nonzero
+beginPath
+moveTo 490.323 211.573
+lineTo 502.323 211.573
+lineTo 502.323 210.223
+lineTo 490.323 210.223
+closePath
+fillStyle = rgba(47,110,142,1)
+fill nonzero
+beginPath
+moveTo 490.323 210.573
+lineTo 502.323 210.573
+lineTo 502.323 209.223
+lineTo 490.323 209.223
+closePath
+fillStyle = rgba(47,111,142,1)
+fill nonzero
+beginPath
+moveTo 490.323 209.573
+lineTo 502.323 209.573
+lineTo 502.323 208.223
+lineTo 490.323 208.223
+closePath
+fillStyle = rgba(46,112,142,1)
+fill nonzero
+beginPath
+moveTo 490.323 208.573
+lineTo 502.323 208.573
+lineTo 502.323 207.223
+lineTo 490.323 207.223
+closePath
+fillStyle = rgba(46,113,142,1)
+fill nonzero
+beginPath
+moveTo 490.323 207.573
+lineTo 502.323 207.573
+lineTo 502.323 206.223
+lineTo 490.323 206.223
+closePath
+fillStyle = rgba(46,114,142,1)
+fill nonzero
+beginPath
+moveTo 490.323 206.573
+lineTo 502.323 206.573
+lineTo 502.323 205.223
+lineTo 490.323 205.223
+closePath
+fillStyle = rgba(45,115,142,1)
+fill nonzero
+beginPath
+moveTo 490.323 205.573
+lineTo 502.323 205.573
+lineTo 502.323 204.223
+lineTo 490.323 204.223
+closePath
+fillStyle = rgba(45,117,142,1)
+fill nonzero
+beginPath
+moveTo 490.323 204.573
+lineTo 502.323 204.573
+lineTo 502.323 203.223
+lineTo 490.323 203.223
+closePath
+fillStyle = rgba(44,118,142,1)
+fill nonzero
+beginPath
+moveTo 490.323 203.573
+lineTo 502.323 203.573
+lineTo 502.323 202.223
+lineTo 490.323 202.223
+closePath
+fillStyle = rgba(44,119,142,1)
+fill nonzero
+beginPath
+moveTo 490.323 202.573
+lineTo 502.323 202.573
+lineTo 502.323 201.223
+lineTo 490.323 201.223
+closePath
+fillStyle = rgba(43,120,142,1)
+fill nonzero
+beginPath
+moveTo 490.323 201.573
+lineTo 502.323 201.573
+lineTo 502.323 200.223
+lineTo 490.323 200.223
+closePath
+fillStyle = rgba(43,121,142,1)
+fill nonzero
+beginPath
+moveTo 490.323 200.573
+lineTo 502.323 200.573
+lineTo 502.323 199.224
+lineTo 490.323 199.224
+closePath
+fillStyle = rgba(42,122,142,1)
+fill nonzero
+beginPath
+moveTo 490.323 199.574
+lineTo 502.323 199.574
+lineTo 502.323 198.224
+lineTo 490.323 198.224
+closePath
+fillStyle = rgba(42,123,142,1)
+fill nonzero
+beginPath
+moveTo 490.323 198.574
+lineTo 502.323 198.574
+lineTo 502.323 197.224
+lineTo 490.323 197.224
+closePath
+fillStyle = rgba(41,124,142,1)
+fill nonzero
+beginPath
+moveTo 490.323 197.574
+lineTo 502.323 197.574
+lineTo 502.323 196.224
+lineTo 490.323 196.224
+closePath
+fillStyle = rgba(41,125,142,1)
+fill nonzero
+beginPath
+moveTo 490.323 196.574
+lineTo 502.323 196.574
+lineTo 502.323 195.224
+lineTo 490.323 195.224
+closePath
+fillStyle = rgba(40,126,142,1)
+fill nonzero
+beginPath
+moveTo 490.323 195.574
+lineTo 502.323 195.574
+lineTo 502.323 194.224
+lineTo 490.323 194.224
+closePath
+fillStyle = rgba(40,127,142,1)
+fill nonzero
+beginPath
+moveTo 490.323 194.574
+lineTo 502.323 194.574
+lineTo 502.323 193.224
+lineTo 490.323 193.224
+closePath
+fillStyle = rgba(39,128,142,1)
+fill nonzero
+beginPath
+moveTo 490.323 193.574
+lineTo 502.323 193.574
+lineTo 502.323 192.224
+lineTo 490.323 192.224
+closePath
+fillStyle = rgba(38,129,142,1)
+fill nonzero
+beginPath
+moveTo 490.323 192.574
+lineTo 502.323 192.574
+lineTo 502.323 191.224
+lineTo 490.323 191.224
+closePath
+fillStyle = rgba(38,131,142,1)
+fill nonzero
+beginPath
+moveTo 490.323 191.574
+lineTo 502.323 191.574
+lineTo 502.323 190.224
+lineTo 490.323 190.224
+closePath
+fillStyle = rgba(38,132,142,1)
+fill nonzero
+beginPath
+moveTo 490.323 190.574
+lineTo 502.323 190.574
+lineTo 502.323 189.224
+lineTo 490.323 189.224
+closePath
+fillStyle = rgba(37,133,142,1)
+fill nonzero
+beginPath
+moveTo 490.323 189.574
+lineTo 502.323 189.574
+lineTo 502.323 188.224
+lineTo 490.323 188.224
+closePath
+fillStyle = rgba(37,134,141,1)
+fill nonzero
+beginPath
+moveTo 490.323 188.574
+lineTo 502.323 188.574
+lineTo 502.323 187.224
+lineTo 490.323 187.224
+closePath
+fillStyle = rgba(37,135,141,1)
+fill nonzero
+beginPath
+moveTo 490.323 187.574
+lineTo 502.323 187.574
+lineTo 502.323 186.225
+lineTo 490.323 186.225
+closePath
+fillStyle = rgba(37,136,141,1)
+fill nonzero
+beginPath
+moveTo 490.323 186.575
+lineTo 502.323 186.575
+lineTo 502.323 185.225
+lineTo 490.323 185.225
+closePath
+fillStyle = rgba(36,138,141,1)
+fill nonzero
+beginPath
+moveTo 490.323 185.575
+lineTo 502.323 185.575
+lineTo 502.323 184.225
+lineTo 490.323 184.225
+closePath
+fillStyle = rgba(36,139,141,1)
+fill nonzero
+beginPath
+moveTo 490.323 184.575
+lineTo 502.323 184.575
+lineTo 502.323 183.225
+lineTo 490.323 183.225
+closePath
+fillStyle = rgba(36,140,141,1)
+fill nonzero
+beginPath
+moveTo 490.323 183.575
+lineTo 502.323 183.575
+lineTo 502.323 182.225
+lineTo 490.323 182.225
+closePath
+fillStyle = rgba(36,141,140,1)
+fill nonzero
+beginPath
+moveTo 490.323 182.575
+lineTo 502.323 182.575
+lineTo 502.323 181.225
+lineTo 490.323 181.225
+closePath
+fillStyle = rgba(35,142,140,1)
+fill nonzero
+beginPath
+moveTo 490.323 181.575
+lineTo 502.323 181.575
+lineTo 502.323 180.225
+lineTo 490.323 180.225
+closePath
+fillStyle = rgba(35,143,140,1)
+fill nonzero
+beginPath
+moveTo 490.323 180.575
+lineTo 502.323 180.575
+lineTo 502.323 179.225
+lineTo 490.323 179.225
+closePath
+fillStyle = rgba(35,145,140,1)
+fill nonzero
+beginPath
+moveTo 490.323 179.575
+lineTo 502.323 179.575
+lineTo 502.323 178.225
+lineTo 490.323 178.225
+closePath
+fillStyle = rgba(34,146,140,1)
+fill nonzero
+beginPath
+moveTo 490.323 178.575
+lineTo 502.323 178.575
+lineTo 502.323 177.225
+lineTo 490.323 177.225
+closePath
+fillStyle = rgba(34,147,139,1)
+fill nonzero
+beginPath
+moveTo 490.323 177.575
+lineTo 502.323 177.575
+lineTo 502.323 176.225
+lineTo 490.323 176.225
+closePath
+fillStyle = rgba(34,148,139,1)
+fill nonzero
+beginPath
+moveTo 490.323 176.575
+lineTo 502.323 176.575
+lineTo 502.323 175.225
+lineTo 490.323 175.225
+closePath
+fillStyle = rgba(34,149,139,1)
+fill nonzero
+beginPath
+moveTo 490.323 175.575
+lineTo 502.323 175.575
+lineTo 502.323 174.225
+lineTo 490.323 174.225
+closePath
+fillStyle = rgba(33,150,139,1)
+fill nonzero
+beginPath
+moveTo 490.323 174.575
+lineTo 502.323 174.575
+lineTo 502.323 173.226
+lineTo 490.323 173.226
+closePath
+fillStyle = rgba(33,152,138,1)
+fill nonzero
+beginPath
+moveTo 490.323 173.576
+lineTo 502.323 173.576
+lineTo 502.323 172.226
+lineTo 490.323 172.226
+closePath
+fillStyle = rgba(33,153,138,1)
+fill nonzero
+beginPath
+moveTo 490.323 172.576
+lineTo 502.323 172.576
+lineTo 502.323 171.226
+lineTo 490.323 171.226
+closePath
+fillStyle = rgba(32,154,138,1)
+fill nonzero
+beginPath
+moveTo 490.323 171.576
+lineTo 502.323 171.576
+lineTo 502.323 170.226
+lineTo 490.323 170.226
+closePath
+fillStyle = rgba(32,155,138,1)
+fill nonzero
+beginPath
+moveTo 490.323 170.576
+lineTo 502.323 170.576
+lineTo 502.323 169.226
+lineTo 490.323 169.226
+closePath
+fillStyle = rgba(32,156,137,1)
+fill nonzero
+beginPath
+moveTo 490.323 169.576
+lineTo 502.323 169.576
+lineTo 502.323 168.226
+lineTo 490.323 168.226
+closePath
+fillStyle = rgba(31,157,137,1)
+fill nonzero
+beginPath
+moveTo 490.323 168.576
+lineTo 502.323 168.576
+lineTo 502.323 167.226
+lineTo 490.323 167.226
+closePath
+fillStyle = rgba(31,159,137,1)
+fill nonzero
+beginPath
+moveTo 490.323 167.576
+lineTo 502.323 167.576
+lineTo 502.323 166.226
+lineTo 490.323 166.226
+closePath
+fillStyle = rgba(32,160,136,1)
+fill nonzero
+beginPath
+moveTo 490.323 166.576
+lineTo 502.323 166.576
+lineTo 502.323 165.226
+lineTo 490.323 165.226
+closePath
+fillStyle = rgba(33,161,136,1)
+fill nonzero
+beginPath
+moveTo 490.323 165.576
+lineTo 502.323 165.576
+lineTo 502.323 164.226
+lineTo 490.323 164.226
+closePath
+fillStyle = rgba(34,162,135,1)
+fill nonzero
+beginPath
+moveTo 490.323 164.576
+lineTo 502.323 164.576
+lineTo 502.323 163.226
+lineTo 490.323 163.226
+closePath
+fillStyle = rgba(35,163,134,1)
+fill nonzero
+beginPath
+moveTo 490.323 163.576
+lineTo 502.323 163.576
+lineTo 502.323 162.226
+lineTo 490.323 162.226
+closePath
+fillStyle = rgba(36,164,134,1)
+fill nonzero
+beginPath
+moveTo 490.323 162.576
+lineTo 502.323 162.576
+lineTo 502.323 161.226
+lineTo 490.323 161.226
+closePath
+fillStyle = rgba(37,165,133,1)
+fill nonzero
+beginPath
+moveTo 490.323 161.576
+lineTo 502.323 161.576
+lineTo 502.323 160.227
+lineTo 490.323 160.227
+closePath
+fillStyle = rgba(38,166,133,1)
+fill nonzero
+beginPath
+moveTo 490.323 160.577
+lineTo 502.323 160.577
+lineTo 502.323 159.227
+lineTo 490.323 159.227
+closePath
+fillStyle = rgba(39,167,132,1)
+fill nonzero
+beginPath
+moveTo 490.323 159.577
+lineTo 502.323 159.577
+lineTo 502.323 158.227
+lineTo 490.323 158.227
+closePath
+fillStyle = rgba(40,168,131,1)
+fill nonzero
+beginPath
+moveTo 490.323 158.577
+lineTo 502.323 158.577
+lineTo 502.323 157.227
+lineTo 490.323 157.227
+closePath
+fillStyle = rgba(41,169,131,1)
+fill nonzero
+beginPath
+moveTo 490.323 157.577
+lineTo 502.323 157.577
+lineTo 502.323 156.227
+lineTo 490.323 156.227
+closePath
+fillStyle = rgba(42,170,130,1)
+fill nonzero
+beginPath
+moveTo 490.323 156.577
+lineTo 502.323 156.577
+lineTo 502.323 155.227
+lineTo 490.323 155.227
+closePath
+fillStyle = rgba(43,171,129,1)
+fill nonzero
+beginPath
+moveTo 490.323 155.577
+lineTo 502.323 155.577
+lineTo 502.323 154.227
+lineTo 490.323 154.227
+closePath
+fillStyle = rgba(44,172,129,1)
+fill nonzero
+beginPath
+moveTo 490.323 154.577
+lineTo 502.323 154.577
+lineTo 502.323 153.227
+lineTo 490.323 153.227
+closePath
+fillStyle = rgba(44,173,128,1)
+fill nonzero
+beginPath
+moveTo 490.323 153.577
+lineTo 502.323 153.577
+lineTo 502.323 152.227
+lineTo 490.323 152.227
+closePath
+fillStyle = rgba(45,174,127,1)
+fill nonzero
+beginPath
+moveTo 490.323 152.577
+lineTo 502.323 152.577
+lineTo 502.323 151.227
+lineTo 490.323 151.227
+closePath
+fillStyle = rgba(46,175,127,1)
+fill nonzero
+beginPath
+moveTo 490.323 151.577
+lineTo 502.323 151.577
+lineTo 502.323 150.227
+lineTo 490.323 150.227
+closePath
+fillStyle = rgba(47,176,126,1)
+fill nonzero
+beginPath
+moveTo 490.323 150.577
+lineTo 502.323 150.577
+lineTo 502.323 149.227
+lineTo 490.323 149.227
+closePath
+fillStyle = rgba(48,177,125,1)
+fill nonzero
+beginPath
+moveTo 490.323 149.577
+lineTo 502.323 149.577
+lineTo 502.323 148.227
+lineTo 490.323 148.227
+closePath
+fillStyle = rgba(49,178,124,1)
+fill nonzero
+beginPath
+moveTo 490.323 148.577
+lineTo 502.323 148.577
+lineTo 502.323 147.228
+lineTo 490.323 147.228
+closePath
+fillStyle = rgba(50,179,124,1)
+fill nonzero
+beginPath
+moveTo 490.323 147.578
+lineTo 502.323 147.578
+lineTo 502.323 146.228
+lineTo 490.323 146.228
+closePath
+fillStyle = rgba(51,180,123,1)
+fill nonzero
+beginPath
+moveTo 490.323 146.578
+lineTo 502.323 146.578
+lineTo 502.323 145.228
+lineTo 490.323 145.228
+closePath
+fillStyle = rgba(52,181,122,1)
+fill nonzero
+beginPath
+moveTo 490.323 145.578
+lineTo 502.323 145.578
+lineTo 502.323 144.228
+lineTo 490.323 144.228
+closePath
+fillStyle = rgba(53,182,121,1)
+fill nonzero
+beginPath
+moveTo 490.323 144.578
+lineTo 502.323 144.578
+lineTo 502.323 143.228
+lineTo 490.323 143.228
+closePath
+fillStyle = rgba(55,183,120,1)
+fill nonzero
+beginPath
+moveTo 490.323 143.578
+lineTo 502.323 143.578
+lineTo 502.323 142.228
+lineTo 490.323 142.228
+closePath
+fillStyle = rgba(58,184,119,1)
+fill nonzero
+beginPath
+moveTo 490.323 142.578
+lineTo 502.323 142.578
+lineTo 502.323 141.228
+lineTo 490.323 141.228
+closePath
+fillStyle = rgba(60,185,118,1)
+fill nonzero
+beginPath
+moveTo 490.323 141.578
+lineTo 502.323 141.578
+lineTo 502.323 140.228
+lineTo 490.323 140.228
+closePath
+fillStyle = rgba(63,186,117,1)
+fill nonzero
+beginPath
+moveTo 490.323 140.578
+lineTo 502.323 140.578
+lineTo 502.323 139.228
+lineTo 490.323 139.228
+closePath
+fillStyle = rgba(66,187,116,1)
+fill nonzero
+beginPath
+moveTo 490.323 139.578
+lineTo 502.323 139.578
+lineTo 502.323 138.228
+lineTo 490.323 138.228
+closePath
+fillStyle = rgba(69,188,115,1)
+fill nonzero
+beginPath
+moveTo 490.323 138.578
+lineTo 502.323 138.578
+lineTo 502.323 137.228
+lineTo 490.323 137.228
+closePath
+fillStyle = rgba(71,189,114,1)
+fill nonzero
+beginPath
+moveTo 490.323 137.578
+lineTo 502.323 137.578
+lineTo 502.323 136.228
+lineTo 490.323 136.228
+closePath
+fillStyle = rgba(74,190,112,1)
+fill nonzero
+beginPath
+moveTo 490.323 136.578
+lineTo 502.323 136.578
+lineTo 502.323 135.228
+lineTo 490.323 135.228
+closePath
+fillStyle = rgba(76,191,111,1)
+fill nonzero
+beginPath
+moveTo 490.323 135.578
+lineTo 502.323 135.578
+lineTo 502.323 134.229
+lineTo 490.323 134.229
+closePath
+fillStyle = rgba(79,192,110,1)
+fill nonzero
+beginPath
+moveTo 490.323 134.579
+lineTo 502.323 134.579
+lineTo 502.323 133.229
+lineTo 490.323 133.229
+closePath
+fillStyle = rgba(81,193,109,1)
+fill nonzero
+beginPath
+moveTo 490.323 133.579
+lineTo 502.323 133.579
+lineTo 502.323 132.229
+lineTo 490.323 132.229
+closePath
+fillStyle = rgba(83,194,107,1)
+fill nonzero
+beginPath
+moveTo 490.323 132.579
+lineTo 502.323 132.579
+lineTo 502.323 131.229
+lineTo 490.323 131.229
+closePath
+fillStyle = rgba(86,195,106,1)
+fill nonzero
+beginPath
+moveTo 490.323 131.579
+lineTo 502.323 131.579
+lineTo 502.323 130.229
+lineTo 490.323 130.229
+closePath
+fillStyle = rgba(88,196,105,1)
+fill nonzero
+beginPath
+moveTo 490.323 130.579
+lineTo 502.323 130.579
+lineTo 502.323 129.229
+lineTo 490.323 129.229
+closePath
+fillStyle = rgba(90,197,103,1)
+fill nonzero
+beginPath
+moveTo 490.323 129.579
+lineTo 502.323 129.579
+lineTo 502.323 128.229
+lineTo 490.323 128.229
+closePath
+fillStyle = rgba(92,198,102,1)
+fill nonzero
+beginPath
+moveTo 490.323 128.579
+lineTo 502.323 128.579
+lineTo 502.323 127.229
+lineTo 490.323 127.229
+closePath
+fillStyle = rgba(94,199,100,1)
+fill nonzero
+beginPath
+moveTo 490.323 127.579
+lineTo 502.323 127.579
+lineTo 502.323 126.229
+lineTo 490.323 126.229
+closePath
+fillStyle = rgba(97,200,99,1)
+fill nonzero
+beginPath
+moveTo 490.323 126.579
+lineTo 502.323 126.579
+lineTo 502.323 125.229
+lineTo 490.323 125.229
+closePath
+fillStyle = rgba(99,201,97,1)
+fill nonzero
+beginPath
+moveTo 490.323 125.579
+lineTo 502.323 125.579
+lineTo 502.323 124.229
+lineTo 490.323 124.229
+closePath
+fillStyle = rgba(101,202,96,1)
+fill nonzero
+beginPath
+moveTo 490.323 124.579
+lineTo 502.323 124.579
+lineTo 502.323 123.229
+lineTo 490.323 123.229
+closePath
+fillStyle = rgba(103,203,94,1)
+fill nonzero
+beginPath
+moveTo 490.323 123.579
+lineTo 502.323 123.579
+lineTo 502.323 122.23
+lineTo 490.323 122.23
+closePath
+fillStyle = rgba(105,204,92,1)
+fill nonzero
+beginPath
+moveTo 490.323 122.579
+lineTo 502.323 122.579
+lineTo 502.323 121.23
+lineTo 490.323 121.23
+closePath
+fillStyle = rgba(107,205,91,1)
+fill nonzero
+beginPath
+moveTo 490.323 121.58
+lineTo 502.323 121.58
+lineTo 502.323 120.23
+lineTo 490.323 120.23
+closePath
+fillStyle = rgba(109,206,89,1)
+fill nonzero
+beginPath
+moveTo 490.323 120.58
+lineTo 502.323 120.58
+lineTo 502.323 119.23
+lineTo 490.323 119.23
+closePath
+fillStyle = rgba(112,206,87,1)
+fill nonzero
+beginPath
+moveTo 490.323 119.58
+lineTo 502.323 119.58
+lineTo 502.323 118.23
+lineTo 490.323 118.23
+closePath
+fillStyle = rgba(115,207,86,1)
+fill nonzero
+beginPath
+moveTo 490.323 118.58
+lineTo 502.323 118.58
+lineTo 502.323 117.23
+lineTo 490.323 117.23
+closePath
+fillStyle = rgba(118,208,85,1)
+fill nonzero
+beginPath
+moveTo 490.323 117.58
+lineTo 502.323 117.58
+lineTo 502.323 116.23
+lineTo 490.323 116.23
+closePath
+fillStyle = rgba(122,208,84,1)
+fill nonzero
+beginPath
+moveTo 490.323 116.58
+lineTo 502.323 116.58
+lineTo 502.323 115.23
+lineTo 490.323 115.23
+closePath
+fillStyle = rgba(125,209,82,1)
+fill nonzero
+beginPath
+moveTo 490.323 115.58
+lineTo 502.323 115.58
+lineTo 502.323 114.23
+lineTo 490.323 114.23
+closePath
+fillStyle = rgba(128,210,81,1)
+fill nonzero
+beginPath
+moveTo 490.323 114.58
+lineTo 502.323 114.58
+lineTo 502.323 113.23
+lineTo 490.323 113.23
+closePath
+fillStyle = rgba(131,210,80,1)
+fill nonzero
+beginPath
+moveTo 490.323 113.58
+lineTo 502.323 113.58
+lineTo 502.323 112.23
+lineTo 490.323 112.23
+closePath
+fillStyle = rgba(134,211,78,1)
+fill nonzero
+beginPath
+moveTo 490.323 112.58
+lineTo 502.323 112.58
+lineTo 502.323 111.23
+lineTo 490.323 111.23
+closePath
+fillStyle = rgba(137,212,77,1)
+fill nonzero
+beginPath
+moveTo 490.323 111.58
+lineTo 502.323 111.58
+lineTo 502.323 110.23
+lineTo 490.323 110.23
+closePath
+fillStyle = rgba(140,213,75,1)
+fill nonzero
+beginPath
+moveTo 490.323 110.58
+lineTo 502.323 110.58
+lineTo 502.323 109.231
+lineTo 490.323 109.231
+closePath
+fillStyle = rgba(143,213,73,1)
+fill nonzero
+beginPath
+moveTo 490.323 109.58
+lineTo 502.323 109.58
+lineTo 502.323 108.231
+lineTo 490.323 108.231
+closePath
+fillStyle = rgba(146,214,72,1)
+fill nonzero
+beginPath
+moveTo 490.323 108.581
+lineTo 502.323 108.581
+lineTo 502.323 107.231
+lineTo 490.323 107.231
+closePath
+fillStyle = rgba(149,215,70,1)
+fill nonzero
+beginPath
+moveTo 490.323 107.581
+lineTo 502.323 107.581
+lineTo 502.323 106.231
+lineTo 490.323 106.231
+closePath
+fillStyle = rgba(152,215,68,1)
+fill nonzero
+beginPath
+moveTo 490.323 106.581
+lineTo 502.323 106.581
+lineTo 502.323 105.231
+lineTo 490.323 105.231
+closePath
+fillStyle = rgba(155,216,66,1)
+fill nonzero
+beginPath
+moveTo 490.323 105.581
+lineTo 502.323 105.581
+lineTo 502.323 104.231
+lineTo 490.323 104.231
+closePath
+fillStyle = rgba(158,216,64,1)
+fill nonzero
+beginPath
+moveTo 490.323 104.581
+lineTo 502.323 104.581
+lineTo 502.323 103.231
+lineTo 490.323 103.231
+closePath
+fillStyle = rgba(161,217,62,1)
+fill nonzero
+beginPath
+moveTo 490.323 103.581
+lineTo 502.323 103.581
+lineTo 502.323 102.231
+lineTo 490.323 102.231
+closePath
+fillStyle = rgba(163,218,60,1)
+fill nonzero
+beginPath
+moveTo 490.323 102.581
+lineTo 502.323 102.581
+lineTo 502.323 101.231
+lineTo 490.323 101.231
+closePath
+fillStyle = rgba(166,218,58,1)
+fill nonzero
+beginPath
+moveTo 490.323 101.581
+lineTo 502.323 101.581
+lineTo 502.323 100.231
+lineTo 490.323 100.231
+closePath
+fillStyle = rgba(169,219,56,1)
+fill nonzero
+beginPath
+moveTo 490.323 100.581
+lineTo 502.323 100.581
+lineTo 502.323 99.231
+lineTo 490.323 99.231
+closePath
+fillStyle = rgba(172,220,53,1)
+fill nonzero
+beginPath
+moveTo 490.323 99.581
+lineTo 502.323 99.581
+lineTo 502.323 98.231
+lineTo 490.323 98.231
+closePath
+fillStyle = rgba(174,220,51,1)
+fill nonzero
+beginPath
+moveTo 490.323 98.581
+lineTo 502.323 98.581
+lineTo 502.323 97.231
+lineTo 490.323 97.231
+closePath
+fillStyle = rgba(177,221,48,1)
+fill nonzero
+beginPath
+moveTo 490.323 97.581
+lineTo 502.323 97.581
+lineTo 502.323 96.232
+lineTo 490.323 96.232
+closePath
+fillStyle = rgba(180,222,45,1)
+fill nonzero
+beginPath
+moveTo 490.323 96.581
+lineTo 502.323 96.581
+lineTo 502.323 95.232
+lineTo 490.323 95.232
+closePath
+fillStyle = rgba(183,222,43,1)
+fill nonzero
+beginPath
+moveTo 490.323 95.582
+lineTo 502.323 95.582
+lineTo 502.323 94.232
+lineTo 490.323 94.232
+closePath
+fillStyle = rgba(186,223,43,1)
+fill nonzero
+beginPath
+moveTo 490.323 94.582
+lineTo 502.323 94.582
+lineTo 502.323 93.232
+lineTo 490.323 93.232
+closePath
+fillStyle = rgba(189,223,43,1)
+fill nonzero
+beginPath
+moveTo 490.323 93.582
+lineTo 502.323 93.582
+lineTo 502.323 92.232
+lineTo 490.323 92.232
+closePath
+fillStyle = rgba(192,223,42,1)
+fill nonzero
+beginPath
+moveTo 490.323 92.582
+lineTo 502.323 92.582
+lineTo 502.323 91.232
+lineTo 490.323 91.232
+closePath
+fillStyle = rgba(195,224,42,1)
+fill nonzero
+beginPath
+moveTo 490.323 91.582
+lineTo 502.323 91.582
+lineTo 502.323 90.232
+lineTo 490.323 90.232
+closePath
+fillStyle = rgba(198,224,42,1)
+fill nonzero
+beginPath
+moveTo 490.323 90.582
+lineTo 502.323 90.582
+lineTo 502.323 89.232
+lineTo 490.323 89.232
+closePath
+fillStyle = rgba(201,225,42,1)
+fill nonzero
+beginPath
+moveTo 490.323 89.582
+lineTo 502.323 89.582
+lineTo 502.323 88.232
+lineTo 490.323 88.232
+closePath
+fillStyle = rgba(204,225,41,1)
+fill nonzero
+beginPath
+moveTo 490.323 88.582
+lineTo 502.323 88.582
+lineTo 502.323 87.232
+lineTo 490.323 87.232
+closePath
+fillStyle = rgba(208,225,41,1)
+fill nonzero
+beginPath
+moveTo 490.323 87.582
+lineTo 502.323 87.582
+lineTo 502.323 86.232
+lineTo 490.323 86.232
+closePath
+fillStyle = rgba(211,226,41,1)
+fill nonzero
+beginPath
+moveTo 490.323 86.582
+lineTo 502.323 86.582
+lineTo 502.323 85.232
+lineTo 490.323 85.232
+closePath
+fillStyle = rgba(214,226,41,1)
+fill nonzero
+beginPath
+moveTo 490.323 85.582
+lineTo 502.323 85.582
+lineTo 502.323 84.232
+lineTo 490.323 84.232
+closePath
+fillStyle = rgba(217,227,41,1)
+fill nonzero
+beginPath
+moveTo 490.323 84.582
+lineTo 502.323 84.582
+lineTo 502.323 83.233
+lineTo 490.323 83.233
+closePath
+fillStyle = rgba(220,227,40,1)
+fill nonzero
+beginPath
+moveTo 490.323 83.582
+lineTo 502.323 83.582
+lineTo 502.323 82.233
+lineTo 490.323 82.233
+closePath
+fillStyle = rgba(223,227,40,1)
+fill nonzero
+beginPath
+moveTo 490.323 82.583
+lineTo 502.323 82.583
+lineTo 502.323 81.233
+lineTo 490.323 81.233
+closePath
+fillStyle = rgba(225,228,40,1)
+fill nonzero
+beginPath
+moveTo 490.323 81.583
+lineTo 502.323 81.583
+lineTo 502.323 80.233
+lineTo 490.323 80.233
+closePath
+fillStyle = rgba(228,228,40,1)
+fill nonzero
+beginPath
+moveTo 490.323 80.583
+lineTo 502.323 80.583
+lineTo 502.323 79.233
+lineTo 490.323 79.233
+closePath
+fillStyle = rgba(231,228,39,1)
+fill nonzero
+beginPath
+moveTo 490.323 79.583
+lineTo 502.323 79.583
+lineTo 502.323 78.233
+lineTo 490.323 78.233
+closePath
+fillStyle = rgba(234,229,39,1)
+fill nonzero
+beginPath
+moveTo 490.323 78.583
+lineTo 502.323 78.583
+lineTo 502.323 77.233
+lineTo 490.323 77.233
+closePath
+fillStyle = rgba(237,229,39,1)
+fill nonzero
+beginPath
+moveTo 490.323 77.583
+lineTo 502.323 77.583
+lineTo 502.323 76.233
+lineTo 490.323 76.233
+closePath
+fillStyle = rgba(240,230,38,1)
+fill nonzero
+beginPath
+moveTo 490.323 76.583
+lineTo 502.323 76.583
+lineTo 502.323 75.233
+lineTo 490.323 75.233
+closePath
+fillStyle = rgba(243,230,38,1)
+fill nonzero
+beginPath
+moveTo 490.323 75.583
+lineTo 502.323 75.583
+lineTo 502.323 74.233
+lineTo 490.323 74.233
+closePath
+fillStyle = rgba(246,230,38,1)
+fill nonzero
+beginPath
+moveTo 490.323 74.583
+lineTo 502.323 74.583
+lineTo 502.323 73.233
+lineTo 490.323 73.233
+closePath
+fillStyle = rgba(249,231,37,1)
+fill nonzero
+beginPath
+moveTo 490.323 73.583
+lineTo 502.323 73.583
+lineTo 502.323 72.583
+lineTo 490.323 72.583
+closePath
+fillStyle = rgba(252,231,37,1)
+fill nonzero
+beginPath
+moveTo 490.323 288.567
+lineTo 502.323 288.567
+lineTo 502.323 72.583
+lineTo 490.323 72.583
+closePath
+strokeStyle = rgba(57,65,77,1)
+lineWidth = 0.9
+miterLimit = 4
+lineCap = butt
+lineJoin = miter
+setLineDash []
+lineDashOffset = 0
+stroke
+beginPath
+moveTo 502.323 258.776
+lineTo 505.323 258.776
+moveTo 502.323 221.537
+lineTo 505.323 221.537
+moveTo 502.323 184.299
+lineTo 505.323 184.299
+moveTo 502.323 147.06
+lineTo 505.323 147.06
+moveTo 502.323 109.822
+lineTo 505.323 109.822
+moveTo 502.323 72.583
+lineTo 505.323 72.583
+strokeStyle = rgba(57,65,77,1)
+lineWidth = 0.9
+miterLimit = 4
+lineCap = butt
+lineJoin = miter
+setLineDash []
+lineDashOffset = 0
+stroke
+save
+font = 400 12px "Inter", "-apple-system", "BlinkMacSystemFont", "Segoe UI", "Roboto", "Helvetica Neue", "Arial", sans-serif
+fillStyle = rgba(20,24,31,1)
+fillText 509.323 261.842 "5"
+restore
+save
+font = 400 12px "Inter", "-apple-system", "BlinkMacSystemFont", "Segoe UI", "Roboto", "Helvetica Neue", "Arial", sans-serif
+fillStyle = rgba(20,24,31,1)
+fillText 509.323 224.603 "10"
+restore
+save
+font = 400 12px "Inter", "-apple-system", "BlinkMacSystemFont", "Segoe UI", "Roboto", "Helvetica Neue", "Arial", sans-serif
+fillStyle = rgba(20,24,31,1)
+fillText 509.323 187.365 "15"
+restore
+save
+font = 400 12px "Inter", "-apple-system", "BlinkMacSystemFont", "Segoe UI", "Roboto", "Helvetica Neue", "Arial", sans-serif
+fillStyle = rgba(20,24,31,1)
+fillText 509.323 150.126 "20"
+restore
+save
+font = 400 12px "Inter", "-apple-system", "BlinkMacSystemFont", "Segoe UI", "Roboto", "Helvetica Neue", "Arial", sans-serif
+fillStyle = rgba(20,24,31,1)
+fillText 509.323 112.888 "25"
+restore
+save
+font = 400 12px "Inter", "-apple-system", "BlinkMacSystemFont", "Segoe UI", "Roboto", "Helvetica Neue", "Arial", sans-serif
+fillStyle = rgba(20,24,31,1)
+fillText 509.323 75.649 "30"
+restore
+save
+translate 529.667 180.575
+rotate 1.571
+translate -529.667 -180.575
+font = 500 13.333px "Inter", "-apple-system", "BlinkMacSystemFont", "Segoe UI", "Roboto", "Helvetica Neue", "Arial", sans-serif
+fillStyle = rgba(20,24,31,1)
+fillText 513.36 180.575 "count"
+restore

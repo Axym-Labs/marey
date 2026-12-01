@@ -22,6 +22,7 @@
 
   <ItemGroup>
     <Compile Include="Grid.fs" />
+    <Compile Include="Tri.fs" />
     <Compile Include="Field.fs" />
     <Compile Include="Phase.fs" />
     <!-- The unit-required mode, after the implementations it reaches. -->

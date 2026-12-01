@@ -33,11 +33,30 @@ namespace Marey
               lo: float<'x> -> hi: float<'x> -> count: int -> float<'x> array
 
     [<RequireQualifiedAccess>]
+    type PixelOrigin =
+
+        | Upper
+
+        | Lower
+
+    [<RequireQualifiedAccess>]
     module ScalarGrid =
 
         val create:
           xs: float<'x> seq ->
             ys: float<'y> seq -> values: float<'v> seq -> ScalarGrid<'x,'y,'v>
+
+        val ofPixelRows:
+          origin: PixelOrigin ->
+            x0: float<'x> * x1: float<'x> ->
+              y0: float<'y> * y1: float<'y> ->
+                rows: float<'v> seq seq -> ScalarGrid<'x,'y,'v>
+
+        val ofPixels:
+          origin: PixelOrigin ->
+            x0: float<'x> * x1: float<'x> ->
+              y0: float<'y> * y1: float<'y> ->
+                a: float<'v> array2d -> ScalarGrid<'x,'y,'v>
 
         val sample:
           xs: float<'x> seq ->
@@ -80,6 +99,39 @@ namespace Marey
         val magnitude: g: VectorGrid<'x,'y,'v,'v> -> ScalarGrid<'x,'y,'v>
 
         val missing: g: VectorGrid<'x,'y,'u,'w> -> int
+
+namespace Marey
+
+    type TriMesh<[<Measure>] 'x,[<Measure>] 'y> =
+        {
+          Xs: float<'x> array
+          Ys: float<'y> array
+          Triangles: int array
+        }
+
+        static member Delaunay: xs: float seq * ys: float seq -> TriMesh<1,1>
+
+    [<RequireQualifiedAccess>]
+    module TriMesh =
+
+        val delaunay: xs: float<'x> seq -> ys: float<'y> seq -> TriMesh<'x,'y>
+
+        val ofTriangles:
+          xs: float<'x> seq ->
+            ys: float<'y> seq ->
+            triangles: (int * int * int) seq -> TriMesh<'x,'y>
+
+        val count: m: TriMesh<'x,'y> -> int
+
+        val withoutLongerThan:
+          d: float<'u> -> m: TriMesh<'u,'u> -> TriMesh<'u,'u>
+
+        val edges: m: TriMesh<'x,'y> -> (int * int) array
+
+        val interpolate:
+          xs: float<'x> seq ->
+            ys: float<'y> seq ->
+            values: float<'v> seq -> m: TriMesh<'x,'y> -> ScalarGrid<'x,'y,'v>
 
 namespace Marey
 
@@ -254,6 +306,18 @@ namespace Marey
                      ((null :> obj))>] yUnit: IUnit -> Figure
 
         static member
+          Mesh: xEdges: float seq * yEdges: float seq * values: float seq *
+                [<System.Runtime.InteropServices.Optional;
+                  System.Runtime.InteropServices.DefaultParameterValue
+                  ((null :> obj))>] xUnit: IUnit *
+                [<System.Runtime.InteropServices.Optional;
+                  System.Runtime.InteropServices.DefaultParameterValue
+                  ((null :> obj))>] yUnit: IUnit *
+                [<System.Runtime.InteropServices.Optional;
+                  System.Runtime.InteropServices.DefaultParameterValue
+                  ((null :> obj))>] valueUnit: IUnit -> Figure
+
+        static member
           Quiver: g: VectorGrid<1,1,1,1> *
                   [<System.Runtime.InteropServices.Optional;
                     System.Runtime.InteropServices.DefaultParameterValue
@@ -306,6 +370,84 @@ namespace Marey
                            [<System.Runtime.InteropServices.Optional;
                              System.Runtime.InteropServices.DefaultParameterValue
                              ((null :> obj))>] yUnit: IUnit -> Figure
+
+        static member
+          Tribands: mesh: TriMesh<1,1> * values: float seq *
+                    [<System.Runtime.InteropServices.Optional;
+                      System.Runtime.InteropServices.DefaultParameterValue
+                      ((null :> obj))>] xUnit: IUnit *
+                    [<System.Runtime.InteropServices.Optional;
+                      System.Runtime.InteropServices.DefaultParameterValue
+                      ((null :> obj))>] yUnit: IUnit *
+                    [<System.Runtime.InteropServices.Optional;
+                      System.Runtime.InteropServices.DefaultParameterValue
+                      ((null :> obj))>] valueUnit: IUnit -> Figure
+
+        static member
+          TribandsWith: ramp: Ramp * levels: float seq * mesh: TriMesh<1,1> *
+                        values: float seq *
+                        [<System.Runtime.InteropServices.Optional;
+                          System.Runtime.InteropServices.DefaultParameterValue
+                          ((null :> obj))>] xUnit: IUnit *
+                        [<System.Runtime.InteropServices.Optional;
+                          System.Runtime.InteropServices.DefaultParameterValue
+                          ((null :> obj))>] yUnit: IUnit *
+                        [<System.Runtime.InteropServices.Optional;
+                          System.Runtime.InteropServices.DefaultParameterValue
+                          ((null :> obj))>] valueUnit: IUnit -> Figure
+
+        static member
+          Tricontours: mesh: TriMesh<1,1> * values: float seq *
+                       [<System.Runtime.InteropServices.Optional;
+                         System.Runtime.InteropServices.DefaultParameterValue
+                         ((null :> obj))>] xUnit: IUnit *
+                       [<System.Runtime.InteropServices.Optional;
+                         System.Runtime.InteropServices.DefaultParameterValue
+                         ((null :> obj))>] yUnit: IUnit -> Figure
+
+        static member
+          TricontoursAt: levels: float seq * mesh: TriMesh<1,1> *
+                         values: float seq *
+                         [<System.Runtime.InteropServices.Optional;
+                           System.Runtime.InteropServices.DefaultParameterValue
+                           ((null :> obj))>] xUnit: IUnit *
+                         [<System.Runtime.InteropServices.Optional;
+                           System.Runtime.InteropServices.DefaultParameterValue
+                           ((null :> obj))>] yUnit: IUnit -> Figure
+
+        static member
+          Tripcolor: mesh: TriMesh<1,1> * values: float seq *
+                     [<System.Runtime.InteropServices.Optional;
+                       System.Runtime.InteropServices.DefaultParameterValue
+                       ((null :> obj))>] xUnit: IUnit *
+                     [<System.Runtime.InteropServices.Optional;
+                       System.Runtime.InteropServices.DefaultParameterValue
+                       ((null :> obj))>] yUnit: IUnit *
+                     [<System.Runtime.InteropServices.Optional;
+                       System.Runtime.InteropServices.DefaultParameterValue
+                       ((null :> obj))>] valueUnit: IUnit -> Figure
+
+        static member
+          TripcolorWith: ramp: Ramp * smooth: bool * mesh: TriMesh<1,1> *
+                         values: float seq *
+                         [<System.Runtime.InteropServices.Optional;
+                           System.Runtime.InteropServices.DefaultParameterValue
+                           ((null :> obj))>] xUnit: IUnit *
+                         [<System.Runtime.InteropServices.Optional;
+                           System.Runtime.InteropServices.DefaultParameterValue
+                           ((null :> obj))>] yUnit: IUnit *
+                         [<System.Runtime.InteropServices.Optional;
+                           System.Runtime.InteropServices.DefaultParameterValue
+                           ((null :> obj))>] valueUnit: IUnit -> Figure
+
+        static member
+          Triplot: mesh: TriMesh<1,1> *
+                   [<System.Runtime.InteropServices.Optional;
+                     System.Runtime.InteropServices.DefaultParameterValue
+                     ((null :> obj))>] xUnit: IUnit *
+                   [<System.Runtime.InteropServices.Optional;
+                     System.Runtime.InteropServices.DefaultParameterValue
+                     ((null :> obj))>] yUnit: IUnit -> Figure
 
         static member
           WithContourLabels: [<System.Runtime.InteropServices.Optional;
@@ -435,6 +577,13 @@ namespace Marey.UnitsOfMeasure
             uy: Marey.U<'y> ->
             uv: Marey.U<'v> -> g: Marey.ScalarGrid<'x,'y,'v> -> Marey.Figure
 
+        val mesh:
+          ux: Marey.U<'x> ->
+            uy: Marey.U<'y> ->
+            uv: Marey.U<'v> ->
+            xEdges: float<'x> seq ->
+            yEdges: float<'y> seq -> values: float<'v> seq -> Marey.Figure
+
         val heatmap:
           ux: Marey.U<'x> ->
             uy: Marey.U<'y> ->
@@ -463,6 +612,49 @@ namespace Marey.UnitsOfMeasure
           ux: Marey.U<'x> ->
             uy: Marey.U<'y> ->
             uv: Marey.U<'v> -> g: Marey.ScalarGrid<'x,'y,'v> -> Marey.Figure
+
+        val tricontoursAt:
+          levels: float<'v> seq ->
+            ux: Marey.U<'x> ->
+            uy: Marey.U<'y> ->
+            m: Marey.TriMesh<'x,'y> -> values: float<'v> seq -> Marey.Figure
+
+        val tricontours:
+          ux: Marey.U<'x> ->
+            uy: Marey.U<'y> ->
+            m: Marey.TriMesh<'x,'y> -> values: float<'v> seq -> Marey.Figure
+
+        val tribandsWith:
+          ramp: Marey.Ramp ->
+            levels: float<'v> seq ->
+            ux: Marey.U<'x> ->
+            uy: Marey.U<'y> ->
+            uv: Marey.U<'v> ->
+            m: Marey.TriMesh<'x,'y> -> values: float<'v> seq -> Marey.Figure
+
+        val tribands:
+          ux: Marey.U<'x> ->
+            uy: Marey.U<'y> ->
+            uv: Marey.U<'v> ->
+            m: Marey.TriMesh<'x,'y> -> values: float<'v> seq -> Marey.Figure
+
+        val tripcolorWith:
+          ramp: Marey.Ramp ->
+            smooth: bool ->
+            ux: Marey.U<'x> ->
+            uy: Marey.U<'y> ->
+            uv: Marey.U<'v> ->
+            m: Marey.TriMesh<'x,'y> -> values: float<'v> seq -> Marey.Figure
+
+        val tripcolor:
+          ux: Marey.U<'x> ->
+            uy: Marey.U<'y> ->
+            uv: Marey.U<'v> ->
+            m: Marey.TriMesh<'x,'y> -> values: float<'v> seq -> Marey.Figure
+
+        val triplot:
+          ux: Marey.U<'x> ->
+            uy: Marey.U<'y> -> m: Marey.TriMesh<'x,'y> -> Marey.Figure
 
         val quiver:
           ux: Marey.U<'x> ->
@@ -521,6 +713,46 @@ namespace Marey.UnitsOfMeasure
           ("Marey.UnitsOfMeasure is open, so this takes a witness per unit: Field.heatmapWith. Field.HeatmapWith(…) is the unit-optional spelling, for code that does not open this namespace.",
            true)>]
         val HeatmapWith: obj -> Marey.Figure
+
+        [<System.Obsolete
+          ("Marey.UnitsOfMeasure is open, so this takes a witness per unit: Field.tricontoursAt. Field.TricontoursAt(…) is the unit-optional spelling, for code that does not open this namespace.",
+           true)>]
+        val TricontoursAt: obj -> Marey.Figure
+
+        [<System.Obsolete
+          ("Marey.UnitsOfMeasure is open, so this takes a witness per unit: Field.tricontours. Field.Tricontours(…) is the unit-optional spelling, for code that does not open this namespace.",
+           true)>]
+        val Tricontours: obj -> Marey.Figure
+
+        [<System.Obsolete
+          ("Marey.UnitsOfMeasure is open, so this takes a witness per unit: Field.tribandsWith. Field.TribandsWith(…) is the unit-optional spelling, for code that does not open this namespace.",
+           true)>]
+        val TribandsWith: obj -> Marey.Figure
+
+        [<System.Obsolete
+          ("Marey.UnitsOfMeasure is open, so this takes a witness per unit: Field.tribands. Field.Tribands(…) is the unit-optional spelling, for code that does not open this namespace.",
+           true)>]
+        val Tribands: obj -> Marey.Figure
+
+        [<System.Obsolete
+          ("Marey.UnitsOfMeasure is open, so this takes a witness per unit: Field.tripcolorWith. Field.TripcolorWith(…) is the unit-optional spelling, for code that does not open this namespace.",
+           true)>]
+        val TripcolorWith: obj -> Marey.Figure
+
+        [<System.Obsolete
+          ("Marey.UnitsOfMeasure is open, so this takes a witness per unit: Field.tripcolor. Field.Tripcolor(…) is the unit-optional spelling, for code that does not open this namespace.",
+           true)>]
+        val Tripcolor: obj -> Marey.Figure
+
+        [<System.Obsolete
+          ("Marey.UnitsOfMeasure is open, so this takes a witness per unit: Field.triplot. Field.Triplot(…) is the unit-optional spelling, for code that does not open this namespace.",
+           true)>]
+        val Triplot: obj -> Marey.Figure
+
+        [<System.Obsolete
+          ("Marey.UnitsOfMeasure is open, so this takes a witness per unit: Field.mesh. Field.Mesh(…) is the unit-optional spelling, for code that does not open this namespace.",
+           true)>]
+        val Mesh: obj -> Marey.Figure
 
         [<System.Obsolete
           ("Marey.UnitsOfMeasure is open, so this takes a witness per unit: Field.heatmap. Field.Heatmap(…) is the unit-optional spelling, for code that does not open this namespace.",
@@ -677,6 +909,11 @@ namespace Marey.CSharp
         static member Linear: lo: float * hi: float * count: int -> float array
 
         static member Log: lo: float * hi: float * count: int -> float array
+
+        static member
+          OfPixels: origin: Marey.PixelOrigin * x0: float * x1: float *
+                    y0: float * y1: float * a: float array2d ->
+                      Marey.ScalarGrid<1,1,1>
 
         static member
           Scalar: xs: float seq * ys: float seq *

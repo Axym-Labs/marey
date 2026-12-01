@@ -337,6 +337,22 @@ module Figures =
         check "figure-logit.tex" (Chart.render TikzBackend.render GoldenScenes.Time.surface GoldenScenes.Time.logitFigure)
         check "figure-asinh.tex" (Chart.render TikzBackend.render GoldenScenes.Time.asinhSurface GoldenScenes.Time.asinhFigure)
 
+    /// M11b's marks: a mesh, a 2-D histogram, a triangulation, stems, events, a schedule over a
+    /// time axis and an image from an array.
+    [<Fact>]
+    let ``grids and marks`` () =
+        let g = GoldenScenes.GridsAndMarks.surface
+
+        for name, fig in
+            [ "figure-mesh", GoldenScenes.GridsAndMarks.mesh
+              "figure-hist2d", GoldenScenes.GridsAndMarks.hist2d
+              "figure-tri", GoldenScenes.GridsAndMarks.tri
+              "figure-stem", GoldenScenes.GridsAndMarks.stem
+              "figure-events", GoldenScenes.GridsAndMarks.events
+              "figure-spans", GoldenScenes.GridsAndMarks.spans
+              "figure-image-array", GoldenScenes.GridsAndMarks.imageArray ] do
+            check (name + ".tex") (Chart.render TikzBackend.render g fig)
+
     /// The publication box: frame, inward and mirrored ticks, minor ticks.
     [<Fact>]
     let ``the publication theme`` () =

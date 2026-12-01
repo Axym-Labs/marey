@@ -383,7 +383,7 @@ module Coverage =
     /// Curried, and no member: the add family is `Chart.add` over a constructor in the
     /// unit-optional mode.
     let private curriedOnly =
-        set [ "addLine"; "addScatter"; "addArea"; "addErrorbar"; "addStep"; "addRibbon"; "addSegment"; "addFit"; "addLoess"; "addLoessWith"
+        set [ "addLine"; "addScatter"; "addArea"; "addErrorbar"; "addStep"; "addRibbon"; "addSegment"; "addFit"; "addLoess"; "addLoessWith"; "addStem"
               "addHLine"; "addVLine"; "addHSpan"; "addVSpan"; "addLineThrough"
               // An annotation is added like a series; its text placed by a modifier of the last layer.
               "annotate"; "withTextAt"

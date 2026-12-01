@@ -832,6 +832,138 @@ module Stat =
     let hexbin (ux: U<'ux>) (uy: U<'uy>) (xs: seq<float<'ux>>) (ys: seq<float<'uy>>) : Hexbin<'ux, 'uy> =
         hexbinWith ux uy DefaultHexagons xs ys
 
+    // ====================================================================================== bin2d
+    // — a two-dimensional histogram
+    // ======================================================================================
+
+    /// Scattered points counted into rectangular bins between stated edges: matplotlib's
+    /// `hist2d`. `Counts.[j * nx + i]` is the bin from `XEdges.[i]` to `XEdges.[i + 1]` and
+    /// `YEdges.[j]` to `YEdges.[j + 1]`; a bin with no point is **NaN**, so a colour channel over
+    /// it leaves it undrawn, as a hexbin lists no empty cell. `Density` is each count over `N`
+    /// times the bin's area, in `1/('ux·'uy)`: it integrates to 1 over the binned points.
+    type Bin2d<[<Measure>] 'ux, [<Measure>] 'uy> =
+        { XUnit: U<'ux>
+          YUnit: U<'uy>
+          XEdges: float<'ux>[]
+          YEdges: float<'uy>[]
+          Counts: float[]
+          Density: float<1 / ('ux * 'uy)>[]
+          /// The witness for `Density`.
+          DensityUnit: U<1 / ('ux * 'uy)>
+          /// The points counted.
+          N: int
+          /// Points outside the edges, or not finite.
+          Dropped: int }
+
+    /// The bin `v` falls in between ascending `edges`: half-open, `[eᵢ, eᵢ₊₁)`, except the last,
+    /// which holds its upper edge (numpy's rule). -1 outside.
+    let private binOf (edges: float[]) (v: float) =
+        let n = edges.Length - 1
+
+        if not (isFinite v) || v < edges.[0] || v > edges.[n] then
+            -1
+        elif v = edges.[n] then
+            n - 1
+        else
+            let mutable lo, hi = 0, n
+
+            while hi - lo > 1 do
+                let mid = (lo + hi) / 2
+                if edges.[mid] <= v then lo <- mid else hi <- mid
+
+            lo
+
+    /// Count into bins between stated edges, each strictly ascending, two at least.
+    let bin2dEdges
+        (ux: U<'ux>)
+        (uy: U<'uy>)
+        (xEdges: seq<float<'ux>>)
+        (yEdges: seq<float<'uy>>)
+        (xs: seq<float<'ux>>)
+        (ys: seq<float<'uy>>)
+        : Bin2d<'ux, 'uy> =
+        let xEdges = Array.ofSeq xEdges
+        let yEdges = Array.ofSeq yEdges
+        let xs = Array.ofSeq xs
+        let ys = Array.ofSeq ys
+
+        if xs.Length <> ys.Length then
+            invalidArg "ys" (sprintf "Marey: a 2-D histogram needs matching arrays — %d x values and %d y values." xs.Length ys.Length)
+
+        let ascending (name: string) (e: float[]) =
+            if e.Length < 2 || Array.exists (isFinite >> not) e || (e |> Array.pairwise |> Array.exists (fun (a, b) -> not (b > a))) then
+                invalidArg name (sprintf "Marey: a histogram's %s are at least two finite values, strictly ascending." name)
+
+        let ex = xEdges |> Array.map float
+        let ey = yEdges |> Array.map float
+        ascending "xEdges" ex
+        ascending "yEdges" ey
+        let nx, ny = ex.Length - 1, ey.Length - 1
+        let counts = Array.zeroCreate<int> (nx * ny)
+        let mutable n = 0
+
+        for k in 0 .. xs.Length - 1 do
+            let i = binOf ex (float xs.[k])
+            let j = binOf ey (float ys.[k])
+
+            if i >= 0 && j >= 0 then
+                counts.[j * nx + i] <- counts.[j * nx + i] + 1
+                n <- n + 1
+
+        let area (k: int) =
+            let i, j = k % nx, k / nx
+            (ex.[i + 1] - ex.[i]) * (ey.[j + 1] - ey.[j])
+
+        { XUnit = ux
+          YUnit = uy
+          XEdges = xEdges
+          YEdges = yEdges
+          Counts = counts |> Array.map (fun c -> if c = 0 then nan else float c)
+          Density =
+            counts
+            |> Array.mapi (fun k c ->
+                LanguagePrimitives.FloatWithMeasure<1 / ('ux * 'uy)>(if c = 0 then nan else float c / (float n * area k)))
+          DensityUnit = U.recip (U.mul ux uy)
+          N = n
+          Dropped = xs.Length - n }
+
+    /// Count into `nx` by `ny` bins spread evenly over the data's range.
+    let bin2dWith (ux: U<'ux>) (uy: U<'uy>) (nx: int, ny: int) (xs: seq<float<'ux>>) (ys: seq<float<'uy>>) : Bin2d<'ux, 'uy> =
+        if nx < 1 || ny < 1 then
+            invalidArg "nx" (sprintf "Marey: a 2-D histogram needs at least one bin each way, not %d × %d." nx ny)
+
+        let xs = Array.ofSeq xs
+        let ys = Array.ofSeq ys
+
+        let edges (n: int) (vs: float[]) =
+            let finite = vs |> Array.filter isFinite
+            let lo, hi = if finite.Length = 0 then 0.0, 1.0 else Array.min finite, Array.max finite
+            let lo, hi = if hi > lo then lo, hi else lo - 0.5, hi + 0.5
+            Array.init (n + 1) (fun i -> if i = n then hi else lo + (hi - lo) * float i / float n)
+
+        bin2dEdges
+            ux
+            uy
+            (edges nx (xs |> Array.map float) |> Array.map LanguagePrimitives.FloatWithMeasure<'ux>)
+            (edges ny (ys |> Array.map float) |> Array.map LanguagePrimitives.FloatWithMeasure<'uy>)
+            xs
+            ys
+
+    /// Count into as many bins each way as `binCountFor` gives a 1-D histogram of that axis.
+    let bin2d (ux: U<'ux>) (uy: U<'uy>) (xs: seq<float<'ux>>) (ys: seq<float<'uy>>) : Bin2d<'ux, 'uy> =
+        let xs = Array.ofSeq xs
+        let ys = Array.ofSeq ys
+        bin2dWith ux uy (binCountFor xs, binCountFor ys) xs ys
+
+    /// The same bins with those holding fewer than `cmin` points blank (NaN), as matplotlib's
+    /// `cmin`; `N` and the densities of the rest are unchanged.
+    let withMinCount (cmin: int) (b: Bin2d<'ux, 'uy>) : Bin2d<'ux, 'uy> =
+        let keep (c: float) = isFinite c && c >= float cmin
+
+        { b with
+            Counts = b.Counts |> Array.map (fun c -> if keep c then c else nan)
+            Density = Array.map2 (fun c d -> if keep c then d else LanguagePrimitives.FloatWithMeasure<1 / ('ux * 'uy)> nan) b.Counts b.Density }
+
     // ====================================================================================== loess
     // — a local regression
     // ======================================================================================

@@ -103,3 +103,43 @@ The session prints a centre at 0 and ±2π and a saddle at ±π, with eigenvalue
 tell it from a weak focus, and is called one when the real part is under a thousandth of the
 imaginary; `Phase.fixedPointsWith` states another tolerance. A field that changes in time is an
 animation of figures, and §9 films one.
+
+## Meshes, scattered probes and arrays
+
+Not every field comes on an even grid. A grid uneven on its axis, depths of 0, 1, 2, 5, 10 … 500 m,
+draws as cells whose edges lie midway between the nodes, so each row covers the depths it stands
+for; `Chart.meshIn` takes the edges themselves. Values measured at scattered probes are joined
+into triangles by `TriMesh.delaunay`, and `Field.tribands`, `tricontours`, `tripcolor` and `triplot`
+draw them; the field is linear across each triangle, so nothing is invented between the probes,
+and `TriMesh.withoutLongerThan` drops the long triangles a concave layout grows. `TriMesh.interpolate`
+samples a mesh onto a grid for every other mark. `ScalarGrid.ofPixels` reads a 2-D array as an
+image over an extent, row 0 at the top or the bottom, and `Chart.hist2d` counts points into
+rectangles, leaving the empty ones blank.
+
+```fsharp output=probes size=720x300
+let probeRng = System.Random 3
+let probeX = Array.init 120 (fun _ -> probeRng.NextDouble() * 0.2<m>)
+let probeY = Array.init 120 (fun _ -> probeRng.NextDouble() * 0.1<m>)
+let probeT = Array.map2 (fun (x: float<m>) (y: float<m>) -> 300.0<K> + 40.0<K> * exp (-((float x - 0.07) ** 2.0 + (float y - 0.05) ** 2.0) / 0.0015)) probeX probeY
+let probeMesh = TriMesh.delaunay probeX probeY
+
+let platePanel =
+    Field.tribands U.metre U.metre U.kelvin probeMesh probeT
+    |> Chart.overlay (Field.triplot U.metre U.metre probeMesh)
+    |> Chart.withEqualAspect
+    |> Chart.withPanelTitle "120 probes on a plate"
+
+let ctdDepths = [| 0.0; 1.0; 2.0; 5.0; 10.0; 20.0; 50.0; 100.0; 200.0; 500.0 |] |> Array.map (fun z -> z * 1.0<m>)
+let ctdDays = Array.init 30 (fun i -> float i * 1.0<d>)
+let ctdThermocline (t: float<d>) (z: float<m>) = (277.0 + 14.0 / (1.0 + exp ((float z - 40.0 - 10.0 * sin (float t / 5.0)) / 8.0))) * 1.0<K>
+
+let profilePanel =
+    Field.heatmap U.day U.metre U.kelvin (ScalarGrid.sample ctdDays ctdDepths ctdThermocline)
+    |> Chart.withYReversed
+    |> Chart.withYLabel "z"
+    |> Chart.withPanelTitle "A month of a profile"
+
+platePanel |> Chart.beside profilePanel
+```
+
+![Bands of temperature over a Delaunay triangulation of 120 scattered probes, its edges drawn, beside a month of a temperature profile over uneven depths, each row between its neighbours](../figures/probes.svg)

@@ -373,6 +373,17 @@ module Chart =
         fig
         |> addLayers (fun i -> [| layerOf "" fig.Theme i GeomLine (Erase.packSeries (series "" ux uy x y)) |])
 
+    /// Stems from zero to each point, a marker at each tip: matplotlib's `stem`. The y domain
+    /// reaches the baseline, as a bar's does.
+    let internal stem (ux: U<'ux>) (uy: U<'uy>) (x: float<'ux>[]) (y: float<'uy>[]) : Figure =
+        let s = series "" ux uy x y
+        ofSeries (GeomStem 0.0) { s with YScale = Scale.withDomain (withZero (paddedOr 0.05 y)) s.YScale }
+
+    let internal addStem (ux: U<'ux>) (uy: U<'uy>) (x: float<'ux>[]) (y: float<'uy>[]) (fig: Figure) : Figure =
+        let s = series "" ux uy x y
+        let s = { s with YScale = Scale.withDomain (withZero (paddedOr 0.05 y)) s.YScale }
+        fig |> addLayers (fun i -> [| layerOf "" fig.Theme i (GeomStem 0.0) (Erase.packSeries s) |])
+
     let internal addScatter (ux: U<'ux>) (uy: U<'uy>) (x: float<'ux>[]) (y: float<'uy>[]) (fig: Figure) : Figure =
         fig
         |> addLayers (fun i -> [| layerOf "" fig.Theme i GeomPoint (Erase.packSeries (series "" ux uy x y)) |])
@@ -717,6 +728,59 @@ module Chart =
             let _, s = barSeries uy keys values
             ofSeries (Geom.bar 0.7 s) s |> unlabelledX
 
+        /// How much of its row's band an event's tick or a span's bar takes.
+        [<Literal>]
+        let RowHeight = 0.8
+
+        /// A categorical y is titled by its rows, as a categorical x is by its bands.
+        let private unlabelledY (fig: Figure) =
+            { fig with
+                Panels =
+                    fig.Panels
+                    |> Array.map (fun p ->
+                        { p with
+                            YAxis = { p.YAxis with Label = Some "" } }) }
+
+        /// **Events in rows** (matplotlib's `eventplot`): a short upright tick at each instant,
+        /// in the band of its row's key, the rows named by their keys in first-appearance order
+        /// from the bottom. A row with no events keeps its band.
+        let internal events (ux: U<'ux>) (rows: ('k * float<'ux>[])[]) : Figure =
+            let keys = rows |> Array.map fst
+            let levels = Levels.ofSeq keys
+            let at = Levels.positions levels keys
+            let xs = rows |> Array.collect snd
+            let mids = rows |> Array.mapi (fun i (_, ts) -> Array.create ts.Length at.[i]) |> Array.collect id
+
+            let s: Series<'ux, 1> =
+                { Name = ""
+                  X = xs
+                  Y = mids |> Array.map (fun y -> (y - RowHeight / 2.0) * 1.0<1>)
+                  XScale = Scale.linear ux (paddedOr 0.05 xs)
+                  YScale = Levels.scale levels }
+
+            ofSeries (Geom.segment s xs (mids |> Array.map (fun y -> (y + RowHeight / 2.0) * 1.0<1>))) s |> unlabelledY
+
+        /// **Spans in rows** (matplotlib's `broken_barh`): a bar from each interval's start to its
+        /// end, in the band of its row's key. Over a time axis, a schedule.
+        let internal spans (ux: U<'ux>) (rows: ('k * (float<'ux> * float<'ux>)[])[]) : Figure =
+            let keys = rows |> Array.map fst
+            let levels = Levels.ofSeq keys
+            let at = Levels.positions levels keys
+            let starts = rows |> Array.collect (snd >> Array.map fst)
+            let ends = rows |> Array.collect (snd >> Array.map snd)
+            let mids = rows |> Array.mapi (fun i (_, iv) -> Array.create iv.Length at.[i]) |> Array.collect id
+            let bottom = mids |> Array.map (fun y -> (y - RowHeight / 2.0) * 1.0<1>)
+            let top = mids |> Array.map (fun y -> (y + RowHeight / 2.0) * 1.0<1>)
+
+            let s: Series<'ux, 1> =
+                { Name = ""
+                  X = starts
+                  Y = mids |> Array.map (fun y -> y * 1.0<1>)
+                  XScale = Scale.linear ux (paddedOr 0.05 (Array.append starts ends))
+                  YScale = Levels.scale levels }
+
+            ofSeries (Geom.rect s starts bottom ends top) s |> unlabelledY
+
         let internal scatter (uy: U<'uy>) (keys: 'k[]) (values: float<'uy>[]) : Figure =
             let _, s = series "" uy keys values
             ofSeries GeomPoint s |> unlabelledX
@@ -1007,6 +1071,14 @@ module Chart =
         static member Scatter(keys: seq<'k>, values: seq<float>, [<Optional; DefaultParameterValue(null: IUnit)>] yUnit: IUnit) : Figure =
             Category.scatter (U.erase yUnit) (Array.ofSeq keys) (Array.ofSeq values)
 
+        /// Events in rows: a tick at each instant, in its row's band.
+        static member Events(rows: seq<'k * seq<float>>, [<Optional; DefaultParameterValue(null: IUnit)>] xUnit: IUnit) : Figure =
+            Category.events (U.erase xUnit) (rows |> Seq.map (fun (k, ts) -> k, Array.ofSeq ts) |> Array.ofSeq)
+
+        /// Spans in rows: a bar from each interval's start to its end, in its row's band.
+        static member Spans(rows: seq<'k * seq<float * float>>, [<Optional; DefaultParameterValue(null: IUnit)>] xUnit: IUnit) : Figure =
+            Category.spans (U.erase xUnit) (rows |> Seq.map (fun (k, iv) -> k, Array.ofSeq iv) |> Array.ofSeq)
+
         /// Grouped bars: a bar per (key, group), the groups side by side in the key's band.
         static member BarsBy
             (keys: seq<'k>, groups: seq<'g>, values: seq<float>, [<Optional; DefaultParameterValue(null: IUnit)>] yUnit: IUnit)
@@ -1185,6 +1257,25 @@ module Chart =
             invalidArg "dpi" (sprintf "Marey: a layer is rasterised at a positive resolution in dots per inch, and %g is not one." dpi)
 
         mapLastLayer (fun l -> { l with Rasterize = Some dpi }) fig
+
+    /// **Where the last layer's stems start**, in its y numbers: 0 unless stated. The y domain
+    /// widens to reach it.
+    let withStemBaseline (baseline: float) (fig: Figure) : Figure =
+        mapLastLayer
+            (fun l ->
+                match l.Geom with
+                | GeomStem _ ->
+                    let data =
+                        l.Data.Accept
+                            { new ISeriesConsumer<PackedSeries> with
+                                member _.Apply<[<Measure>] 'ux, [<Measure>] 'uy>(s: Series<'ux, 'uy>) =
+                                    let lo, hi = s.YScale.Domain
+                                    let b = tag<'uy> baseline
+                                    Erase.packSeries { s with YScale = Scale.withDomain (min lo b, max hi b) s.YScale } }
+
+                    { l with Geom = GeomStem baseline; Data = data }
+                | _ -> invalidArg "fig" "Marey: withStemBaseline needs a stem layer last (Chart.stem or addStem).")
+            fig
 
     /// **Let the most recently added layer move the axes.** A rule, a span or an
     /// annotation marks a place on the domain the data chose and stays out of it; this puts it
@@ -1806,6 +1897,34 @@ module Chart =
     let withColorbar (f: ColorbarConfig -> ColorbarConfig) (fig: Figure) : Figure =
         mapColourGroup (fun p -> { p with Colorbar = f p.Colorbar }) fig
 
+    /// The nodes of a full lattice, if the points are one: each pairing of a distinct x with a
+    /// distinct y exactly once. The sorted xs and ys, and for each node (x fastest) its row.
+    let private latticeOf (x: float[]) (y: float[]) : (float[] * float[] * int[]) option =
+        let finite (v: float) = not (System.Double.IsNaN v || System.Double.IsInfinity v)
+
+        if x.Length <> y.Length || not (Array.forall finite x && Array.forall finite y) then
+            None
+        else
+            let xs = x |> Array.distinct |> Array.sort
+            let ys = y |> Array.distinct |> Array.sort
+
+            if xs.Length < 2 || ys.Length < 2 || xs.Length * ys.Length <> x.Length then
+                None
+            else
+                let rows = Array.create x.Length -1
+                let mutable ok = true
+
+                for k in 0 .. x.Length - 1 do
+                    let node = System.Array.BinarySearch(ys, y.[k]) * xs.Length + System.Array.BinarySearch(xs, x.[k])
+
+                    if rows.[node] >= 0 then ok <- false else rows.[node] <- k
+
+                if ok then Some(xs, ys, rows) else None
+
+    /// **A heatmap over positions.** Over a full lattice it is a field heatmap: one raster where
+    /// the lattice is even in panel space, a cell per node with edges midway between neighbours
+    /// where it is not (stated depths). Positions that are not a lattice are tiles at their
+    /// median pitch.
     let internal heatmap
         (ux: U<'ux>)
         (uy: U<'uy>)
@@ -1814,7 +1933,145 @@ module Chart =
         (y: float<'uy>[])
         (z: float<'uz>[])
         : Figure =
-        tile ux uy (pitch x) (pitch y) x y |> colorBy uz z
+        match latticeOf (Array.map float x) (Array.map float y) with
+        | Some(xs, ys, rows) when z.Length = x.Length ->
+            let domain (cs: float[]) =
+                if FieldMarks.evenlySpaced cs then
+                    let half = (cs.[1] - cs.[0]) / 2.0
+                    cs.[0] - half, cs.[cs.Length - 1] + half
+                else
+                    cs.[0], cs.[cs.Length - 1]
+
+            let x0, x1 = domain xs
+            let y0, y1 = domain ys
+            let nx = xs.Length
+
+            let s: Series<'ux, 'uy> =
+                { Name = ""
+                  X = rows |> Array.mapi (fun k _ -> tag<'ux> xs.[k % nx])
+                  Y = rows |> Array.mapi (fun k _ -> tag<'uy> ys.[k / nx])
+                  XScale = Scale.linear ux (tag<'ux> x0, tag<'ux> x1)
+                  YScale = Scale.linear uy (tag<'uy> y0, tag<'uy> y1) }
+
+            let values = rows |> Array.map (fun r -> z.[r])
+
+            ofSeries
+                (GeomField(
+                    { Xs = xs
+                      Ys = ys
+                      Values = values |> Array.map float
+                      U = [||]
+                      W = [||] },
+                    FieldHeatmap false
+                ))
+                s
+            |> colorBy uz values
+        | _ -> tile ux uy (pitch x) (pitch y) x y |> colorBy uz z
+
+    /// **A mesh** (matplotlib's `pcolormesh`): a rectangle per cell between stated edges, `nx + 1`
+    /// along x and `ny + 1` along y, coloured by its value; `values.[j * nx + i]` is the cell
+    /// right of `xEdges.[i]` and above `yEdges.[j]`. A cell whose value is NaN is not drawn.
+    /// Each rectangle is projected corner by corner, so a log or a time axis takes it.
+    let internal mesh
+        (ux: U<'ux>)
+        (uy: U<'uy>)
+        (uv: U<'uv>)
+        (xEdges: float<'ux>[])
+        (yEdges: float<'uy>[])
+        (values: float<'uv>[])
+        : Figure =
+        let nx, ny = xEdges.Length - 1, yEdges.Length - 1
+
+        if nx < 1 || ny < 1 || values.Length <> nx * ny then
+            invalidArg
+                "values"
+                (sprintf
+                    "Marey: %d x edges and %d y edges make %d × %d cells, but %d values were given."
+                    xEdges.Length
+                    yEdges.Length
+                    (max 0 nx)
+                    (max 0 ny)
+                    values.Length)
+
+        let ascending (e: float[]) = e |> Array.pairwise |> Array.forall (fun (a, b) -> b > a)
+
+        if not (ascending (Array.map float xEdges) && ascending (Array.map float yEdges)) then
+            invalidArg "xEdges" "Marey: a mesh's edges ascend strictly along each axis."
+
+        let n = nx * ny
+        let i k = k % nx
+        let j k = k / nx
+
+        let s: Series<'ux, 'uy> =
+            { Name = ""
+              X = Array.init n (fun k -> (xEdges.[i k] + xEdges.[i k + 1]) / 2.0)
+              Y = Array.init n (fun k -> (yEdges.[j k] + yEdges.[j k + 1]) / 2.0)
+              XScale = Scale.linear ux (xEdges.[0], xEdges.[nx])
+              YScale = Scale.linear uy (yEdges.[0], yEdges.[ny]) }
+
+        ofSeries
+            (Geom.rect
+                s
+                (Array.init n (fun k -> xEdges.[i k]))
+                (Array.init n (fun k -> yEdges.[j k]))
+                (Array.init n (fun k -> xEdges.[i k + 1]))
+                (Array.init n (fun k -> yEdges.[j k + 1])))
+            s
+        |> withStyle (fun st -> { st with FillOpacity = 1.0 })
+        |> colorBy uv values
+
+    /// **A 2-D histogram**, drawn: a mesh of its counts, the empty bins (NaN) not drawn, with a
+    /// colorbar of counts. `withDensity` reads it as a density instead.
+    let ofBin2d (b: Stat.Bin2d<'ux, 'uy>) : Figure =
+        mesh b.XUnit b.YUnit U.one b.XEdges b.YEdges (b.Counts |> Array.map tag<1>)
+        |> withColorLabel "count"
+
+    let internal hist2dWith (ux: U<'ux>) (uy: U<'uy>) (bins: int * int) (x: float<'ux>[]) (y: float<'uy>[]) : Figure =
+        ofBin2d (Stat.bin2dWith ux uy bins x y)
+
+    let internal hist2d (ux: U<'ux>) (uy: U<'uy>) (x: float<'ux>[]) (y: float<'uy>[]) : Figure =
+        ofBin2d (Stat.bin2d ux uy x y)
+
+    /// **The last 2-D histogram as a density**: each bin's count over the points drawn times its
+    /// area, in `1/(x·y)`, so the colours integrate to 1; the colorbar reads `p` in that unit.
+    let withDensity (fig: Figure) : Figure =
+        mapLastLayer
+            (fun l ->
+                match l.Geom, l.Channels |> Array.tryFindIndex (fun c -> match c.Map with ColorByValue _ -> true | _ -> false) with
+                | GeomRect(x0, y0, x1, y1), Some ci ->
+                    let ch = l.Channels.[ci]
+
+                    let ramp =
+                        match ch.Map with
+                        | ColorByValue(_, r) -> r
+                        | _ -> fig.Theme.Sequential
+
+                    let finite (v: float) = not (System.Double.IsNaN v || System.Double.IsInfinity v)
+                    let total = ch.Values |> Array.filter finite |> Array.sum
+
+                    let density =
+                        Array.init ch.Values.Length (fun k ->
+                            let area = (float x1.[k] - float x0.[k]) * (float y1.[k] - float y0.[k])
+                            if finite ch.Values.[k] && total > 0.0 then ch.Values.[k] / (total * area) else nan)
+
+                    let recoloured =
+                        l.Data.Accept
+                            { new ISeriesConsumer<Channel> with
+                                member _.Apply<[<Measure>] 'ux, [<Measure>] 'uy>(s: Series<'ux, 'uy>) =
+                                    let u = U.recip (U.mul s.XScale.Unit s.YScale.Unit)
+                                    let values = density |> Array.map LanguagePrimitives.FloatWithMeasure<1 / ('ux * 'uy)>
+
+                                    let domain =
+                                        match Scale.domainOf values with
+                                        | Some d -> d
+                                        | None -> LanguagePrimitives.FloatWithMeasure 0.0, LanguagePrimitives.FloatWithMeasure 1.0
+
+                                    Channel.colorByValue "p" ramp (Scale.linear u domain) values }
+
+                    { l with Channels = l.Channels |> Array.mapi (fun k c -> if k = ci then recoloured else c) }
+                | _ -> invalidArg "fig" "Marey: withDensity needs a 2-D histogram last (Chart.hist2d or a mesh coloured by counts).")
+            fig
+        |> mapColourGroup (fun p -> { p with ColorAxis = { p.ColorAxis with Label = Some "p" } })
 
     /// **A hexbin**, drawn: one hexagon per occupied cell, coloured by its density along
     /// the theme's sequential ramp, with a colorbar in `1/('ux·'uy)`. Positions in metres give
@@ -2865,6 +3122,12 @@ type Chart =
         : Figure =
         Chart.area (U.erase xUnit) (U.erase yUnit) (Array.ofSeq x) (Array.ofSeq y)
 
+    /// Stems from zero to each point, a marker at each tip.
+    static member Stem
+        (x: seq<float>, y: seq<float>, [<Optional; DefaultParameterValue(null: IUnit)>] xUnit: IUnit, [<Optional; DefaultParameterValue(null: IUnit)>] yUnit: IUnit)
+        : Figure =
+        Chart.stem (U.erase xUnit) (U.erase yUnit) (Array.ofSeq x) (Array.ofSeq y)
+
     /// Stacked areas over one x, each named series on the ones before it.
     static member StackArea
         (
@@ -3039,7 +3302,8 @@ type Chart =
     static member Ecdf(x: seq<float>, [<Optional; DefaultParameterValue(null: IUnit)>] unit: IUnit) : Figure =
         Chart.ecdf (U.erase unit) (Array.ofSeq x)
 
-    /// One tile per `(x, y)`, coloured by `z` in `valueUnit`.
+    /// `z` at each `(x, y)` in `valueUnit`: over a full lattice a field heatmap (cells with
+    /// midpoint edges where it is uneven), otherwise one tile per point.
     static member Heatmap
         (
             x: seq<float>,
@@ -3065,6 +3329,36 @@ type Chart =
             [<Optional; DefaultParameterValue(null: IUnit)>] yUnit: IUnit
         ) : Figure =
         Chart.hexbinWith (U.erase xUnit) (U.erase yUnit) across (Array.ofSeq x) (Array.ofSeq y)
+
+    /// A rectangle per cell between stated edges, coloured by `values[j * nx + i]` in `valueUnit`.
+    static member Mesh
+        (
+            xEdges: seq<float>,
+            yEdges: seq<float>,
+            values: seq<float>,
+            [<Optional; DefaultParameterValue(null: IUnit)>] xUnit: IUnit,
+            [<Optional; DefaultParameterValue(null: IUnit)>] yUnit: IUnit,
+            [<Optional; DefaultParameterValue(null: IUnit)>] valueUnit: IUnit
+        ) : Figure =
+        Chart.mesh (U.erase xUnit) (U.erase yUnit) (U.erase valueUnit) (Array.ofSeq xEdges) (Array.ofSeq yEdges) (Array.ofSeq values)
+
+    /// A 2-D histogram, its empty bins not drawn.
+    static member Hist2d
+        (x: seq<float>, y: seq<float>, [<Optional; DefaultParameterValue(null: IUnit)>] xUnit: IUnit, [<Optional; DefaultParameterValue(null: IUnit)>] yUnit: IUnit)
+        : Figure =
+        Chart.hist2d (U.erase xUnit) (U.erase yUnit) (Array.ofSeq x) (Array.ofSeq y)
+
+    /// A 2-D histogram of `nx` by `ny` bins over the data's range.
+    static member Hist2dWith
+        (
+            nx: int,
+            ny: int,
+            x: seq<float>,
+            y: seq<float>,
+            [<Optional; DefaultParameterValue(null: IUnit)>] xUnit: IUnit,
+            [<Optional; DefaultParameterValue(null: IUnit)>] yUnit: IUnit
+        ) : Figure =
+        Chart.hist2dWith (U.erase xUnit) (U.erase yUnit) (nx, ny) (Array.ofSeq x) (Array.ofSeq y)
 
     /// The typed series under the axes, for `Chart.ofSeries` and the stats that take one.
     static member Series

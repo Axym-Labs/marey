@@ -97,6 +97,14 @@ type FigureExtensions =
     [<Extension>]
     static member HollowByKey(fig: Figure, keys: seq<'k>) = Chart.hollowByKey keys fig
 
+    /// Where the last layer's stems start, in its y numbers.
+    [<Extension>]
+    static member WithStemBaseline(fig: Figure, baseline: float) = Chart.withStemBaseline baseline fig
+
+    /// The last 2-D histogram's colours as a density, in 1/(x·y).
+    [<Extension>]
+    static member WithDensity(fig: Figure) = Chart.withDensity fig
+
     /// Each bar's value written by it, in each value's own decimals.
     [<Extension>]
     static member AddBarLabels(fig: Figure) = Chart.addBarLabels FormatAuto fig
@@ -649,6 +657,14 @@ type Category =
 
     static member Violin(keys: seq<'k>, values: seq<float>, [<Optional; DefaultParameterValue(null: IUnit)>] yUnit: IUnit) =
         Chart.Category.Violin(keys, values, yUnit)
+
+    /// Events in rows: a tick at each instant, in its row's band.
+    static member Events(rows: seq<'k * seq<float>>, [<Optional; DefaultParameterValue(null: IUnit)>] xUnit: IUnit) =
+        Chart.Category.Events(rows, xUnit)
+
+    /// Spans in rows: a bar from each interval's start to its end, in its row's band.
+    static member Spans(rows: seq<'k * seq<float * float>>, [<Optional; DefaultParameterValue(null: IUnit)>] xUnit: IUnit) =
+        Chart.Category.Spans(rows, xUnit)
 
     /// Grouped bars: a bar per (key, group), the groups side by side in the key's band.
     static member BarsBy(keys: seq<'k>, groups: seq<'g>, values: seq<float>, [<Optional; DefaultParameterValue(null: IUnit)>] yUnit: IUnit) =

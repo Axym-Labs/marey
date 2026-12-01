@@ -116,6 +116,14 @@ type FieldPayload<[<Measure>] 'p> =
       U: float[]
       W: float[] }
 
+/// A triangulation as a field layer draws it: nodes, triangles as index triples (three per
+/// triangle, counter-clockwise in data space), and a value per node.
+type TriPayload<[<Measure>] 'p> =
+    { Xs: float<'p>[]
+      Ys: float<'p>[]
+      Triangles: int[]
+      Values: float[] }
+
 [<RequireQualifiedAccess>]
 module internal FieldMarks =
 
@@ -255,57 +263,98 @@ module internal FieldMarks =
 
     // ---- The heatmap ----------------------------------------------------------------
 
-    /// One pixel per node, the pixel centres on the nodes. A grid uneven in panel space — a log
-    /// grid on a linear axis — is first resampled to the same counts, evenly, so that pixel
-    /// centres can be on a lattice at all; one even in panel space is used node for node.
+    /// The cell edges of nodes along one axis: midway between neighbours, and half a gap past
+    /// each end, matplotlib's `shading='nearest'`.
+    let cellEdges (cs: float[]) : float[] =
+        let n = cs.Length
+
+        Array.init (n + 1) (fun k ->
+            if k = 0 then cs.[0] - (cs.[1] - cs.[0]) / 2.0
+            elif k = n then cs.[n - 1] + (cs.[n - 1] - cs.[n - 2]) / 2.0
+            else (cs.[k - 1] + cs.[k]) / 2.0)
+
+    /// Whether nodes stand evenly, to a part in 10⁹ of their step.
+    let evenlySpaced (cs: float[]) =
+        cs.Length < 2
+        || (let step = (cs.[cs.Length - 1] - cs.[0]) / float (cs.Length - 1)
+
+            cs
+            |> Array.mapi (fun i c -> abs (c - (cs.[0] + step * float i)))
+            |> Array.forall (fun d -> d <= 1e-9 * (abs step + 1e-300)))
+
+    /// **The heatmap.** A grid even in panel space is one raster, a pixel per node, the pixel
+    /// centres on the nodes. One uneven in panel space (stated depths, a log grid on a linear
+    /// axis) is a cell per node, its edges midway between neighbours, so a row is drawn over the
+    /// depths it stands for; cells of one colour share a path.
     let heatmap (colourOf: float -> Color option) (smooth: bool) (f: FieldPayload<nd>) : Node =
         match plane f with
         | None -> Scene.empty
         | Some p ->
-            let even (cs: float[]) =
-                let step = (cs.[cs.Length - 1] - cs.[0]) / float (cs.Length - 1)
+            let nx, ny = p.X.Length, p.Y.Length
 
-                cs
-                |> Array.mapi (fun i c -> abs (c - (cs.[0] + step * float i)))
-                |> Array.forall (fun d -> d <= 1e-9 * (abs step + 1e-300))
+            if evenlySpaced p.X && evenlySpaced p.Y then
+                let rgba = Array.zeroCreate<byte> (nx * ny * 4)
 
-            let lattice (cs: float[]) =
-                if even cs then cs
-                else Array.init cs.Length (fun i -> cs.[0] + (cs.[cs.Length - 1] - cs.[0]) * float i / float (cs.Length - 1))
+                let byte01 (c: float) = byte (Num.roundEven ((max 0.0 (min 1.0 c)) * 255.0))
 
-            let lx = lattice p.X
-            let ly = lattice p.Y
-            let resampled = not (obj.ReferenceEquals(lx, p.X) && obj.ReferenceEquals(ly, p.Y))
-            let nx, ny = lx.Length, ly.Length
-            let rgba = Array.zeroCreate<byte> (nx * ny * 4)
+                for j in 0 .. ny - 1 do
+                    for i in 0 .. nx - 1 do
+                        let v = p.At i j
 
-            let byte01 (c: float) = byte (Num.roundEven ((max 0.0 (min 1.0 c)) * 255.0))
+                        match (if finite v then colourOf v else None) with
+                        | Some c ->
+                            // Rows run top first and `nd` is y-up, so node row `ny - 1` is image row 0.
+                            let k = (((ny - 1 - j) * nx) + i) * 4
+                            rgba.[k] <- byte01 c.R
+                            rgba.[k + 1] <- byte01 c.G
+                            rgba.[k + 2] <- byte01 c.B
+                            rgba.[k + 3] <- byte01 c.A
+                        | None -> ()
 
-            for j in 0 .. ny - 1 do
-                for i in 0 .. nx - 1 do
-                    let v = if resampled then bilinearAt p lx.[i] ly.[j] else p.At i j
+                let halfX = (p.X.[nx - 1] - p.X.[0]) / float (nx - 1) / 2.0
+                let halfY = (p.Y.[ny - 1] - p.Y.[0]) / float (ny - 1) / 2.0
 
-                    match (if finite v then colourOf v else None) with
-                    | Some c ->
-                        // Rows run top first and `nd` is y-up, so node row `ny - 1` is image row 0.
-                        let k = (((ny - 1 - j) * nx) + i) * 4
-                        rgba.[k] <- byte01 c.R
-                        rgba.[k + 1] <- byte01 c.G
-                        rgba.[k + 2] <- byte01 c.B
-                        rgba.[k + 3] <- byte01 c.A
-                    | None -> ()
+                Raster
+                    { Image = { Width = nx; Height = ny; Rgba = rgba }
+                      Bounds =
+                        { X0 = (p.X.[0] - halfX) * 1.0<nd>
+                          Y0 = (p.Y.[0] - halfY) * 1.0<nd>
+                          X1 = (p.X.[nx - 1] + halfX) * 1.0<nd>
+                          Y1 = (p.Y.[ny - 1] + halfY) * 1.0<nd> }
+                      Smooth = smooth }
+            else
+                let ex = cellEdges p.X
+                let ey = cellEdges p.Y
+                // Colour by colour, in the order each first appears, so the output is the data's.
+                let byColour = System.Collections.Generic.Dictionary<Color, ResizeArray<PathSeg>>()
+                let order = ResizeArray<Color>()
 
-            let halfX = (lx.[nx - 1] - lx.[0]) / float (nx - 1) / 2.0
-            let halfY = (ly.[ny - 1] - ly.[0]) / float (ny - 1) / 2.0
+                for j in 0 .. ny - 1 do
+                    for i in 0 .. nx - 1 do
+                        let v = p.At i j
 
-            Raster
-                { Image = { Width = nx; Height = ny; Rgba = rgba }
-                  Bounds =
-                    { X0 = (lx.[0] - halfX) * 1.0<nd>
-                      Y0 = (ly.[0] - halfY) * 1.0<nd>
-                      X1 = (lx.[nx - 1] + halfX) * 1.0<nd>
-                      Y1 = (ly.[ny - 1] + halfY) * 1.0<nd> }
-                  Smooth = smooth }
+                        match (if finite v then colourOf v else None) with
+                        | Some c ->
+                            let segs =
+                                match byColour.TryGetValue c with
+                                | true, segs -> segs
+                                | _ ->
+                                    let segs = ResizeArray<PathSeg>()
+                                    byColour.[c] <- segs
+                                    order.Add c
+                                    segs
+
+                            let at (x: float) (y: float) : Vec2<nd> = { X = x * 1.0<nd>; Y = y * 1.0<nd> }
+                            segs.Add(MoveTo(at ex.[i] ey.[j]))
+                            segs.Add(LineTo(at ex.[i + 1] ey.[j]))
+                            segs.Add(LineTo(at ex.[i + 1] ey.[j + 1]))
+                            segs.Add(LineTo(at ex.[i] ey.[j + 1]))
+                            segs.Add ClosePath
+                        | None -> ()
+
+                // Outlined in their own colour, as tiles are: a shared edge left to antialiasing
+                // shows a hairline of background, which reads as structure in the data.
+                Group(order.ToArray() |> Array.map (fun c -> Path(byColour.[c].ToArray(), Some(Stroke.solid c 0.5<px>), Some(Solid c), NonZero)))
 
     // ---- Marching squares -------------------------------------------------------------
     //
@@ -1585,3 +1634,214 @@ module internal FieldMarks =
                   Bounds = bounds
                   Smooth = true }
         | None -> Scene.empty
+
+    // ---- Triangulations -------------------------------------------------------------------
+    //
+    // Marching triangles: on each triangle the field is the linear interpolant of its three
+    // values, so a level crosses it in one straight segment and a band is a convex polygon.
+    // There is no saddle to decide, and on a field linear in data a contour is straight.
+
+    /// The triangles whose three values are finite, as their corners' indices.
+    let private liveTriangles (t: TriPayload<nd>) =
+        [| for k in 0 .. t.Triangles.Length / 3 - 1 do
+               let a, b, c = t.Triangles.[3 * k], t.Triangles.[3 * k + 1], t.Triangles.[3 * k + 2]
+
+               if finite t.Values.[a] && finite t.Values.[b] && finite t.Values.[c] then
+                   yield struct (a, b, c) |]
+
+    let private node (t: TriPayload<nd>) (i: int) : Vec2<nd> = { X = t.Xs.[i]; Y = t.Ys.[i] }
+
+    /// Where `level` crosses the edge from node `a` to node `b`, by the linear interpolant.
+    let private triCrossing (t: TriPayload<nd>) (level: float) (a: int) (b: int) : Vec2<nd> =
+        let va, vb = t.Values.[a], t.Values.[b]
+        let s = (level - va) / (vb - va)
+        { X = t.Xs.[a] + (t.Xs.[b] - t.Xs.[a]) * s; Y = t.Ys.[a] + (t.Ys.[b] - t.Ys.[a]) * s }
+
+    /// **Contours on a triangulation**: per level, a segment across each triangle it
+    /// crosses, chained through the edges the segments share into polylines.
+    let triContours (mapPt: Vec2<nd> -> Vec2<nd>) (stroke: Stroke) (levels: float[]) (t: TriPayload<nd>) : Node =
+        let tris = liveTriangles t
+        let edgeKey (a: int) (b: int) = struct (min a b, max a b)
+
+        let segs =
+            [| for level in levels |> Array.filter finite do
+                   // Segments as their two crossed edges; an edge is crossed when its ends lie
+                   // on two sides, a value equal to the level counting as above.
+                   let pieces =
+                       [| for struct (a, b, c) in tris do
+                              let above i = t.Values.[i] >= level
+                              let crossed = [| for a, b in [ a, b; b, c; c, a ] do if above a <> above b then yield edgeKey a b |]
+                              if crossed.Length = 2 then yield struct (crossed.[0], crossed.[1]) |]
+
+                   let at = Collections.Generic.Dictionary<struct (int * int), ResizeArray<int>>()
+
+                   pieces
+                   |> Array.iteri (fun i (struct (e, f)) ->
+                       for key in [ e; f ] do
+                           match at.TryGetValue key with
+                           | true, l -> l.Add i
+                           | _ -> at.[key] <- ResizeArray [ i ])
+
+                   let used = Array.zeroCreate<bool> pieces.Length
+                   let point (struct (a, b)) = mapPt (triCrossing t level a b)
+
+                   // From a piece, walk on through the edge `from` leads to, while an unused
+                   // piece shares it.
+                   let walk (start: int) (through: struct (int * int)) =
+                       let line = ResizeArray<struct (int * int)>([ through ])
+                       let mutable edge = through
+                       let mutable go = true
+
+                       while go do
+                           match at.[edge] |> Seq.tryFind (fun i -> not used.[i]) with
+                           | Some i ->
+                               used.[i] <- true
+                               let struct (e, f) = pieces.[i]
+                               edge <- if e = edge then f else e
+                               line.Add edge
+                           | None -> go <- false
+
+                       ignore start
+                       line
+
+                   for i in 0 .. pieces.Length - 1 do
+                       if not used.[i] then
+                           used.[i] <- true
+                           let struct (e, f) = pieces.[i]
+                           let forward = walk i f
+                           let back = walk i e
+                           let keys = Seq.append (Seq.rev back) forward |> Array.ofSeq
+                           yield MoveTo(point keys.[0])
+
+                           for k in 1 .. keys.Length - 1 do
+                               yield LineTo(point keys.[k]) |]
+
+        if segs.Length = 0 then Scene.empty else Path(segs, Some stroke, None, NonZero)
+
+    /// The part of a triangle where `lo <= v <= hi`, by clipping its polygon twice against the
+    /// linear interpolant (Sutherland–Hodgman), as points with their values.
+    let private clipBand (lo: float) (hi: float) (poly: (Vec2<nd> * float)[]) =
+        let clip (keep: float -> bool) (cut: float) (ps: (Vec2<nd> * float)[]) =
+            [| for i in 0 .. ps.Length - 1 do
+                   let p, vp = ps.[i]
+                   let q, vq = ps.[(i + 1) % ps.Length]
+
+                   if keep vp then yield p, vp
+
+                   if keep vp <> keep vq then
+                       let s = (cut - vp) / (vq - vp)
+                       yield { X = p.X + (q.X - p.X) * s; Y = p.Y + (q.Y - p.Y) * s }, cut |]
+
+        poly |> clip (fun v -> v >= lo) lo |> clip (fun v -> v <= hi) hi
+
+    /// **Bands on a triangulation**: between consecutive levels, each triangle's part in the
+    /// band, filled in the band's colour (its middle value's), one path per band.
+    let triBands (mapPt: Vec2<nd> -> Vec2<nd>) (colourOf: float -> Color option) (levels: float[]) (t: TriPayload<nd>) : Node =
+        let sorted = levels |> Array.filter finite |> Array.distinct |> Array.sort
+        let tris = liveTriangles t
+
+        Group
+            [| for k in 0 .. sorted.Length - 2 do
+                   let lo, hi = sorted.[k], sorted.[k + 1]
+
+                   match colourOf ((lo + hi) / 2.0) with
+                   | None -> ()
+                   | Some colour ->
+                       let segs =
+                           [| for struct (a, b, c) in tris do
+                                  let poly = clipBand lo hi [| node t a, t.Values.[a]; node t b, t.Values.[b]; node t c, t.Values.[c] |]
+
+                                  if poly.Length >= 3 then
+                                      yield MoveTo(mapPt (fst poly.[0]))
+
+                                      for i in 1 .. poly.Length - 1 do
+                                          yield LineTo(mapPt (fst poly.[i]))
+
+                                      yield ClosePath |]
+
+                       if segs.Length > 0 then
+                           yield Path(segs, Some(Stroke.solid colour 0.5<px>), Some(Solid colour), NonZero) |]
+
+    /// **A heatmap on a triangulation**: flat, each triangle in its three values' mean,
+    /// triangles of one colour in one path; or smooth, a raster at the plot's resolution with
+    /// each pixel the linear interpolant of the triangle it falls in.
+    let triHeatmap (mapPt: Vec2<nd> -> Vec2<nd>) (plotSize: Extent<px>) (colourOf: float -> Color option) (smooth: bool) (t: TriPayload<nd>) : Node =
+        let tris = liveTriangles t
+
+        if tris.Length = 0 then
+            Scene.empty
+        elif not smooth then
+            let byColour = Collections.Generic.Dictionary<Color, ResizeArray<PathSeg>>()
+            let order = ResizeArray<Color>()
+
+            for struct (a, b, c) in tris do
+                match colourOf ((t.Values.[a] + t.Values.[b] + t.Values.[c]) / 3.0) with
+                | Some colour ->
+                    let segs =
+                        match byColour.TryGetValue colour with
+                        | true, s -> s
+                        | _ ->
+                            let s = ResizeArray<PathSeg>()
+                            byColour.[colour] <- s
+                            order.Add colour
+                            s
+
+                    segs.Add(MoveTo(mapPt (node t a)))
+                    segs.Add(LineTo(mapPt (node t b)))
+                    segs.Add(LineTo(mapPt (node t c)))
+                    segs.Add ClosePath
+                | None -> ()
+
+            Group(order.ToArray() |> Array.map (fun c -> Path(byColour.[c].ToArray(), Some(Stroke.solid c 0.5<px>), Some(Solid c), NonZero)))
+        else
+            let corners = tris |> Array.collect (fun (struct (a, b, c)) -> [| mapPt (node t a); mapPt (node t b); mapPt (node t c) |])
+            let clamp01 (v: float) = max 0.0 (min 1.0 v)
+            let x0 = corners |> Array.map (fun p -> float p.X) |> Array.min |> clamp01
+            let x1 = corners |> Array.map (fun p -> float p.X) |> Array.max |> clamp01
+            let y0 = corners |> Array.map (fun p -> float p.Y) |> Array.min |> clamp01
+            let y1 = corners |> Array.map (fun p -> float p.Y) |> Array.max |> clamp01
+            let w = max 1 (min 1024 (int (ceil ((x1 - x0) * float plotSize.Width))))
+            let h = max 1 (min 1024 (int (ceil ((y1 - y0) * float plotSize.Height))))
+
+            if x1 <= x0 || y1 <= y0 then
+                Scene.empty
+            else
+                let rgba = Array.zeroCreate<byte> (w * h * 4)
+                let byte01 (c: float) = byte (Num.roundEven ((max 0.0 (min 1.0 c)) * 255.0))
+                let px (i: int) = x0 + (x1 - x0) * (float i + 0.5) / float w
+                let py (j: int) = y0 + (y1 - y0) * (float j + 0.5) / float h
+
+                for struct (a, b, c) in tris do
+                    let pa, pb, pc = mapPt (node t a), mapPt (node t b), mapPt (node t c)
+                    let ax, ay, bx, by, cx, cy = float pa.X, float pa.Y, float pb.X, float pb.Y, float pc.X, float pc.Y
+                    let area = (bx - ax) * (cy - ay) - (by - ay) * (cx - ax)
+
+                    if area <> 0.0 then
+                        let column (x: float) = int (floor ((x - x0) / (x1 - x0) * float w - 0.5))
+                        let row (y: float) = int (floor ((y - y0) / (y1 - y0) * float h - 0.5))
+                        let i0 = max 0 (column (min ax (min bx cx)))
+                        let i1 = min (w - 1) (column (max ax (max bx cx)) + 1)
+                        let j0 = max 0 (row (min ay (min by cy)))
+                        let j1 = min (h - 1) (row (max ay (max by cy)) + 1)
+
+                        for j in j0..j1 do
+                            for i in i0..i1 do
+                                let x, y = px i, py j
+                                let wa = ((bx - x) * (cy - y) - (by - y) * (cx - x)) / area
+                                let wb = ((cx - x) * (ay - y) - (cy - y) * (ax - x)) / area
+                                let wc = 1.0 - wa - wb
+
+                                if wa >= 0.0 && wb >= 0.0 && wc >= 0.0 then
+                                    match colourOf (wa * t.Values.[a] + wb * t.Values.[b] + wc * t.Values.[c]) with
+                                    | Some colour ->
+                                        let k = ((h - 1 - j) * w + i) * 4
+                                        rgba.[k] <- byte01 colour.R
+                                        rgba.[k + 1] <- byte01 colour.G
+                                        rgba.[k + 2] <- byte01 colour.B
+                                        rgba.[k + 3] <- byte01 colour.A
+                                    | None -> ()
+
+                Raster
+                    { Image = { Width = w; Height = h; Rgba = rgba }
+                      Bounds = { X0 = x0 * 1.0<nd>; Y0 = y0 * 1.0<nd>; X1 = x1 * 1.0<nd>; Y1 = y1 * 1.0<nd> }
+                      Smooth = false }

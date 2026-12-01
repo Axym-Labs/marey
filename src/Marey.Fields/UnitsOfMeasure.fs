@@ -21,6 +21,19 @@ module Field =
         : Figure =
         Marey.Field.heatmapWith ramp smooth ux uy uv g
 
+    /// **A mesh** (matplotlib's `pcolormesh`): a cell between stated edges per value, `nx + 1`
+    /// x edges and `ny + 1` y edges for `nx × ny` values, `values.[j * nx + i]`; the counts are
+    /// checked. `Chart.meshIn` by another name, beside the field marks.
+    let mesh<[<Measure>] 'x, [<Measure>] 'y, [<Measure>] 'v>
+        (ux: U<'x>)
+        (uy: U<'y>)
+        (uv: U<'v>)
+        (xEdges: seq<float<'x>>)
+        (yEdges: seq<float<'y>>)
+        (values: seq<float<'v>>)
+        : Figure =
+        Marey.Chart.mesh ux uy uv (Array.ofSeq xEdges) (Array.ofSeq yEdges) (Array.ofSeq values)
+
     /// `heatmapWith` along the theme's sequential ramp, interpolated between nodes.
     let heatmap<[<Measure>] 'x, [<Measure>] 'y, [<Measure>] 'v>
         (ux: U<'x>)
@@ -73,6 +86,77 @@ module Field =
         (g: ScalarGrid<'x, 'y, 'v>)
         : Figure =
         Marey.Field.bands ux uy uv g
+
+    /// **Contours on a triangulation** at the given levels, by marching triangles: straight
+    /// across each triangle, where the field is linear. `values` one per mesh node.
+    let tricontoursAt<[<Measure>] 'x, [<Measure>] 'y, [<Measure>] 'v>
+        (levels: seq<float<'v>>)
+        (ux: U<'x>)
+        (uy: U<'y>)
+        (m: TriMesh<'x, 'y>)
+        (values: seq<float<'v>>)
+        : Figure =
+        Marey.Field.tricontoursAt (Array.ofSeq levels) ux uy m (Array.ofSeq values)
+
+    /// `tricontoursAt` at the round values the data's range would be ticked at.
+    let tricontours<[<Measure>] 'x, [<Measure>] 'y, [<Measure>] 'v>
+        (ux: U<'x>)
+        (uy: U<'y>)
+        (m: TriMesh<'x, 'y>)
+        (values: seq<float<'v>>)
+        : Figure =
+        Marey.Field.tricontours ux uy m (Array.ofSeq values)
+
+    /// **Filled bands on a triangulation** between consecutive levels (matplotlib's
+    /// `tricontourf`), each in its band's colour along `ramp`; the bar is one strip per band.
+    let tribandsWith<[<Measure>] 'x, [<Measure>] 'y, [<Measure>] 'v>
+        (ramp: Ramp)
+        (levels: seq<float<'v>>)
+        (ux: U<'x>)
+        (uy: U<'y>)
+        (uv: U<'v>)
+        (m: TriMesh<'x, 'y>)
+        (values: seq<float<'v>>)
+        : Figure =
+        Marey.Field.tribandsWith ramp (Array.ofSeq levels) ux uy uv m (Array.ofSeq values)
+
+    /// `tribandsWith` along the theme's sequential ramp, at round levels over the data.
+    let tribands<[<Measure>] 'x, [<Measure>] 'y, [<Measure>] 'v>
+        (ux: U<'x>)
+        (uy: U<'y>)
+        (uv: U<'v>)
+        (m: TriMesh<'x, 'y>)
+        (values: seq<float<'v>>)
+        : Figure =
+        Marey.Field.tribands ux uy uv m (Array.ofSeq values)
+
+    /// **A triangulation coloured by its values** (matplotlib's `tripcolor`): each triangle in
+    /// its corners' mean, or, `smooth`, the linear interpolant across each, as a raster.
+    let tripcolorWith<[<Measure>] 'x, [<Measure>] 'y, [<Measure>] 'v>
+        (ramp: Ramp)
+        (smooth: bool)
+        (ux: U<'x>)
+        (uy: U<'y>)
+        (uv: U<'v>)
+        (m: TriMesh<'x, 'y>)
+        (values: seq<float<'v>>)
+        : Figure =
+        Marey.Field.tripcolorWith ramp smooth ux uy uv m (Array.ofSeq values)
+
+    /// `tripcolorWith` along the theme's sequential ramp, flat per triangle.
+    let tripcolor<[<Measure>] 'x, [<Measure>] 'y, [<Measure>] 'v>
+        (ux: U<'x>)
+        (uy: U<'y>)
+        (uv: U<'v>)
+        (m: TriMesh<'x, 'y>)
+        (values: seq<float<'v>>)
+        : Figure =
+        Marey.Field.tripcolor ux uy uv m (Array.ofSeq values)
+
+    /// **A triangulation's edges** (matplotlib's `triplot`), each once, thin, in the theme's
+    /// foreground.
+    let triplot<[<Measure>] 'x, [<Measure>] 'y> (ux: U<'x>) (uy: U<'y>) (m: TriMesh<'x, 'y>) : Figure =
+        Marey.Field.triplot ux uy m
 
     /// A quiver: an arrow at every node, its length the vector's magnitude through the quiver's
     /// own scale, and a key in the plot area's corner saying what one length means — `2 m/s`,
@@ -201,6 +285,30 @@ module Field =
 
     [<Obsolete("Marey.UnitsOfMeasure is open, so this takes a witness per unit: Field.heatmapWith. Field.HeatmapWith(…) is the unit-optional spelling, for code that does not open this namespace.", true)>]
     let HeatmapWith (_: obj) : Figure = invalidOp "Marey: unreachable — an error-obsolete shadow."
+
+    [<Obsolete("Marey.UnitsOfMeasure is open, so this takes a witness per unit: Field.tricontoursAt. Field.TricontoursAt(…) is the unit-optional spelling, for code that does not open this namespace.", true)>]
+    let TricontoursAt (_: obj) : Figure = invalidOp "Marey: unreachable — an error-obsolete shadow."
+
+    [<Obsolete("Marey.UnitsOfMeasure is open, so this takes a witness per unit: Field.tricontours. Field.Tricontours(…) is the unit-optional spelling, for code that does not open this namespace.", true)>]
+    let Tricontours (_: obj) : Figure = invalidOp "Marey: unreachable — an error-obsolete shadow."
+
+    [<Obsolete("Marey.UnitsOfMeasure is open, so this takes a witness per unit: Field.tribandsWith. Field.TribandsWith(…) is the unit-optional spelling, for code that does not open this namespace.", true)>]
+    let TribandsWith (_: obj) : Figure = invalidOp "Marey: unreachable — an error-obsolete shadow."
+
+    [<Obsolete("Marey.UnitsOfMeasure is open, so this takes a witness per unit: Field.tribands. Field.Tribands(…) is the unit-optional spelling, for code that does not open this namespace.", true)>]
+    let Tribands (_: obj) : Figure = invalidOp "Marey: unreachable — an error-obsolete shadow."
+
+    [<Obsolete("Marey.UnitsOfMeasure is open, so this takes a witness per unit: Field.tripcolorWith. Field.TripcolorWith(…) is the unit-optional spelling, for code that does not open this namespace.", true)>]
+    let TripcolorWith (_: obj) : Figure = invalidOp "Marey: unreachable — an error-obsolete shadow."
+
+    [<Obsolete("Marey.UnitsOfMeasure is open, so this takes a witness per unit: Field.tripcolor. Field.Tripcolor(…) is the unit-optional spelling, for code that does not open this namespace.", true)>]
+    let Tripcolor (_: obj) : Figure = invalidOp "Marey: unreachable — an error-obsolete shadow."
+
+    [<Obsolete("Marey.UnitsOfMeasure is open, so this takes a witness per unit: Field.triplot. Field.Triplot(…) is the unit-optional spelling, for code that does not open this namespace.", true)>]
+    let Triplot (_: obj) : Figure = invalidOp "Marey: unreachable — an error-obsolete shadow."
+
+    [<Obsolete("Marey.UnitsOfMeasure is open, so this takes a witness per unit: Field.mesh. Field.Mesh(…) is the unit-optional spelling, for code that does not open this namespace.", true)>]
+    let Mesh (_: obj) : Figure = invalidOp "Marey: unreachable — an error-obsolete shadow."
 
     [<Obsolete("Marey.UnitsOfMeasure is open, so this takes a witness per unit: Field.heatmap. Field.Heatmap(…) is the unit-optional spelling, for code that does not open this namespace.", true)>]
     let Heatmap (_: obj) : Figure = invalidOp "Marey: unreachable — an error-obsolete shadow."

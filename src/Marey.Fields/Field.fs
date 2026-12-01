@@ -218,8 +218,11 @@ module Field =
 
     let inline private raw (xs: float<'u>[]) = xs |> Array.map float
 
-    /// Half a node pitch beyond each end, so that the end rows of a heatmap are whole cells. A
-    /// grid even in log is padded by half a step in log, so the padding is even on a log axis.
+    /// The axis a heatmap's nodes ask for. Even nodes reach half a pitch beyond each end, so the
+    /// end rows are whole cells; nodes even in log, half a step in log, so that holds on a log
+    /// axis. Uneven nodes (stated depths) end at the outer nodes: their cells are drawn half a
+    /// gap past them, and the axis cuts that half off rather than invent depths above the
+    /// surface or past the deepest sample.
     let private paddedDomain<[<Measure>] 'u> (nodes: float<'u>[]) : float<'u> * float<'u> =
         let cs = raw nodes
         let n = cs.Length
@@ -233,8 +236,10 @@ module Field =
         let lo, hi =
             if geometric then
                 cs.[0] / sqrt ratios.[0], cs.[n - 1] * sqrt ratios.[0]
-            else
+            elif FieldMarks.evenlySpaced cs then
                 cs.[0] - (cs.[1] - cs.[0]) / 2.0, cs.[n - 1] + (cs.[n - 1] - cs.[n - 2]) / 2.0
+            else
+                cs.[0], cs.[n - 1]
 
         LanguagePrimitives.FloatWithMeasure<'u> lo, LanguagePrimitives.FloatWithMeasure<'u> hi
 
@@ -365,6 +370,125 @@ module Field =
         let lo, hi = Ticks.expandToNice 8 (valueRange g)
         let levels = levelsFor 8 (lo, hi) |> Array.map LanguagePrimitives.FloatWithMeasure<'v>
         bandsWith Theme.initial.Sequential levels ux uy uv g
+
+    // ---- Triangulations ----------------------------------------------------------------
+
+    /// A layer over a triangulation: its nodes are the series, so the axes span them, and a
+    /// value per node is what the marks read. The counts are checked.
+    let private triLayer<[<Measure>] 'x, [<Measure>] 'y, [<Measure>] 'v>
+        (ux: U<'x>)
+        (uy: U<'y>)
+        (mark: FieldMark)
+        (m: TriMesh<'x, 'y>)
+        (values: float<'v>[])
+        : Figure =
+        if values.Length <> m.Xs.Length then
+            invalidArg "values" (sprintf "Marey: a mesh of %d nodes takes %d values, and %d were given." m.Xs.Length m.Xs.Length values.Length)
+
+        let range (cs: float<'u>[]) =
+            let finite = cs |> Array.filter (fun c -> not (Double.IsNaN(float c) || Double.IsInfinity(float c)))
+            if finite.Length = 0 then LanguagePrimitives.FloatWithMeasure<'u> 0.0, LanguagePrimitives.FloatWithMeasure<'u> 1.0
+            else Array.min finite, Array.max finite
+
+        let s: Series<'x, 'y> =
+            { Name = ""
+              X = m.Xs
+              Y = m.Ys
+              XScale = Scale.linear ux (range m.Xs)
+              YScale = Scale.linear uy (range m.Ys) }
+
+        Chart.ofSeries
+            (GeomTri(
+                { Xs = raw m.Xs
+                  Ys = raw m.Ys
+                  Triangles = m.Triangles
+                  Values = raw values },
+                mark
+            ))
+            s
+
+    let private triRange (values: float<'v>[]) =
+        let finite = values |> Array.map float |> Array.filter (fun v -> not (Double.IsNaN v || Double.IsInfinity v))
+
+        if finite.Length = 0 then 0.0, 1.0
+        elif Array.max finite > Array.min finite then Array.min finite, Array.max finite
+        else finite.[0] - 0.5, finite.[0] + 0.5
+
+    let internal tricontoursAt<[<Measure>] 'x, [<Measure>] 'y, [<Measure>] 'v>
+        (levels: float<'v>[])
+        (ux: U<'x>)
+        (uy: U<'y>)
+        (m: TriMesh<'x, 'y>)
+        (values: float<'v>[])
+        : Figure =
+        let fig = triLayer ux uy (FieldContours(raw levels)) m values
+        fig |> Chart.withStyle (fun st -> { st with Color = fig.Theme.Foreground; Width = st.Width * 0.6 })
+
+    let internal tricontours<[<Measure>] 'x, [<Measure>] 'y, [<Measure>] 'v>
+        (ux: U<'x>)
+        (uy: U<'y>)
+        (m: TriMesh<'x, 'y>)
+        (values: float<'v>[])
+        : Figure =
+        tricontoursAt (levelsFor 8 (triRange values) |> Array.map LanguagePrimitives.FloatWithMeasure<'v>) ux uy m values
+
+    let internal tribandsWith<[<Measure>] 'x, [<Measure>] 'y, [<Measure>] 'v>
+        (ramp: Ramp)
+        (levels: float<'v>[])
+        (ux: U<'x>)
+        (uy: U<'y>)
+        (uv: U<'v>)
+        (m: TriMesh<'x, 'y>)
+        (values: float<'v>[])
+        : Figure =
+        triLayer ux uy (FieldBands(raw levels)) m values
+        |> Chart.withStyle (fun st -> { st with FillOpacity = 1.0 })
+        |> Marey.UnitsOfMeasure.Chart.colorByWithIn ramp uv values
+        |> fun fig -> if levels.Length >= 2 then Chart.withColorBins (raw levels) fig else fig
+
+    let internal tribands<[<Measure>] 'x, [<Measure>] 'y, [<Measure>] 'v>
+        (ux: U<'x>)
+        (uy: U<'y>)
+        (uv: U<'v>)
+        (m: TriMesh<'x, 'y>)
+        (values: float<'v>[])
+        : Figure =
+        let lo, hi = Ticks.expandToNice 8 (triRange values)
+        tribandsWith Theme.initial.Sequential (levelsFor 8 (lo, hi) |> Array.map LanguagePrimitives.FloatWithMeasure<'v>) ux uy uv m values
+
+    let internal tripcolorWith<[<Measure>] 'x, [<Measure>] 'y, [<Measure>] 'v>
+        (ramp: Ramp)
+        (smooth: bool)
+        (ux: U<'x>)
+        (uy: U<'y>)
+        (uv: U<'v>)
+        (m: TriMesh<'x, 'y>)
+        (values: float<'v>[])
+        : Figure =
+        triLayer ux uy (FieldHeatmap smooth) m values |> Marey.UnitsOfMeasure.Chart.colorByWithIn ramp uv values
+
+    let internal tripcolor<[<Measure>] 'x, [<Measure>] 'y, [<Measure>] 'v>
+        (ux: U<'x>)
+        (uy: U<'y>)
+        (uv: U<'v>)
+        (m: TriMesh<'x, 'y>)
+        (values: float<'v>[])
+        : Figure =
+        tripcolorWith Theme.initial.Sequential false ux uy uv m values
+
+    let internal triplot<[<Measure>] 'x, [<Measure>] 'y> (ux: U<'x>) (uy: U<'y>) (m: TriMesh<'x, 'y>) : Figure =
+        let edges = TriMesh.edges m
+
+        let fig =
+            Marey.UnitsOfMeasure.Chart.segmentIn
+                ux
+                uy
+                (edges |> Array.map (fun (a, _) -> m.Xs.[a]))
+                (edges |> Array.map (fun (a, _) -> m.Ys.[a]))
+                (edges |> Array.map (fun (_, b) -> m.Xs.[b]))
+                (edges |> Array.map (fun (_, b) -> m.Ys.[b]))
+
+        fig |> Chart.withStyle (fun st -> { st with Color = fig.Theme.Foreground; Width = st.Width * 0.4 })
 
     // ---- Arrows -----------------------------------------------------------------------
 
@@ -557,6 +681,18 @@ type Field =
         ) : Figure =
         Field.heatmapWith ramp smooth (U.erase xUnit) (U.erase yUnit) (U.erase valueUnit) g
 
+    /// A cell between stated edges per value, `values[j * nx + i]`.
+    static member Mesh
+        (
+            xEdges: seq<float>,
+            yEdges: seq<float>,
+            values: seq<float>,
+            [<Optional; DefaultParameterValue(null: IUnit)>] xUnit: IUnit,
+            [<Optional; DefaultParameterValue(null: IUnit)>] yUnit: IUnit,
+            [<Optional; DefaultParameterValue(null: IUnit)>] valueUnit: IUnit
+        ) : Figure =
+        Chart.Mesh(xEdges, yEdges, values, xUnit, yUnit, valueUnit)
+
     static member Heatmap
         (
             g: ScalarGrid<1, 1, 1>,
@@ -606,6 +742,77 @@ type Field =
             [<Optional; DefaultParameterValue(null: IUnit)>] valueUnit: IUnit
         ) : Figure =
         Field.bands (U.erase xUnit) (U.erase yUnit) (U.erase valueUnit) g
+
+    static member TricontoursAt
+        (
+            levels: seq<float>,
+            mesh: TriMesh<1, 1>,
+            values: seq<float>,
+            [<Optional; DefaultParameterValue(null: IUnit)>] xUnit: IUnit,
+            [<Optional; DefaultParameterValue(null: IUnit)>] yUnit: IUnit
+        ) : Figure =
+        Field.tricontoursAt (Array.ofSeq levels) (U.erase xUnit) (U.erase yUnit) mesh (Array.ofSeq values)
+
+    static member Tricontours
+        (
+            mesh: TriMesh<1, 1>,
+            values: seq<float>,
+            [<Optional; DefaultParameterValue(null: IUnit)>] xUnit: IUnit,
+            [<Optional; DefaultParameterValue(null: IUnit)>] yUnit: IUnit
+        ) : Figure =
+        Field.tricontours (U.erase xUnit) (U.erase yUnit) mesh (Array.ofSeq values)
+
+    static member TribandsWith
+        (
+            ramp: Ramp,
+            levels: seq<float>,
+            mesh: TriMesh<1, 1>,
+            values: seq<float>,
+            [<Optional; DefaultParameterValue(null: IUnit)>] xUnit: IUnit,
+            [<Optional; DefaultParameterValue(null: IUnit)>] yUnit: IUnit,
+            [<Optional; DefaultParameterValue(null: IUnit)>] valueUnit: IUnit
+        ) : Figure =
+        Field.tribandsWith ramp (Array.ofSeq levels) (U.erase xUnit) (U.erase yUnit) (U.erase valueUnit) mesh (Array.ofSeq values)
+
+    static member Tribands
+        (
+            mesh: TriMesh<1, 1>,
+            values: seq<float>,
+            [<Optional; DefaultParameterValue(null: IUnit)>] xUnit: IUnit,
+            [<Optional; DefaultParameterValue(null: IUnit)>] yUnit: IUnit,
+            [<Optional; DefaultParameterValue(null: IUnit)>] valueUnit: IUnit
+        ) : Figure =
+        Field.tribands (U.erase xUnit) (U.erase yUnit) (U.erase valueUnit) mesh (Array.ofSeq values)
+
+    static member TripcolorWith
+        (
+            ramp: Ramp,
+            smooth: bool,
+            mesh: TriMesh<1, 1>,
+            values: seq<float>,
+            [<Optional; DefaultParameterValue(null: IUnit)>] xUnit: IUnit,
+            [<Optional; DefaultParameterValue(null: IUnit)>] yUnit: IUnit,
+            [<Optional; DefaultParameterValue(null: IUnit)>] valueUnit: IUnit
+        ) : Figure =
+        Field.tripcolorWith ramp smooth (U.erase xUnit) (U.erase yUnit) (U.erase valueUnit) mesh (Array.ofSeq values)
+
+    static member Tripcolor
+        (
+            mesh: TriMesh<1, 1>,
+            values: seq<float>,
+            [<Optional; DefaultParameterValue(null: IUnit)>] xUnit: IUnit,
+            [<Optional; DefaultParameterValue(null: IUnit)>] yUnit: IUnit,
+            [<Optional; DefaultParameterValue(null: IUnit)>] valueUnit: IUnit
+        ) : Figure =
+        Field.tripcolor (U.erase xUnit) (U.erase yUnit) (U.erase valueUnit) mesh (Array.ofSeq values)
+
+    static member Triplot
+        (
+            mesh: TriMesh<1, 1>,
+            [<Optional; DefaultParameterValue(null: IUnit)>] xUnit: IUnit,
+            [<Optional; DefaultParameterValue(null: IUnit)>] yUnit: IUnit
+        ) : Figure =
+        Field.triplot (U.erase xUnit) (U.erase yUnit) mesh
 
     static member Quiver
         (
