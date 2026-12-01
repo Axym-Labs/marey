@@ -97,6 +97,10 @@ type FigureExtensions =
     [<Extension>]
     static member HollowByKey(fig: Figure, keys: seq<'k>) = Chart.hollowByKey keys fig
 
+    /// Where the last layer's stems start, in its y numbers.
+    [<Extension>]
+    static member WithStemBaseline(fig: Figure, baseline: float) = Chart.withStemBaseline baseline fig
+
     /// Each bar's value written by it, in each value's own decimals.
     [<Extension>]
     static member AddBarLabels(fig: Figure) = Chart.addBarLabels FormatAuto fig

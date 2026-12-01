@@ -98,6 +98,15 @@ module Chart =
     let bar (x: Q<'ux>) (y: Q<'uy>) : Figure =
         barIn x.Unit y.Unit x y
 
+    /// Stems from zero to each point, a marker at each tip (matplotlib's `stem`): one layer, one
+    /// legend entry. `withStemBaseline` moves where they start.
+    let stemIn (ux: U<'ux>) (uy: U<'uy>) (x: seq<float<'ux>>) (y: seq<float<'uy>>) : Figure =
+        Marey.Chart.stem ux uy (Array.ofSeq x) (Array.ofSeq y)
+
+    /// `stemIn` with the witnesses the series carry.
+    let stem (x: Q<'ux>) (y: Q<'uy>) : Figure =
+        stemIn x.Unit y.Unit x y
+
 
     /// Error bars with symmetric uncertainties.
     ///
@@ -256,6 +265,13 @@ module Chart =
     /// `addScatterIn` with the witnesses the series carry.
     let addScatter (x: Q<'ux>) (y: Q<'uy>) (fig: Figure) : Figure =
         addScatterIn x.Unit y.Unit x y fig
+
+    let addStemIn (ux: U<'ux>) (uy: U<'uy>) (x: seq<float<'ux>>) (y: seq<float<'uy>>) (fig: Figure) : Figure =
+        Marey.Chart.addStem ux uy (Array.ofSeq x) (Array.ofSeq y) fig
+
+    /// `addStemIn` with the witnesses the series carry.
+    let addStem (x: Q<'ux>) (y: Q<'uy>) (fig: Figure) : Figure =
+        addStemIn x.Unit y.Unit x y fig
 
 
     let addAreaIn (ux: U<'ux>) (uy: U<'uy>) (x: seq<float<'ux>>) (y: seq<float<'uy>>) (fig: Figure) : Figure =

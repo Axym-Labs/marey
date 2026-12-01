@@ -210,6 +210,9 @@ type GeomOf<[<Measure>] 'p> =
     /// One piece of text, at a place relative to the layer's one point (the
     /// point it marks) or in the plot area, with an optional arrow to the point.
     | GeomAnnotation of text: string * placement: TextPlacement<'p> * arrow: ArrowStyle
+    /// A stem per point, from the baseline to the point, a marker at each tip and the baseline
+    /// drawn once under them all: matplotlib's `stem`, as one layer with one legend entry.
+    | GeomStem of baseline: float<'p>
 
 /// A geom in the series' data space — what every constructor returns and every `Layer` holds.
 type Geom = GeomOf<1>
@@ -566,6 +569,7 @@ module Geom =
         | GeomLine -> GeomLine
         | GeomPoint -> GeomPoint
         | GeomArea baseline -> GeomArea(clampBaseline (fy baseline))
+        | GeomStem baseline -> GeomStem(clampBaseline (fy baseline))
         | GeomBar(baseline, w) -> GeomBar(clampBaseline (fy baseline), w)
         // The width is carried in x's numbers and turned into the panel's by x's own projection,
         // which is linear on the axes a bar stands on.
@@ -1431,6 +1435,35 @@ module Geom =
                         (fillOf st)
                         segs
 
+            | GeomStem baseline ->
+                let tips = pts |> Array.filter finite
+
+                if tips.Length = 0 then
+                    Scene.empty
+                else
+                    let stems =
+                        [| for p in tips do
+                               let w = warp coord [| at p.X baseline; p |]
+                               yield MoveTo w.[0]
+
+                               for j in 1 .. w.Length - 1 do
+                                   yield LineTo w.[j] |]
+
+                    // Once, across the stems: a baseline per stem would draw it under each tip
+                    // only, as many paths as there are points.
+                    let xs = tips |> Array.map (fun p -> p.X)
+                    let ground = warp coord [| at (Array.min xs) baseline; at (Array.max xs) baseline |]
+
+                    let groundPath =
+                        [| yield MoveTo ground.[0]
+                           for j in 1 .. ground.Length - 1 do
+                               yield LineTo ground.[j] |]
+
+                    Group
+                        [| Path(groundPath, Some { stroke with Dash = [||] }, None, NonZero)
+                           Path(stems, Some stroke, None, NonZero)
+                           compileWith address spacing sel coord plotSize st GeomPoint pts |]
+
             | GeomSegment(x1s, y1s) ->
                 let segs =
                     [| for i in 0 .. pts.Length - 1 do
@@ -1692,7 +1725,8 @@ module Geom =
                 | GeomImage _
                 | GeomField _
                 | GeomRule _
-                | GeomAnnotation _ -> None
+                | GeomAnnotation _
+                | GeomStem _ -> None
 
             compileWith address spacing (Some ix) coord plotSize st geom (ix |> Array.map (fun i -> all.[i]))
 
@@ -1741,7 +1775,8 @@ module Geom =
         // line or a marker in the legend would be a swatch for a shape the layer never draws.
         | GeomText _ -> LegendSwatch
         | GeomErrorY _
-        | GeomErrorX _ -> LegendLineMarker(st.Dash, st.Shape)
+        | GeomErrorX _
+        | GeomStem _ -> LegendLineMarker(st.Dash, st.Shape)
         // An image carries no series colour, so a swatch of the layer's paint would name a
         // colour that appears nowhere in what was drawn. `Chart.image` gives its layer no name,
         // and an unnamed layer gets no legend entry, so this is reached only by a caller who

@@ -373,6 +373,17 @@ module Chart =
         fig
         |> addLayers (fun i -> [| layerOf "" fig.Theme i GeomLine (Erase.packSeries (series "" ux uy x y)) |])
 
+    /// Stems from zero to each point, a marker at each tip: matplotlib's `stem`. The y domain
+    /// reaches the baseline, as a bar's does.
+    let internal stem (ux: U<'ux>) (uy: U<'uy>) (x: float<'ux>[]) (y: float<'uy>[]) : Figure =
+        let s = series "" ux uy x y
+        ofSeries (GeomStem 0.0) { s with YScale = Scale.withDomain (withZero (paddedOr 0.05 y)) s.YScale }
+
+    let internal addStem (ux: U<'ux>) (uy: U<'uy>) (x: float<'ux>[]) (y: float<'uy>[]) (fig: Figure) : Figure =
+        let s = series "" ux uy x y
+        let s = { s with YScale = Scale.withDomain (withZero (paddedOr 0.05 y)) s.YScale }
+        fig |> addLayers (fun i -> [| layerOf "" fig.Theme i (GeomStem 0.0) (Erase.packSeries s) |])
+
     let internal addScatter (ux: U<'ux>) (uy: U<'uy>) (x: float<'ux>[]) (y: float<'uy>[]) (fig: Figure) : Figure =
         fig
         |> addLayers (fun i -> [| layerOf "" fig.Theme i GeomPoint (Erase.packSeries (series "" ux uy x y)) |])
@@ -1185,6 +1196,25 @@ module Chart =
             invalidArg "dpi" (sprintf "Marey: a layer is rasterised at a positive resolution in dots per inch, and %g is not one." dpi)
 
         mapLastLayer (fun l -> { l with Rasterize = Some dpi }) fig
+
+    /// **Where the last layer's stems start**, in its y numbers: 0 unless stated. The y domain
+    /// widens to reach it.
+    let withStemBaseline (baseline: float) (fig: Figure) : Figure =
+        mapLastLayer
+            (fun l ->
+                match l.Geom with
+                | GeomStem _ ->
+                    let data =
+                        l.Data.Accept
+                            { new ISeriesConsumer<PackedSeries> with
+                                member _.Apply<[<Measure>] 'ux, [<Measure>] 'uy>(s: Series<'ux, 'uy>) =
+                                    let lo, hi = s.YScale.Domain
+                                    let b = tag<'uy> baseline
+                                    Erase.packSeries { s with YScale = Scale.withDomain (min lo b, max hi b) s.YScale } }
+
+                    { l with Geom = GeomStem baseline; Data = data }
+                | _ -> invalidArg "fig" "Marey: withStemBaseline needs a stem layer last (Chart.stem or addStem).")
+            fig
 
     /// **Let the most recently added layer move the axes.** A rule, a span or an
     /// annotation marks a place on the domain the data chose and stays out of it; this puts it
@@ -2864,6 +2894,12 @@ type Chart =
         (x: seq<float>, y: seq<float>, [<Optional; DefaultParameterValue(null: IUnit)>] xUnit: IUnit, [<Optional; DefaultParameterValue(null: IUnit)>] yUnit: IUnit)
         : Figure =
         Chart.area (U.erase xUnit) (U.erase yUnit) (Array.ofSeq x) (Array.ofSeq y)
+
+    /// Stems from zero to each point, a marker at each tip.
+    static member Stem
+        (x: seq<float>, y: seq<float>, [<Optional; DefaultParameterValue(null: IUnit)>] xUnit: IUnit, [<Optional; DefaultParameterValue(null: IUnit)>] yUnit: IUnit)
+        : Figure =
+        Chart.stem (U.erase xUnit) (U.erase yUnit) (Array.ofSeq x) (Array.ofSeq y)
 
     /// Stacked areas over one x, each named series on the ones before it.
     static member StackArea
