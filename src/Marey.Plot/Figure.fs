@@ -2719,7 +2719,9 @@ module Figure =
                       | Some(spec, _), Some plan -> Colorbar.measure m barTheme colorShown spec plan
                       | _ -> 0.0<px>
 
-                    BarBelowGap = (if barBelow.IsSome then theme.LabelGap else 0.0<px>)
+                    // Under the x title, a `PanelGap` as beside the plot and as a shared bar
+                    // below the panels: a `LabelGap` left the title's descenders on the bar.
+                    BarBelowGap = (if barBelow.IsSome then theme.PanelGap else 0.0<px>)
 
                     BarBelowH =
                       match barBelow, barPlan with
