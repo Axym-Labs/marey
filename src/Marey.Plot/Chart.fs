@@ -1367,6 +1367,23 @@ module Chart =
 
         withChannel "hatch" keys.Length (Channel.hatchByLevel fig.Theme levels.Labels (Levels.positions levels keys)) fig
 
+    /// **Filled or open by a category**: the first level filled, the second open, the third
+    /// filled, in the keys' first-appearance order, on the last layer's filled marks. With
+    /// `colorByKey` or `shapeByKey` on the same keys, one legend entry per level carries both.
+    /// A layer whose levels want another pattern states it: `Channel.Map = HollowByLevel(levels,
+    /// hollow)`.
+    ///
+    /// ```fsharp
+    /// Chart.scatterIn U.pascal U.kelvin p t
+    /// |> Chart.colorByKey source
+    /// |> Chart.hollowByKey source
+    /// ```
+    let hollowByKey (keys: seq<'k>) (fig: Figure) : Figure =
+        let keys = Array.ofSeq keys
+        let levels = Levels.ofSeq keys
+
+        withChannel "hollow" keys.Length (Channel.hollowByLevel levels.Labels (Levels.positions levels keys)) fig
+
     let internal colorByWith (ramp: Ramp) (u: U<'u>) (values: float<'u>[]) (fig: Figure) : Figure =
         let domain =
             match Scale.domainOf values with
