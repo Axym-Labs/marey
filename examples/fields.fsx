@@ -43,14 +43,18 @@ let write (file: string) (fig: Figure) =
     printfn "wrote %s" path
     Chart.render SvgBackend.render size fig
 
-// The potential, its equipotentials at round numbers of volts, and a colour scale stated rather
-// than taken from the data: near each charge the potential diverges, and the grid nodes closest
-// to them would otherwise stretch the scale until everything else is the ramp's middle.
+// The potential, its equipotentials at round numbers of volts, each labelled on its line, and a
+// colour scale stated rather than taken from the data: near each charge the potential diverges,
+// and the grid nodes closest to them would otherwise stretch the scale until everything else is
+// the ramp's middle. The colorbar's triangles say the scale clips there.
 let potentialSvg =
     Field.heatmapWith Theme.initial.Diverging true U.metre U.metre U.volt phi
     |> Chart.withColorDomain U.volt -2.0<V> 2.0<V>
     |> Chart.withColorLabel "φ"
-    |> Chart.overlay (Field.contoursAt [| -1.5<V> .. 0.5<V> .. 1.5<V> |] U.metre U.metre phi)
+    |> Chart.overlay (
+        Field.contoursAt [| -1.5<V> .. 0.5<V> .. 1.5<V> |] U.metre U.metre phi
+        |> Field.withContourLabels U.volt
+    )
     |> Chart.withYLabel "y"
     |> Chart.withTitle "Two line charges: the potential"
     |> write "fields-potential.svg"
@@ -96,6 +100,7 @@ printfn "wrote fields-lic.png, %d bytes" licPng.Length
 // ---- The claims ----------------------------------------------------------------------------
 
 printfn "the potential's colorbar is labelled in volts: %b" (potentialSvg.Contains "φ [V]")
+printfn "the equipotentials are labelled in volts: %b" (potentialSvg.Contains ">1.5 V<" && potentialSvg.Contains ">-1.5 V<")
 printfn "the quiver's key is in V/m: %b" (quiverSvg.Contains "V·m⁻¹")
 
 // Gauss's law with no charge enclosed: away from both charges, ∇·E vanishes up to the grid's
