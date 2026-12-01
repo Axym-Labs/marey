@@ -50,11 +50,13 @@ let figureAt (t: float<s>) =
 
     // The potential is singular at each charge, so the union of the frames' ranges is set by
     // whichever grid nodes land nearest one — ±5 V here — and the field around them is drawn in
-    // the ramp's pale middle. A stated domain says what the colours should span instead.
+    // the ramp's pale middle. `withColorSymmetric` would centre that range, not shrink it. A
+    // stated domain says what the colours should span instead, and the colorbar's triangles say
+    // that the values near the charges lie beyond it.
     Field.heatmapWith theme.Diverging true U.metre U.metre U.volt phi
     |> Chart.withColorDomain U.volt -2.0<V> 2.0<V>
     |> Chart.withColorLabel "φ"
-    |> Chart.overlay (Field.contoursAt levels U.metre U.metre phi)
+    |> Chart.overlay (Field.contoursAt levels U.metre U.metre phi |> Field.withContourLabels U.volt)
     |> Chart.overlay (Field.streamlinesWith 20.0<px> U.metre U.metre e)
     |> Chart.withYLabel "y"
     |> Chart.withTitle "A rotating dipole"
@@ -82,8 +84,8 @@ printfn "wrote %d frames into %s/ as %s" sequence.Files.Length sequence.Director
 printfn "arranging the shot took %.0f ms; rendering the frames, %.0f ms" arranging rendering
 System.IO.File.Copy(sequence.Files.[sequence.Files.Length / 3], "dipole-poster.png", true)
 
-// The claims. Every frame has the same words in it, the colorbar's labels among them, so the
-// scale did not move; and the first and a later frame differ, so the field did.
+// The claims. Every frame has the colorbar's words in it, so the scale did not move; and the first
+// and a later frame differ, so the field did. The contour labels come and go as the lines turn.
 let rec texts (n: Node) : string list =
     match n with
     | Text t -> [ t.Text ]
@@ -95,9 +97,12 @@ let rec texts (n: Node) : string list =
     | Opacity(_, c) -> texts c
     | _ -> []
 
+// A contour label writes its level with the unit, `1.5 V`; every other text is the frame's own.
+let framed (n: Node) = texts n |> List.filter (fun s -> not (s.EndsWith " V"))
 let times = Frames.times fps film.Duration
-let first = texts (film.Frames.At times.[0])
-printfn "every frame has the same labels, colorbar included: %b" (times |> Array.forall (fun t -> texts (film.Frames.At t) = first))
+let first = framed (film.Frames.At times.[0])
+printfn "every frame has the same labels, colorbar included: %b" (times |> Array.forall (fun t -> framed (film.Frames.At t) = first))
+printfn "the equipotentials are labelled in volts: %b" (texts (film.Frames.At times.[0]) |> List.exists (fun s -> s.EndsWith " V"))
 printfn "the field turns between frames: %b" (System.IO.File.ReadAllBytes sequence.Files.[0] <> System.IO.File.ReadAllBytes sequence.Files.[10])
 
 match Video.mux MuxOptions.Default sequence "dipole.mp4" with
