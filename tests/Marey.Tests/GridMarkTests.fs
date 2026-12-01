@@ -214,3 +214,60 @@ module EventsAndSpans =
         Chart.Category.events [ "x", q ] |> ignore
         Chart.Category.spans [ "x", q, U.second.Of [ 1.5<s>; 3.0<s> ] ] |> ignore
         Assert.Throws<System.ArgumentException>(fun () -> Chart.Category.events ([]: (string * Q<s>) list) |> ignore) |> ignore
+
+// ---- B3: images from arrays ----------------------------------------------------------------
+
+module ImagesFromArrays =
+
+    // A 3 × 2 array: a.[row, col] = 10 · row + col.
+    let private a = Array2D.init 2 3 (fun r c -> float (10 * r + c) * 1.0<K>)
+
+    /// With `Upper`, `a.[0, 0]` is the top-left pixel; with `Lower`, the bottom-left. Each
+    /// pixel's centre is half a pixel inside the extent, so a heatmap covers the extent.
+    ///
+    /// **Break:** swap the origin; `a.[0, 0]` lands bottom-left under `Upper`.
+    [<Fact>]
+    let ``an array's origin and pixel centres`` () =
+        let up = ScalarGrid.ofPixels PixelOrigin.Upper (0.0<m>, 3.0<m>) (0.0<m>, 2.0<m>) a
+        let down = ScalarGrid.ofPixels PixelOrigin.Lower (0.0<m>, 3.0<m>) (0.0<m>, 2.0<m>) a
+        Assert.Equal<float<m>[]>([| 0.5<m>; 1.5<m>; 2.5<m> |], up.Xs)
+        Assert.Equal<float<m>[]>([| 0.5<m>; 1.5<m> |], up.Ys)
+        // Values.[j * nx + i] is (Xs.[i], Ys.[j]); the top row is j = 1.
+        Assert.Equal(0.0<K>, up.Values.[1 * 3 + 0])
+        Assert.Equal(12.0<K>, up.Values.[0 * 3 + 2])
+        Assert.Equal(0.0<K>, down.Values.[0 * 3 + 0])
+        Assert.Equal(12.0<K>, down.Values.[1 * 3 + 2])
+
+        // The heatmap's raster covers the extent exactly.
+        let fig = Field.heatmap U.metre U.metre U.kelvin up
+        let v = (views fig).[0]
+
+        let bounds =
+            nodes (scene fig)
+            |> List.pick (function
+                | Raster r -> Some r.Bounds
+                | _ -> None)
+
+        Assert.InRange(float bounds.X0, float (v.X.Project 0.0) - 1e-9, float (v.X.Project 0.0) + 1e-9)
+        Assert.InRange(float bounds.X1, float (v.X.Project 3.0) - 1e-9, float (v.X.Project 3.0) + 1e-9)
+
+    /// Rows of unequal length, or fewer than two of two, are refused, naming the counts.
+    [<Fact>]
+    let ``ragged or tiny rows are refused`` () =
+        let e =
+            Assert.Throws<System.ArgumentException>(fun () ->
+                ScalarGrid.ofPixelRows PixelOrigin.Upper (0.0, 1.0) (0.0, 1.0) [ [ 1.0; 2.0 ]; [ 3.0 ] ] |> ignore)
+
+        Assert.Contains("row 1 has 1 pixels", e.Message)
+        Assert.Throws<System.ArgumentException>(fun () -> ScalarGrid.ofPixelRows PixelOrigin.Upper (0.0, 1.0) (0.0, 1.0) [ [ 1.0; 2.0 ] ] |> ignore) |> ignore
+
+    /// RGB bytes become an opaque image, row 0 at the top; RGBA keeps its alpha.
+    [<Fact>]
+    let ``colour bytes become an image`` () =
+        let rgb = Array3D.init 2 2 3 (fun r c ch -> byte (100 * r + 10 * c + ch))
+        let img = Image.ofRgb rgb
+        Assert.Equal(2, img.Width)
+        Assert.Equal<byte[]>([| 110uy; 111uy; 112uy; 255uy |], img.Rgba.[12..15])
+        let rgba = Array3D.init 1 2 4 (fun _ c ch -> byte (c * 4 + ch))
+        Assert.Equal<byte[]>([| 4uy; 5uy; 6uy; 7uy |], (Image.ofRgb rgba).Rgba.[4..7])
+        Assert.Throws<System.ArgumentException>(fun () -> Image.ofRgb (Array3D.zeroCreate 1 1 2) |> ignore) |> ignore

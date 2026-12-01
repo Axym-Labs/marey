@@ -147,6 +147,14 @@ module GridAxes =
                 a + (b - a) * fy
             | _ -> nan
 
+/// Which end of an array's rows is up, for `ScalarGrid.ofPixels`.
+[<RequireQualifiedAccess>]
+type PixelOrigin =
+    /// Row 0 at the top: a camera's image, and matplotlib's `imshow` by default.
+    | Upper
+    /// Row 0 at the bottom: a matrix written with y up.
+    | Lower
+
 /// Scalar grids: built from data or sampled from a function, and read back.
 [<RequireQualifiedAccess>]
 module ScalarGrid =
@@ -172,6 +180,56 @@ module ScalarGrid =
         { Xs = xs
           Ys = ys
           Values = values }
+
+    /// **A grid from an array's rows**, each row one line of pixels across x, spread over the
+    /// extent `(x0, x1)` by `(y0, y1)`: each pixel's centre half a pixel in from the extent, as
+    /// `imshow` places them, so a heatmap of it covers the extent exactly. `origin` says
+    /// whether the first row is the top or the bottom. At least two rows of at least two, all
+    /// as long as the first.
+    let ofPixelRows<[<Measure>] 'x, [<Measure>] 'y, [<Measure>] 'v>
+        (origin: PixelOrigin)
+        (x0: float<'x>, x1: float<'x>)
+        (y0: float<'y>, y1: float<'y>)
+        (rows: seq<seq<float<'v>>>)
+        : ScalarGrid<'x, 'y, 'v> =
+        let rows = rows |> Seq.map Array.ofSeq |> Array.ofSeq
+        let ny = rows.Length
+        let nx = if ny = 0 then 0 else rows.[0].Length
+
+        if ny < 2 || nx < 2 then
+            invalidArg "rows" (sprintf "Marey: an image needs at least 2 × 2 pixels, and these rows give %d × %d." nx ny)
+
+        match rows |> Array.tryFindIndex (fun r -> r.Length <> nx) with
+        | Some r -> invalidArg "rows" (sprintf "Marey: row %d has %d pixels, but row 0 has %d." r rows.[r].Length nx)
+        | None -> ()
+
+        if not (x1 > x0) || not (y1 > y0) then
+            invalidArg "x0" "Marey: an image's extent runs from its low end to its high end on both axes."
+
+        let centre (lo: float) (hi: float) (n: int) (i: int) = lo + (hi - lo) * ((float i + 0.5) / float n)
+
+        { Xs = Array.init nx (fun i -> LanguagePrimitives.FloatWithMeasure<'x>(centre (float x0) (float x1) nx i))
+          Ys = Array.init ny (fun j -> LanguagePrimitives.FloatWithMeasure<'y>(centre (float y0) (float y1) ny j))
+          Values =
+            Array.init (nx * ny) (fun k ->
+                let i, j = k % nx, k / nx
+
+                match origin with
+                | PixelOrigin.Upper -> rows.[ny - 1 - j].[i]
+                | PixelOrigin.Lower -> rows.[j].[i]) }
+
+#if !FABLE_COMPILER
+    /// **A grid from a 2-D array**, `a.[row, col]` as numpy indexes it: `ofPixelRows` over its
+    /// rows. Not under Fable, which has no 2-D arrays; `ofPixelRows` is the same there.
+    let ofPixels<[<Measure>] 'x, [<Measure>] 'y, [<Measure>] 'v>
+        (origin: PixelOrigin)
+        (x0: float<'x>, x1: float<'x>)
+        (y0: float<'y>, y1: float<'y>)
+        (a: float<'v>[,])
+        : ScalarGrid<'x, 'y, 'v> =
+        let rows = Array.init (Array2D.length1 a) (fun r -> Array.init (Array2D.length2 a) (fun c -> a.[r, c]))
+        ofPixelRows origin (x0, x1) (y0, y1) (rows |> Seq.map Seq.ofArray)
+#endif
 
     /// Sample a function of two coordinates at every node. The function is called once per
     /// node, in row-major order.

@@ -270,6 +270,31 @@ type Image =
       Height: int
       Rgba: byte[] }
 
+/// Building images.
+[<RequireQualifiedAccess; CompilationRepresentation(CompilationRepresentationFlags.ModuleSuffix)>]
+module Image =
+
+#if !FABLE_COMPILER
+    /// **An image from colour bytes** as a camera or numpy holds them, `a.[row, col, channel]`,
+    /// row 0 at the top: three channels (red, green, blue; opaque) or four (and alpha). Not
+    /// under Fable, which has no 3-D arrays.
+    let ofRgb (a: byte[,,]) : Image =
+        let h, w, c = Array3D.length1 a, Array3D.length2 a, Array3D.length3 a
+
+        if c <> 3 && c <> 4 then
+            invalidArg "a" (sprintf "Marey: an image's pixels have 3 channels (RGB) or 4 (RGBA), not %d." c)
+
+        { Width = w
+          Height = h
+          Rgba =
+            Array.init (w * h * 4) (fun k ->
+                let p, ch = k / 4, k % 4
+                let row, col = p / w, p % w
+                if ch < c then a.[row, col, ch] elif ch = 3 then 255uy else 0uy) }
+#else
+    let private placeholder = ()
+#endif
+
 /// An image drawn into a box in panel space.
 [<NoComparison>]
 type RasterNode =
