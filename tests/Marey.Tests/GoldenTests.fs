@@ -216,7 +216,11 @@ module Determinism =
     /// Stripping the colour literals first is what keeps the guard a claim about *numbers*; the
     /// alternative, picking scene colours that do not contain an `e`, makes the test pass by
     /// avoiding the input it was written to check.
+    ///
+    /// An embedded image's base64 is not a number either, and once its PNG is compressed it can
+    /// spell `2e+9` by chance.
     let private withoutColorLiterals (doc: string) =
+        let doc = System.Text.RegularExpressions.Regex.Replace(doc, @"data:[^""]*", "data:")
         System.Text.RegularExpressions.Regex.Replace(doc, @"#[0-9a-fA-F]{3,8}\b", "#")
 
     /// No number in the output may carry an exponent: "the SVG number grammar has no exponent in
@@ -240,8 +244,12 @@ module Determinism =
         let colored =
             System.Text.RegularExpressions.Regex.IsMatch(withoutColorLiterals "fill=\"#009e73\"", @"\d[eE][-+]?\d")
 
+        let embedded =
+            System.Text.RegularExpressions.Regex.IsMatch(withoutColorLiterals "href=\"data:image/png;base64,Q2e+9w\"", @"\d[eE][-+]?\d")
+
         Assert.True exponential
         Assert.False colored
+        Assert.False embedded
 
     /// Tiny coordinates are the case that would trip a `%g`-style format: 1e-5 formats as
     /// "1e-05" under "R" and as "0" under the backend's three-decimal coordinate format.
