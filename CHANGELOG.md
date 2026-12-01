@@ -106,7 +106,8 @@ and reported when missing; Marey does not require a version of them.
   `MarkTriangleRight`, `MarkVLine` and `MarkHLine`, in every backend.
 - **Edges, hollow marks and hatching.** `withEdge` outlines a layer's filled marks in a colour of
   their own, `withHollow` drops their fill, and `withHatch` (`Hatch`, `HatchPattern`) draws lines
-  over them clipped to each mark; `hatchByKey` hatches by a category. Legend swatches follow.
+  over them clipped to each mark; `hatchByKey` hatches by a category and `hollowByKey` leaves
+  every other level open (`ChannelMap.HollowByLevel`). Legend swatches follow.
 - **Bars beyond one series.** `Chart.Category.barsBy` (grouped, with `addErrorbarsBy`),
   `Chart.Category.stackedBy`, `Chart.stackArea`, `Chart.horizontal` and `addBarLabels`. `Geom`
   gains `GeomBarOn`, bars each on a baseline of its own.
