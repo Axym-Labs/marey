@@ -102,7 +102,7 @@ Console.WriteLine(g.Budget().Text());
 Console.WriteLine(g.Expanded(0.95).Report());  // (9.823 ± 0.041) m·s⁻² (k = 2.23, 95 %, ν = 10)
 ```
 
-§3's grouped bars, the last group hatched and edged, each bar's value written by it:
+§3's grouped bars, every group edged and its values written by its bars, the 77 K group hatched:
 
 ```csharp
 string[] material = { "Si", "Si", "Ge", "Ge", "GaAs", "GaAs" };
@@ -110,9 +110,8 @@ string[] temperature = { "300 K", "77 K", "300 K", "77 K", "300 K", "77 K" };
 double[] gap = { 1.12, 1.17, 0.66, 0.74, 1.42, 1.51 };
 
 var gaps = Category.BarsBy(material, temperature, gap, yUnit: Units.Electronvolt)
-    .WithHatch(Hatch.Of(HatchPattern.Diagonal))
-    .WithEdge(Palette.black, 0.8)
-    .AddBarLabels(TickFormat.NewFormatFixed(2))
+    .OnLayers(g => g.WithEdge(Palette.black, 0.8).AddBarLabels(TickFormat.NewFormatFixed(2)))
+    .OnLayer("77 K", g => g.WithHatch(Hatch.Of(HatchPattern.Diagonal)))
     .WithTitle("Band gaps");
 
 gaps.Save(SvgRenderer.Render, "gaps.svg", 720, 400);

@@ -111,6 +111,12 @@ and reported when missing; Marey does not require a version of them.
 - **Bars beyond one series.** `Chart.Category.barsBy` (grouped, with `addErrorbarsBy`),
   `Chart.Category.stackedBy`, `Chart.stackArea`, `Chart.horizontal` and `addBarLabels`. `Geom`
   gains `GeomBarOn`, bars each on a baseline of its own.
+- **A last-layer verb on any layer.** `Chart.onLayer name f` runs `withEdge`, `withHatch`,
+  `addBarLabels` or any other verb that acts on the last layer on the last panel's layer of that
+  name, and `Chart.onLayers f` on each of its layers in turn: an edge on every group of grouped
+  bars, labels on a group that is not the last, a hatch per part of a stack. A layer the verb adds
+  stands just after the one it belongs to; a name that is no layer's is refused, naming the ones
+  there are. C#: `.OnLayer("77 K", g => g.WithHatch(hatch))`, `.OnLayers(g => g.WithEdge(…))`.
 - **Meshes.** `Chart.meshIn`/`mesh` and `Field.mesh` (matplotlib's `pcolormesh`): a cell between
   stated edges per value, the three counts checked, a NaN cell not drawn; on any axis kind.
 - **2-D histograms.** `Chart.hist2dIn`/`hist2d` and `hist2dWith` over `Stat.bin2d`,

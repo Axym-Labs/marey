@@ -1258,6 +1258,85 @@ module Chart =
 
         mapLastLayer (fun l -> { l with Rasterize = Some dpi }) fig
 
+    /// `f` on the last panel as it would be if `layers.[i]` were its last layer: the layers after
+    /// it are set aside, `f` runs, and they are put back after whatever `f` left, so a layer `f`
+    /// adds (bar labels, say) stands just after the one it belongs to.
+    let private onLayerAt (verb: string) (i: int) (f: Figure -> Figure) (fig: Figure) : Figure =
+        let pi = lastPanel fig
+        let layers = fig.Panels.[pi].Layers
+        let after = layers.[i + 1 ..]
+
+        let scoped = mapPanel pi (fun p -> { p with Layers = layers.[.. i] }) fig
+        let result = f scoped
+
+        if result.Panels.Length <> fig.Panels.Length then
+            invalidArg
+                "f"
+                (sprintf
+                    "Marey: %s runs a verb on one layer of the last panel, and this one turned %d panels into %d."
+                    verb
+                    fig.Panels.Length
+                    result.Panels.Length)
+
+        if result.Panels.[pi].Layers.Length <= i then
+            invalidArg "f" (sprintf "Marey: %s runs a verb on one layer of the last panel, and this one removed it." verb)
+
+        mapPanel pi (fun p -> { p with Layers = Array.append p.Layers after }) result
+
+    /// **Run a last-layer verb on the layer named `name`** in the last panel: `withEdge`,
+    /// `withHatch`, `addBarLabels` or any other verb that acts on the last layer then acts on that
+    /// one. Grouped and stacked bars make a layer per group, named by the group:
+    ///
+    /// ```fsharp
+    /// Chart.Category.barsByIn U.electronvolt samples source gap
+    /// |> Chart.onLayer "measured" (Chart.addBarLabels FormatAuto)
+    /// |> Chart.onLayer "DFT" (Chart.withHatch (Hatch.ofPattern HatchPattern.Diagonal))
+    /// ```
+    ///
+    /// A layer `f` adds stands just after the named one. The name must be one layer's, and the
+    /// refusal lists the names there are.
+    let onLayer (name: string) (f: Figure -> Figure) (fig: Figure) : Figure =
+        let layers = if fig.Panels.Length = 0 then [||] else fig.Panels.[lastPanel fig].Layers
+
+        let names () =
+            layers
+            |> Array.map (fun l -> l.Name)
+            |> Array.filter (fun n -> n <> "")
+            |> Array.distinct
+            |> Array.map (sprintf "'%s'")
+            |> String.concat ", "
+
+        match layers |> Array.indexed |> Array.filter (fun (_, l) -> l.Name = name) with
+        | [| i, _ |] -> onLayerAt "onLayer" i f fig
+        | [||] when names () = "" ->
+            invalidArg "name" (sprintf "Marey: onLayer found no layer named '%s'; the last panel has no named layers." name)
+        | [||] ->
+            invalidArg "name" (sprintf "Marey: onLayer found no layer named '%s'; the last panel's layers are %s." name (names ()))
+        | many ->
+            invalidArg
+                "name"
+                (sprintf "Marey: %d layers of the last panel are named '%s', so onLayer cannot tell which one is meant." many.Length name)
+
+    /// **Run a last-layer verb on every layer** of the last panel, one layer at a time, in order:
+    /// an edge on every group of grouped bars, labels on every part of a stack.
+    ///
+    /// ```fsharp
+    /// Chart.Category.barsByIn U.electronvolt samples source gap
+    /// |> Chart.onLayers (Chart.withEdge Palette.black 0.8<px>)
+    /// ```
+    ///
+    /// The layers are the ones there before; a layer `f` adds is not visited, and stands just
+    /// after the one it belongs to. Apply it before `addErrorbarsBy` when the error bars should
+    /// not take the verb.
+    let onLayers (f: Figure -> Figure) (fig: Figure) : Figure =
+        if fig.Panels.Length = 0 then
+            fig
+        else
+            let n = fig.Panels.[lastPanel fig].Layers.Length
+
+            // From the last layer back, so a layer `f` adds never shifts the ones still to visit.
+            (fig, [ n - 1 .. -1 .. 0 ]) ||> List.fold (fun acc i -> onLayerAt "onLayers" i f acc)
+
     /// **Where the last layer's stems start**, in its y numbers: 0 unless stated. The y domain
     /// widens to reach it.
     let withStemBaseline (baseline: float) (fig: Figure) : Figure =
@@ -2404,7 +2483,10 @@ module Chart =
                             if rising then Geom.text labels
                             else Geom.textAt AnchorMiddle BaselineHanging { X = 0.0<px>; Y = -7.0<px> } labels
 
+                        // Unnamed, as error bars are: the bars' name stays theirs alone, for the
+                        // legend and for `onLayer`.
                         { last with
+                            Name = ""
                             Geom = geom
                             Channels = [||]
                             ShowInLegend = false

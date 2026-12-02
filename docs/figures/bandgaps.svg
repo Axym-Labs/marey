@@ -17,7 +17,7 @@
         <g clip-path="url(#qc)">
           <g id="figure_panel-0-0_layer-0">
             <g role="graphics-object" data-marey-role="series" aria-label="300 K" data-series="300 K" data-points="3">
-              <path d="M69.754 288.567L107.374 288.567L107.374 134.516L69.754 134.516ZM163.803 288.567L201.423 288.567L201.423 197.787L163.803 197.787ZM257.852 288.567L295.471 288.567L295.471 93.253L257.852 93.253Z" fill="#0072b2" fill-opacity="0.18" stroke="#0072b2" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/>
+              <path d="M69.754 288.567L107.374 288.567L107.374 134.516L69.754 134.516ZM163.803 288.567L201.423 288.567L201.423 197.787L163.803 197.787ZM257.852 288.567L295.471 288.567L295.471 93.253L257.852 93.253Z" fill="#0072b2" fill-opacity="0.18" stroke="#000000" stroke-width="0.8" stroke-linecap="round" stroke-linejoin="round"/>
             </g>
           </g>
           <g id="figure_panel-0-0_layer-1">
@@ -67,7 +67,7 @@
           <g role="group" data-marey-role="legend" aria-label="legend" data-entries="2">
             <path d="M67.349 119.317L140.447 119.317L140.447 75.883L67.349 75.883Z" fill="#ffffff" fill-opacity="0.9"/>
             <g role="graphics-object" data-marey-role="other:legend-entry" aria-label="300 K" data-series="300 K" data-color="#0072b2">
-              <path d="M74.349 92.257L92.349 92.257L92.349 85.227L74.349 85.227Z" fill="#0072b2"/>
+              <path d="M74.349 92.257L92.349 92.257L92.349 85.227L74.349 85.227Z" fill="#0072b2" stroke="#000000" stroke-width="0.8"/>
               <text x="100.349" y="88.742" font-family="Inter, -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, Helvetica Neue, Arial, sans-serif" font-size="12.667" text-anchor="start" dominant-baseline="central" fill="#14181f">300 K</text>
             </g>
             <g role="graphics-object" data-marey-role="other:legend-entry" aria-label="77 K" data-series="77 K" data-color="#d55e00">

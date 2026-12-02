@@ -1005,6 +1005,91 @@ module Bars =
         for x in centres warm s do
             Assert.True(errorXs |> Array.exists (fun e -> abs (e - x) < 1e-6), sprintf "no error bar at %g among %A" x errorXs)
 
+    let private layerOf (fig: Figure) = fig.Panels.[fig.Panels.Length - 1].Layers
+
+    /// Q4: an edge on every group of grouped bars, and none on the error bars added after.
+    [<Fact>]
+    let ``onLayers reaches every group and not a layer added later`` () =
+        let fig =
+            Chart.Category.barsByIn U.joule keys groups gaps
+            |> Chart.onLayers (Chart.withEdge Palette.black 0.8<px>)
+            |> Chart.Category.addErrorbarsByIn U.joule keys groups gaps (gaps |> Array.map (fun g -> g * 0.05))
+
+        let layers = layerOf fig
+        Assert.Equal<string[]>([| "300 K"; "77 K" |], layers.[.. 1] |> Array.map (fun l -> l.Name))
+        Assert.True(layers.[.. 1] |> Array.forall (fun l -> l.Style.Edge = Some Palette.black))
+        Assert.True(layers.[2..] |> Array.forall (fun l -> l.Style.Edge = None))
+
+    /// Q4: bar labels on the first group stand just after it, and write that group's values.
+    [<Fact>]
+    let ``onLayer labels a group that is not the last`` () =
+        let fig =
+            Chart.Category.barsByIn U.joule keys groups gaps
+            |> Chart.onLayer "300 K" (Chart.addBarLabels (FormatFixed 2))
+
+        let layers = layerOf fig
+        Assert.Equal(4, layers.Length)
+        Assert.Equal("300 K", layers.[0].Name)
+        Assert.Equal("77 K", layers.[3].Name)
+
+        let labels = collect (function Text r -> Some r.Text | _ -> None) (scene fig)
+
+        for v in [| "1.12"; "0.66"; "1.42" |] do
+            Assert.Contains(v, labels)
+
+        for v in [| "1.17"; "0.74"; "1.51" |] do
+            Assert.DoesNotContain(v, labels)
+
+    /// A verb on one group leaves the others as they were.
+    [<Fact>]
+    let ``onLayer leaves the other groups alone`` () =
+        let plain = Chart.Category.barsByIn U.joule keys groups gaps
+        let fig = plain |> Chart.onLayer "300 K" Chart.withHollow
+        let layers = layerOf fig
+        Assert.True(layers.[0].Style.Hollow)
+        Assert.Equal((layerOf plain).[1], layers.[1])
+
+    /// Labels on every part of a stack, each part's own height.
+    [<Fact>]
+    let ``onLayers labels every part of a stack`` () =
+        let fig =
+            Chart.Category.stackedByIn U.joule [| "x"; "x"; "x" |] [| "a"; "b"; "c" |] [| 1.0<J>; 2.0<J>; 4.0<J> |]
+            |> Chart.onLayers (Chart.addBarLabels (FormatFixed 1))
+
+        let labels = collect (function Text r -> Some r.Text | _ -> None) (scene fig)
+
+        for v in [| "1.0"; "2.0"; "4.0" |] do
+            Assert.Contains(v, labels)
+
+        Assert.Equal(9, (layerOf fig).Length)
+
+    /// Labels on every group leave each group's name its own, so a group is still found by it.
+    [<Fact>]
+    let ``a group is found by name after every group is labelled`` () =
+        let fig =
+            Chart.Category.barsByIn U.joule keys groups gaps
+            |> Chart.onLayers (Chart.addBarLabels FormatAuto)
+            |> Chart.onLayer "77 K" Chart.withHollow
+
+        let named = layerOf fig |> Array.filter (fun l -> l.Name <> "")
+        Assert.Equal<string[]>([| "300 K"; "77 K" |], named |> Array.map (fun l -> l.Name))
+        Assert.True(named.[1].Style.Hollow)
+
+    /// A name that is no layer's is refused, naming the ones there are.
+    [<Fact>]
+    let ``onLayer refuses an unknown name and lists the names`` () =
+        let fig = Chart.Category.barsByIn U.joule keys groups gaps
+        let e = Assert.Throws<System.ArgumentException>(fun () -> Chart.onLayer "4 K" Chart.withHollow fig |> ignore)
+        Assert.Contains("'4 K'", e.Message)
+        Assert.Contains("'300 K', '77 K'", e.Message)
+
+    /// A verb that adds a panel is not one for a layer.
+    [<Fact>]
+    let ``onLayer refuses a verb that adds a panel`` () =
+        let fig = Chart.Category.barsByIn U.joule keys groups gaps
+        let other = Chart.Category.barIn U.joule [| "a" |] [| 1.0<J> |]
+        Assert.Throws<System.ArgumentException>(fun () -> Chart.onLayer "77 K" (Chart.beside other) fig |> ignore) |> ignore
+
 // ---- Gate 9: hatching -------------------------------------------------------------------------
 
 module Hatching =
