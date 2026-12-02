@@ -111,8 +111,9 @@ dotnet fsi tools/api/listing.fsx
 The diff of `api/` is then the change to the API, for review, as a golden's diff is the change to
 the picture.
 
-`dotnet pack` also compares each package's assembly with the same package at 1.0.0 from nuget.org
-(`EnablePackageValidation`, baseline in `Directory.Build.props`). It sees what a signature does not
+`dotnet pack` also compares each package's assembly with the same package at the last release from
+nuget.org (`EnablePackageValidation`, the baseline version in `Directory.Build.props`, moved after
+each release). It sees what a signature does not
 print: a union or record that stops being comparable or equatable, a constructor that changes. A
 difference the 1.x statement allows (a new field in one of the records it names) is recorded by
 packing once with
@@ -123,7 +124,7 @@ dotnet pack Marey.slnx -c Release --no-build -o artifacts -p:ApiCompatGenerateSu
 
 and committing the project's `CompatibilitySuppressions.xml`, after reading every entry it gained.
 Anything the statement does not allow is fixed instead. A pack that builds at a version below
-1.0.0 (`-p:Version=0.0.0-ci` without `--no-build`) writes assemblies older than the baseline's, which
+the baseline (`-p:Version=0.0.0-ci` without `--no-build`) writes assemblies older than the baseline's, which
 validation refuses (CP0003); such a pack is a local feed, and passes `-p:EnablePackageValidation=false`.
 
 ## What the layering rules are
