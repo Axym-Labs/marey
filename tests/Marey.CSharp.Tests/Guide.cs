@@ -153,15 +153,15 @@ public class Guide
             double[] gap = { 1.12, 1.17, 0.66, 0.74, 1.42, 1.51 };
 
             var gaps = Category.BarsBy(material, temperature, gap, yUnit: Units.Electronvolt)
-                .WithHatch(Hatch.Of(HatchPattern.Diagonal))
-                .WithEdge(Palette.black, 0.8)
-                .AddBarLabels(TickFormat.NewFormatFixed(2))
+                .OnLayers(g => g.WithEdge(Palette.black, 0.8).AddBarLabels(TickFormat.NewFormatFixed(2)))
+                .OnLayer("77 K", g => g.WithHatch(Hatch.Of(HatchPattern.Diagonal)))
                 .WithTitle("Band gaps");
 
             gaps.Save(SvgRenderer.Render, "gaps.svg", 720, 400);
 
             var svg = File.ReadAllText("gaps.svg");
             Assert.Contains("E [eV]", svg);
+            Assert.Contains(">1.12<", svg);
             Assert.Contains(">1.51<", svg);
             Assert.Contains("clip-path", svg);
         });

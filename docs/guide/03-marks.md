@@ -107,6 +107,11 @@ over them, clipped to each mark: the three a page printed in grey needs. `hatchB
 `hollowByKey` do the last two by a category. `addBarLabels` writes
 each bar's value by it.
 
+These verbs act on the last layer, and grouped and stacked bars are a layer per group, named by
+the group. `Chart.onLayer name f` runs a last-layer verb on the group of that name, and
+`Chart.onLayers f` on every group in turn; a layer the verb adds, such as the labels, stands just
+after its group.
+
 ```fsharp output=bandgaps size=720x340
 let materials = [| "Si"; "Si"; "Ge"; "Ge"; "GaAs"; "GaAs" |]
 let temperature = [| "300 K"; "77 K"; "300 K"; "77 K"; "300 K"; "77 K" |]
@@ -114,8 +119,8 @@ let gap = [| 1.12<J>; 1.17<J>; 0.66<J>; 0.74<J>; 1.42<J>; 1.51<J> |] |> Array.ma
 
 let grouped =
     Chart.Category.barsByIn U.joule materials temperature gap
-    |> Chart.withHatch (Hatch.ofPattern HatchPattern.Diagonal)
-    |> Chart.withEdge Palette.black 0.8<px>
+    |> Chart.onLayers (Chart.withEdge Palette.black 0.8<px>)
+    |> Chart.onLayer "77 K" (Chart.withHatch (Hatch.ofPattern HatchPattern.Diagonal))
     |> Chart.Category.addErrorbarsByIn U.joule materials temperature gap (gap |> Array.map (fun e -> e * 0.03))
     |> Chart.withLegend LegendTopLeft
     |> Chart.withPanelTitle "Band gaps"
@@ -131,8 +136,8 @@ grouped |> Chart.beside budget
 
 ![Grouped bars of three semiconductors' band gaps at 300 K and 77 K, the 77 K bars hatched, with error bars, beside a horizontal stacked bar of an energy budget](../figures/bandgaps.svg)
 
-The band gaps are in joules and the axis reads `E [zJ]`. The 77 K bars are the last layer, so the
-hatch and the edge are theirs.
+The band gaps are in joules and the axis reads `E [zJ]`. Every group has the edge and only the
+77 K bars the hatch. `onLayers` comes before the error bars, so they do not take the edge.
 
 ## Stems, events and spans
 

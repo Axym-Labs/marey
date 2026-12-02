@@ -91,6 +91,16 @@ type FigureExtensions =
     [<Extension>]
     static member WithContourLabelFormat(fig: Figure, format: TickFormat) = Chart.withContourLabelFormat format fig
 
+    /// Run a last-layer verb on the last panel's layer named `name`: `fig.OnLayer("DFT", f =>
+    /// f.WithHatch(hatch))`. A layer the verb adds stands just after that one.
+    [<Extension>]
+    static member OnLayer(fig: Figure, name: string, verb: Func<Figure, Figure>) = Chart.onLayer name verb.Invoke fig
+
+    /// Run a last-layer verb on every layer of the last panel in turn: `fig.OnLayers(f =>
+    /// f.WithEdge(Palette.Black, 0.8))`.
+    [<Extension>]
+    static member OnLayers(fig: Figure, verb: Func<Figure, Figure>) = Chart.onLayers verb.Invoke fig
+
     [<Extension>]
     static member HatchByKey(fig: Figure, keys: seq<'k>) = Chart.hatchByKey keys fig
 

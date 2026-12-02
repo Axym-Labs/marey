@@ -1198,6 +1198,11 @@ namespace Marey
 
         val withRasterized: dpi: float -> fig: Figure -> Figure
 
+        val onLayer:
+          name: string -> f: (Figure -> Figure) -> fig: Figure -> Figure
+
+        val onLayers: f: (Figure -> Figure) -> fig: Figure -> Figure
+
         val withStemBaseline: baseline: float -> fig: Figure -> Figure
 
         val withDomainIncluded: fig: Figure -> Figure
@@ -3229,6 +3234,16 @@ namespace Marey.CSharp
 
         [<System.Runtime.CompilerServices.Extension>]
         static member Horizontal: fig: Marey.Figure -> Marey.Figure
+
+        [<System.Runtime.CompilerServices.Extension>]
+        static member
+          OnLayer: fig: Marey.Figure * name: string *
+                   verb: System.Func<Marey.Figure,Marey.Figure> -> Marey.Figure
+
+        [<System.Runtime.CompilerServices.Extension>]
+        static member
+          OnLayers: fig: Marey.Figure *
+                    verb: System.Func<Marey.Figure,Marey.Figure> -> Marey.Figure
 
         [<System.Runtime.CompilerServices.Extension>]
         static member
