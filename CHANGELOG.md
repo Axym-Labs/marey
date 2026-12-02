@@ -46,10 +46,13 @@ Every package targets netstandard2.1, except the GPU backend (net8.0) and the Ve
 (net8.0 and net10.0), and requires FSharp.Core 8.0.100 or newer. Each release is checked on the .NET
 SDK 10.0.100 band and on the newest SDK. The ten packages that carry their sources for Fable are
 built and tested with Fable 5.28. A live figure in a notebook needs Verso 1.2.3 or newer. The GPU
-window runs on Linux and Windows, not on macOS. `latex`, `dvisvgm` and `ffmpeg` are found on `PATH`
-and reported when missing; Marey does not require a version of them.
+window runs on Linux and Windows, not on macOS. `latex`, `dvisvgm`, `ffmpeg`, and Ghostscript or
+`pdftops` for EPS, are found on `PATH` and reported when missing; Marey does not require a version
+of them.
 
 ## [Unreleased]
+
+## [1.1.0] — 2026-12-02
 
 ### Added
 
@@ -1777,7 +1780,8 @@ Superseded by `0.1.0` and not recommended for use. `Marey.Verso` in particular c
 installed from it: prerelease versions do not appear in Verso's Extensions panel at all, so an
 rc validates the package and the formatter but never the installation path.
 
-[Unreleased]: https://github.com/Axym-Labs/marey/compare/v1.0.0...HEAD
+[Unreleased]: https://github.com/Axym-Labs/marey/compare/v1.1.0...HEAD
+[1.1.0]: https://github.com/Axym-Labs/marey/compare/v1.0.0...v1.1.0
 [1.0.0]: https://github.com/Axym-Labs/marey/compare/0.7.0...v1.0.0
 [0.7.0]: https://github.com/Axym-Labs/marey/compare/0.6.0...0.7.0
 [0.6.0]: https://github.com/Axym-Labs/marey/compare/0.5.0...0.6.0
