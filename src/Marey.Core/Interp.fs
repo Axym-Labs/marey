@@ -98,12 +98,72 @@ module AffineInterp =
 /// solid's colour throughout; two kinds with no common form (a linear gradient and a radial one, or
 /// a kind added later) change at the halfway point, their colours already mixed halfway, so the
 /// picture changes shape there and not colour. Nothing fades: a paint opaque at both ends is opaque
-/// at every instant.
+/// at every instant. Colours keep their chroma on the way (`colour`), so nothing greys either.
 [<RequireQualifiedAccess>]
 module PaintInterp =
 
-    /// One colour toward another.
-    let colour (t: float) (a: Color) (b: Color) : Color = Color.mix t a b
+    /// Whether an Oklab point is inside sRGB: its linear channels in [0, 1], a hair either side
+    /// allowed for the round trip's ~1e-6. The matrices are `Color.ofOklab`'s, before its transfer
+    /// curve and clamp.
+    let private inGamut (l: float) (a: float) (b: float) : bool =
+        let l' = l + 0.3963377774 * a + 0.2158037573 * b
+        let m' = l - 0.1055613458 * a - 0.0638541728 * b
+        let s' = l - 0.0894841775 * a - 1.2914855480 * b
+        let l3, m3, s3 = l' * l' * l', m' * m' * m', s' * s' * s'
+        let r = 4.0767416621 * l3 - 3.3077115913 * m3 + 0.2309699292 * s3
+        let g = -1.2684380046 * l3 + 2.6097574011 * m3 - 0.3413193965 * s3
+        let bl = -0.0041960863 * l3 - 0.7034186147 * m3 + 1.7076147010 * s3
+        let e = 1e-7
+        r >= -e && r <= 1.0 + e && g >= -e && g <= 1.0 + e && bl >= -e && bl <= 1.0 + e
+
+    /// One colour toward another, keeping its chroma: lightness and alpha straight, the hue along
+    /// the straight Oklab line between the two (so it turns the shorter way, and stays put when an
+    /// end is grey), the chroma straight from one end's to the other's. Plain `Color.mix` drops
+    /// blue to yellow to chroma 0.02 halfway; this asks for 0.17. Where sRGB cannot show the
+    /// chroma asked for at that lightness and hue, the chroma shrinks until it can, so the hue is
+    /// kept and only what the gamut forces is lost. It adds only `+ − × ÷ √` to `Color.mix`'s own
+    /// conversions, no trigonometry, whose last bit .NET and Node round differently. `Color`'s own
+    /// witness stays on `Color.mix`.
+    let colour (t: float) (a: Color) (b: Color) : Color =
+        if t = 0.0 then
+            a
+        elif t = 1.0 then
+            b
+        else
+            let x = Color.toOklab a
+            let y = Color.toOklab b
+            let cx = sqrt (x.A * x.A + x.B * x.B)
+            let cy = sqrt (y.A * y.A + y.B * y.B)
+            let ma = x.A + (y.A - x.A) * t
+            let mb = x.B + (y.B - x.B) * t
+            let m = sqrt (ma * ma + mb * mb)
+            let c = cx + (cy - cx) * t
+
+            // The line passes through grey only between two opposite hues of equal chroma; turn
+            // a quarter from the first there, so the colour keeps its chroma.
+            let ua, ub =
+                if m > 1e-12 then ma / m, mb / m
+                elif cx > 1e-12 then -x.B / cx, x.A / cx
+                else 0.0, 0.0
+
+            let l = x.L + (y.L - x.L) * t
+            let mutable k = c
+
+            if not (inGamut l (ua * k) (ub * k)) then
+                let mutable lo = 0.0
+                let mutable hi = k
+
+                for _ in 1..40 do
+                    let mid = 0.5 * (lo + hi)
+                    if inGamut l (ua * mid) (ub * mid) then lo <- mid else hi <- mid
+
+                k <- lo
+
+            Color.ofOklab
+                { L = l
+                  A = ua * k
+                  B = ub * k
+                  Alpha = x.Alpha + (y.Alpha - x.Alpha) * t }
 
     /// A gradient's colour at an offset, as a renderer draws it: straight between the stops either
     /// side, held beyond the first and the last.

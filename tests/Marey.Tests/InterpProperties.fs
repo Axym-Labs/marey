@@ -409,6 +409,74 @@ module PaintAndStroke =
                     Assert.InRange(s.Color.A, 1.0 - 1e-12, 1.0 + 1e-12)
             | other -> failwithf "at %d/20 a solid and a linear gradient made %A" i other
 
+    /// The most chroma sRGB shows at a lightness and hue, found without the code under test: a
+    /// point is shown when it survives the trip out to sRGB and back (Color.ofOklab clamps).
+    let private gamutChroma (l: float) (h: float) : float =
+        let shown (c: float) =
+            let p: Oklab = { L = l; A = c * cos h; B = c * sin h; Alpha = 1.0 }
+            let q = Color.toOklab (Color.ofOklab p)
+            abs (q.L - p.L) < 1e-5 && abs (q.A - p.A) < 1e-5 && abs (q.B - p.B) < 1e-5
+
+        let mutable lo, hi = 0.0, 0.5
+
+        for _ in 1..50 do
+            let mid = 0.5 * (lo + hi)
+            if shown mid then lo <- mid else hi <- mid
+
+        lo
+
+    /// How far a mix falls below the restated gate at its worst over 201 instants: no point's
+    /// chroma below the lesser of the ends' and what sRGB shows at that point's lightness and hue.
+    let private shortfall (mix: float -> Color -> Color -> Color) (a: Color) (b: Color) : float =
+        let ends = min (Color.toOklch a).C (Color.toOklch b).C
+
+        [ 0..200 ]
+        |> List.map (fun i ->
+            let p = Color.toOklch (mix (float i / 200.0) a b)
+            min ends (gamutChroma p.L (float p.H)) - p.C)
+        |> List.max
+
+    let private pairs =
+        [ "blue to yellow", blue, yellow
+          "pure blue to pure yellow", Color.rgb 0.0 0.0 1.0, Color.rgb 1.0 1.0 0.0
+          "red to cyan", Color.rgb 1.0 0.0 0.0, Color.rgb 0.0 1.0 1.0
+          "green to magenta", Color.rgb 0.0 0.6 0.0, Color.rgb 0.8 0.0 0.8
+          "blue to pink", blue, Color.rgb 0.85 0.35 0.55
+          "grey to blue", Color.rgb 0.6 0.6 0.6, blue
+          "white to red", Color.white, Color.rgb 0.9 0.1 0.1 ]
+
+    /// Gate A5 (paint), restated: blue to yellow through `Interpolate` on `Paint` greys only as far
+    /// as sRGB forces. No point's chroma falls below the lesser of the ends' minimum and the most
+    /// sRGB shows at that point's lightness and hue. *Break:* mix through Oklab or sRGB.
+    [<Fact>]
+    let ``a paint keeps its chroma as far as sRGB can show it`` () =
+        let throughPaint t a b =
+            match Interp.between (Solid a) (Solid b) t with
+            | Solid c -> c
+            | other -> failwithf "two solids made %A" other
+
+        for name, a, b in pairs do
+            let s = shortfall throughPaint a b
+            Assert.True(s < 1e-4, sprintf "%s falls %.4f below the gate" name s)
+
+        let srgb t (a: Color) (b: Color) : Color = { R = a.R + (b.R - a.R) * t; G = a.G + (b.G - a.G) * t; B = a.B + (b.B - a.B) * t; A = 1.0 }
+
+        for name, mix in [ "Oklab", Color.mix; "sRGB", srgb ] do
+            let s = shortfall mix blue yellow
+            Assert.True(s > 0.05, sprintf "the break, blue to yellow through %s, passes (%.4f)" name s)
+
+    /// The ends exactly, alpha straight, and the same colours inside a gradient's stops.
+    [<Fact>]
+    let ``a paint's colours mix the same in a solid and in a gradient`` () =
+        Assert.Equal(blue, PaintInterp.colour 0.0 blue yellow)
+        Assert.Equal(yellow, PaintInterp.colour 1.0 blue yellow)
+        Assert.Equal(0.25, (PaintInterp.colour 0.5 (Color.withAlpha 0.0 blue) (Color.withAlpha 0.5 yellow)).A, 12)
+        let two c = LinearGradient(v 0.0 0.0, v 1.0 0.0, [| { Offset = 0.0; Color = c }; { Offset = 1.0; Color = c } |])
+
+        match Interp.between (two blue) (two yellow) 0.3 with
+        | LinearGradient(_, _, stops) -> Assert.Equal(PaintInterp.colour 0.3 blue yellow, stops.[0].Color)
+        | other -> failwithf "%A" other
+
     [<Fact>]
     let ``gradients of a kind with different stops meet over every offset either has`` () =
         let two = LinearGradient(v 0.0 0.0, v 0.0 1.0, [| { Offset = 0.0; Color = yellow }; { Offset = 1.0; Color = blue } |])

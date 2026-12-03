@@ -65,7 +65,9 @@ of them.
 - **Interpolating paint and stroke.** `Interpolate` has `Paint` and `Stroke` members (`PaintInterp`), so
   `Anim.tween` takes them: two paints of one kind stop by stop, a solid and a gradient as that gradient
   in the solid's colour, and a stroke's width, dashes and offset smoothly, its caps and joins changing
-  halfway.
+  halfway. Their colours keep their chroma (`PaintInterp.colour`): the hue turns the shorter way and
+  the chroma runs straight from one end's to the other's, shrinking only where sRGB cannot show it, so
+  blue to yellow does not grey halfway as it does through `Color.mix`.
 - **Start alignment in a morph.** `MorphOptions.AlignStarts`, on in `Morph.defaults`: a closed target
   ring starts at its point nearest the source's start, measured from each ring's centre, and runs the
   same way round, so a square becomes a circle without twisting.

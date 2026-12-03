@@ -12,7 +12,9 @@ printfn "at 1 s: %.1f m; at 90%%: %.1f m; past the end: %.1f m"
 ```
 
 `Anim.tween` interpolates anything Core can: a `float<'u>`, a `Vec2`, a `Rect`, an affine
-transform, a `Color` through Oklab, so a fade from blue to yellow does not pass through grey.
+transform, a `Color` through Oklab, whose lightness changes evenly and which does not darken in the
+middle as sRGB does. Between opposite hues it still loses its chroma: blue to yellow is nearly grey
+halfway. A shape's paint keeps it (below).
 
 ## Composing
 
@@ -105,8 +107,10 @@ square written from a corner becomes a circle written from three o'clock without
 
 `Anim.tween` interpolates a `Paint` and a `Stroke` as well. Two paints of one kind meet stop by
 stop, and a solid meets a gradient as that gradient in the solid's colour, so a paint opaque at both
-ends is opaque throughout. A stroke's width, dashes and offset change smoothly, and its caps and
-joins change halfway.
+ends is opaque throughout. Their colours keep their chroma: the hue turns the shorter way round,
+the chroma runs straight from one end's to the other's, and it shrinks only where sRGB cannot show
+it, so a paint from blue to yellow passes through a teal, not a grey. A stroke's width, dashes and
+offset change smoothly, and its caps and joins change halfway.
 
 `Film.ofScene extent frames` films an animation of nodes that has no figure behind it. Here is
 manim's first scene: a square drawn on, turned into a pink circle, and faded out.
