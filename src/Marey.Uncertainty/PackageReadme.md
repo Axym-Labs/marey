@@ -44,6 +44,10 @@ Uncertain.expanded 0.95 g |> Uncertain.reportExpanded // (9.823 ± 0.041) m·s�
 - **Weighted fits.** `Fit.line` and `Fit.linear` weight each point by its uncertainty, x's too by
   effective variance. The coefficients are `Uncertain` values whose contributions point back to
   every point's inputs. `Chart.fitBand` draws the curve with its band.
+- **Curves nonlinear in their parameters.** `Fit.curve` fits `y = f(p, x)` by Levenberg–Marquardt,
+  its parameters uncertain values with their correlations, checked against NIST's reference fits.
+  `Fit.gaussianOnLine` and `Fit.exponentialOnConstant` read their own start values; a fit that
+  fails says why. `Uncertain.counts` gives a histogram's bins Poisson's √N.
 - **A Monte Carlo check** (JCGM 101). `MonteCarlo.check` draws every input from its distribution,
   evaluates the model and says whether the law of propagation's interval holds, running in
   batches until that is settled. `Chart.monteCarlo` draws the comparison.

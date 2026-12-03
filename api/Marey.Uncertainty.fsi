@@ -748,6 +748,14 @@ namespace Marey.CSharp
           Correlation: a: Marey.Uncertain<1> * b: Marey.Uncertain<1> -> float
 
         static member
+          Counts: label: string *
+                  counts: System.Collections.Generic.IEnumerable<float> *
+                  [<System.Runtime.InteropServices.Optional;
+                    System.Runtime.InteropServices.DefaultParameterValue
+                    ((null :> obj))>] unit: Marey.IUnit ->
+                    Marey.Uncertain<1> array
+
+        static member
           Covariance: a: Marey.Uncertain<1> * b: Marey.Uncertain<1> -> float
 
         static member
@@ -768,6 +776,49 @@ namespace Marey.CSharp
         static member
           FitBand: fit: Marey.IFittedCurve<1,1> * band: Marey.ErrorBars ->
                      Marey.Figure
+
+        static member
+          FitCurve: model: System.Func<float array,float,float> *
+                    start: float array *
+                    x: System.Collections.Generic.IEnumerable<Marey.Uncertain<1>> *
+                    y: System.Collections.Generic.IEnumerable<Marey.Uncertain<1>> *
+                    [<System.Runtime.InteropServices.Optional;
+                      System.Runtime.InteropServices.DefaultParameterValue
+                      ((null :> obj))>] lower: float array *
+                    [<System.Runtime.InteropServices.Optional;
+                      System.Runtime.InteropServices.DefaultParameterValue
+                      ((null :> obj))>] upper: float array *
+                    [<System.Runtime.InteropServices.Optional;
+                      System.Runtime.InteropServices.DefaultParameterValue
+                      ((null :> obj))>] gradient: System.Func<float array,float,
+                                                              float array> *
+                    [<System.Runtime.InteropServices.Optional;
+                      System.Runtime.InteropServices.DefaultParameterValue
+                      ((null :> obj))>] names: string array *
+                    [<System.Runtime.InteropServices.Optional;
+                      System.Runtime.InteropServices.DefaultParameterValue
+                      ((1000 :> obj))>] maxIterations: int ->
+                      Marey.CurveFit<1,1>
+
+        static member
+          FitExponential: x: System.Collections.Generic.IEnumerable<Marey.Uncertain<1>> *
+                          y: System.Collections.Generic.IEnumerable<Marey.Uncertain<1>> ->
+                            Marey.ExponentialFit<1,1>
+
+        static member
+          FitExponentialOnConstant: x: System.Collections.Generic.IEnumerable<Marey.Uncertain<1>> *
+                                    y: System.Collections.Generic.IEnumerable<Marey.Uncertain<1>> ->
+                                      Marey.ExponentialFit<1,1>
+
+        static member
+          FitGaussian: x: System.Collections.Generic.IEnumerable<Marey.Uncertain<1>> *
+                       y: System.Collections.Generic.IEnumerable<Marey.Uncertain<1>> ->
+                         Marey.GaussianFit<1,1>
+
+        static member
+          FitGaussianOnLine: x: System.Collections.Generic.IEnumerable<Marey.Uncertain<1>> *
+                             y: System.Collections.Generic.IEnumerable<Marey.Uncertain<1>> ->
+                               Marey.GaussianFit<1,1>
 
         static member
           FitLine: x: System.Collections.Generic.IEnumerable<Marey.Uncertain<1>> *

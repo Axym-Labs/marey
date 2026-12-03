@@ -108,6 +108,45 @@ public class UncertaintyFromCSharp
     }
 
     [Fact]
+    public void ACurveWithItsParametersAndItsFailures()
+    {
+        double[] t = { 0.0, 0.5, 1.0, 1.5, 2.0, 2.5, 3.0, 3.5 };
+        var tx = Uncertainty.Exactly(t, Units.Second);
+        var vs = t.Select((s, i) => Uncertainty.Standard($"v{i}", 5.0 * Math.Exp(-s / 1.5) + 0.01 * Math.Sin(7.0 * s), 0.02, Units.Volt)).ToArray();
+
+        var fit = Uncertainty.FitCurve((p, s) => p[0] * Math.Exp(-s / p[1]), new[] { 3.0, 1.0 }, tx, vs);
+        Assert.Equal(1.5, fit.Parameters[1].Value, 2);
+        Assert.Equal(6, fit.Dof);
+        var tau = fit.Parameter(1, Units.Second);
+        Assert.Equal("s", tau.Unit.Symbol);
+        Assert.Contains("[V]", Svg(Uncertainty.FitBand(fit)));
+
+        var given = Uncertainty.FitCurve(
+            (p, s) => p[0] * Math.Exp(-s / p[1]), new[] { 3.0, 1.0 }, tx, vs,
+            gradient: (p, s) => new[] { Math.Exp(-s / p[1]), p[0] * s / (p[1] * p[1]) * Math.Exp(-s / p[1]) });
+        Assert.Equal(fit.Parameters[1].Value, given.Parameters[1].Value, 9);
+
+        var e = Assert.Throws<FitFailedException>(() =>
+            Uncertainty.FitCurve((p, s) => p[0] * Math.Exp(-s / p[1]), new[] { 3.0, 1.0 }, tx, vs, upper: new[] { 4.0, 10.0 }, names: new[] { "amplitude", "tau" }));
+        Assert.True(e.Failure.IsAtBound);
+        Assert.Contains("amplitude ended at its bound, 4", e.Message);
+    }
+
+    [Fact]
+    public void ACountedPeak()
+    {
+        var channels = Enumerable.Range(0, 61).Select(i => (double)i).ToArray();
+        var counts = channels.Select(c => Math.Round(500.0 * Math.Exp(-0.5 * Math.Pow((c - 30.2) / 3.0, 2)) + 40.0)).ToArray();
+        var peak = Uncertainty.FitGaussianOnLine(Uncertainty.Exactly(channels), Uncertainty.Counts("Counts", counts));
+        Assert.Equal(30.2, peak.Centre.Value, 2);
+        Assert.Equal(40.0, peak.Level.Value.Value, 0);
+        Assert.True(peak.Area.Uncertainty > 0.0);
+
+        var decay = Uncertainty.FitExponential(Uncertainty.Exactly(channels), Uncertainty.Counts("Counts", channels.Select(c => Math.Round(900.0 * Math.Exp(-c / 12.0)))));
+        Assert.Equal(12.0, decay.Tau.Value, 0);
+    }
+
+    [Fact]
     public void AMonteCarloCheck()
     {
         var a = Uncertainty.Standard("a", 1.0, 0.1);

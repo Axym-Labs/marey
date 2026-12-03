@@ -65,6 +65,11 @@ type Uncertainty =
     static member Exact(value: float, [<Optional; DefaultParameterValue(null: IUnit)>] unit: IUnit) : Uncertain<1> =
         Uncertain.exact (Uncertainty.Witness unit) value
 
+    /// Counts, the bins of a histogram: each its own input with Poisson's √N, and 1 for an empty
+    /// bin. See `Uncertain.counts`.
+    static member Counts(label: string, counts: IEnumerable<float>, [<Optional; DefaultParameterValue(null: IUnit)>] unit: IUnit) : Uncertain<1>[] =
+        Uncertain.counts label (Uncertainty.Witness unit) counts
+
     /// Values with no uncertainty, for the exact axis of a fit or a chart. See `Uncertain.exactly`.
     static member Exactly(values: IEnumerable<float>, [<Optional; DefaultParameterValue(null: IUnit)>] unit: IUnit) : Uncertain<1>[] =
         let witness = Uncertainty.Witness unit
@@ -112,6 +117,52 @@ type Uncertainty =
     /// A weighted fit of y to a sum of basis functions of x, one coefficient each. See `Fit.linear`.
     static member FitLinear(basis: IEnumerable<Func<float, float>>, x: IEnumerable<Uncertain<1>>, y: IEnumerable<Uncertain<1>>) : LinearFit<1, 1> =
         Fit.linear (basis |> Seq.map (fun f -> f.Invoke)) x y
+
+    /// A curve nonlinear in its parameters, `y = model(p, x)`, from the start values `start`:
+    /// `FitCurve((p, t) => p[0] * Math.Exp(-t / p[1]), new[] { 5.0, 2.0 }, t, v)`. The options of
+    /// `CurveOptions` are optional arguments: each parameter's bounds, the model's gradient in
+    /// its parameters, their names for the message of a failure, the most steps. A fit that fails
+    /// throws `FitFailedException`, whose `Failure` says why. See `Fit.curveWith`.
+    static member FitCurve
+        (
+            model: Func<float[], float, float>,
+            start: float[],
+            x: IEnumerable<Uncertain<1>>,
+            y: IEnumerable<Uncertain<1>>,
+            [<Optional; DefaultParameterValue(null: float[])>] lower: float[],
+            [<Optional; DefaultParameterValue(null: float[])>] upper: float[],
+            [<Optional; DefaultParameterValue(null: Func<float[], float, float[]>)>] gradient: Func<float[], float, float[]>,
+            [<Optional; DefaultParameterValue(null: string[])>] names: string[],
+            [<Optional; DefaultParameterValue(1000)>] maxIterations: int
+        ) : CurveFit<1, 1> =
+        let orEmpty (a: 'a[]) = if isNull a then [||] else a
+
+        let options =
+            { CurveOptions.Default with
+                Lower = orEmpty lower
+                Upper = orEmpty upper
+                Gradient = (if isNull gradient then None else Some(fun p x -> gradient.Invoke(p, x)))
+                Names = orEmpty names
+                MaxIterations = maxIterations }
+
+        match Fit.curveWith options (fun p x -> model.Invoke(p, x)) start x y with
+        | Ok fit -> fit
+        | Error failure ->
+            let names = if isNull names then Array.init start.Length (sprintf "p[%d]") else names
+            raise (FitFailedException(failure, Fit.explain names failure))
+
+    /// A Gaussian peak, its start values read off the points. See `Fit.gaussian`.
+    static member FitGaussian(x: IEnumerable<Uncertain<1>>, y: IEnumerable<Uncertain<1>>) : GaussianFit<1, 1> = Fit.gaussian x y
+
+    /// A Gaussian peak on a straight background. See `Fit.gaussianOnLine`.
+    static member FitGaussianOnLine(x: IEnumerable<Uncertain<1>>, y: IEnumerable<Uncertain<1>>) : GaussianFit<1, 1> = Fit.gaussianOnLine x y
+
+    /// An exponential, its amplitude read at the smallest x. See `Fit.exponential`.
+    static member FitExponential(x: IEnumerable<Uncertain<1>>, y: IEnumerable<Uncertain<1>>) : ExponentialFit<1, 1> = Fit.exponential x y
+
+    /// An exponential onto a constant. See `Fit.exponentialOnConstant`.
+    static member FitExponentialOnConstant(x: IEnumerable<Uncertain<1>>, y: IEnumerable<Uncertain<1>>) : ExponentialFit<1, 1> =
+        Fit.exponentialOnConstant x y
 
     // ---- The Monte Carlo check -----------------------------------------------------------
 

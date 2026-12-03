@@ -1034,7 +1034,7 @@ module Fit =
                   Iterations = steps }
 
     /// Why a fit failed, in words, with the parameters named.
-    let private explain (names: string[]) (failure: FitFailure) =
+    let internal explain (names: string[]) (failure: FitFailure) =
         let listed (p: float[]) =
             p |> Array.mapi (fun j v -> sprintf "%s = %g" names.[j] v) |> String.concat ", "
 

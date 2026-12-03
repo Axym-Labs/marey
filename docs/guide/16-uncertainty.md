@@ -148,6 +148,121 @@ y, and the legend says what a bar spans. `Chart.uncertainWith (ErrorBars.Coverag
 each with its own factor. The `plot` block takes uncertain values too, with `xUncertain` and
 `yUncertain`.
 
+## Peaks on a spectrum, and a calibration through them
+
+A γ spectrometer counts pulses into channels, and a line shows as a Gaussian peak on a continuum.
+Its centre is a channel number; an energy calibration through the centres of known lines turns
+the centre of an unknown one into an energy. Each step is a fit, and the peak centres are
+measurands with uncertainties that the calibration must carry. A simulated spectrum stands in
+here for one read off the multichannel analyser.
+
+```fsharp
+let keV = U.scaled "keV" 1e3 U.electronvolt
+
+let simulatedSpectrum =
+    // Five lines (keV, peak height in counts), a resolution of 7 % FWHM at 662 keV growing as √E,
+    // a channel's energy 5 + 1.35 ch + 2·10⁻⁵ ch² keV, and a falling continuum under them.
+    let lines = [| 511.0, 900.0; 661.7, 2400.0; 834.8, 700.0; 1173.2, 600.0; 1332.5, 520.0 |]
+    let channelOf (e: float) = (-1.35 + sqrt (1.35 ** 2.0 - 8e-5 * (5.0 - e))) / 4e-5
+    let random = System.Random 662
+
+    Array.init 1024 (fun ch ->
+        let peaks =
+            lines
+            |> Array.sumBy (fun (e, height) ->
+                let sigma = 0.07 / 2.3548 * sqrt (661.7 * e) / 1.35
+                height * exp (-0.5 * ((float ch - channelOf e) / sigma) ** 2.0))
+
+        let mean = peaks + 2500.0 * exp (-float ch / 260.0) + 25.0
+        let normal = sqrt (-2.0 * log (1.0 - random.NextDouble())) * cos (2.0 * System.Math.PI * random.NextDouble())
+        max 0.0 (System.Math.Round(mean + sqrt mean * normal)))
+
+let channels = Uncertain.exactly (U.one.Of(Array.init 1024 float))
+let spectrum = Uncertain.counts "Counts" U.one simulatedSpectrum
+
+let peakAround (channel: int) (half: int) =
+    Fit.gaussianOnLine channels.[channel - half .. channel + half] spectrum.[channel - half .. channel + half]
+
+let knownLines = [| 511.0<eV>; 661.7<eV>; 1173.2<eV>; 1332.5<eV> |]
+let knownPeaks = [| peakAround 372 32; peakAround 482 36; peakAround 855 45; peakAround 970 48 |]
+
+let calibration =
+    Fit.linear
+        [ (fun _ -> 1.0); (fun c -> float c); (fun c -> float c ** 2.0) ]
+        (knownPeaks |> Array.map (fun p -> p.Centre))
+        (Uncertain.exactly (keV.Of knownLines))
+
+let energyAt (c: Uncertain<1>) =
+    calibration.Coefficients.[0] + calibration.Coefficients.[1] * c + calibration.Coefficients.[2] * c * c
+
+let unknownPeak = peakAround 600 40
+let unknownLine = energyAt unknownPeak.Centre
+
+for p in knownPeaks do
+    printfn "centre %s, σ %s, area %s, χ²/ν = %.2f" (Uncertain.report p.Centre) (Uncertain.report p.Sigma) (Uncertain.report p.Area) p.Curve.ReducedChiSquared
+
+printfn "unknown line at channel %s: %s" (Uncertain.report unknownPeak.Centre) (Uncertain.report unknownLine)
+```
+
+`Uncertain.counts` makes each channel an input with Poisson's uncertainty √N (1 for an empty
+channel), labelled by its number. `Fit.gaussianOnLine` fits a peak on a straight background in a
+window about it, from start values it reads off the points: the background from the window's ends,
+the peak from what stands above it. The four centres come out as `372.71(20)`, `482.998(96)`,
+`854.63(25)` and `969.60(26)`, each within about one uncertainty of the channel the simulation put
+its line at, with χ²/ν between 0.76 and 1.01. A window has to hold one peak and some background on
+either side: one placed between the two ⁶⁰Co peaks fits the dip between them, with an area that is
+nonsense, and nothing in the fit can know that.
+
+The calibration is `Fit.linear` with a quadratic basis, its x values the uncertain centres. It
+gives `5.3(2.0) keV`, `1.3492(64) keV` per channel and `2.02(47) × 10⁻⁵ keV` per channel squared,
+the 5, 1.35 and 2·10⁻⁵ the simulation used. The unknown line is at `834.01(46) keV`, within two
+standard uncertainties of ⁵⁴Mn's 834.8 keV. `energyAt` takes the centre as an uncertain value, so
+the result carries both the unknown peak's channels and every calibration channel, with the
+calibration coefficients' correlations; its budget has 407 rows, one per channel fitted, and the
+unknown peak's own channels hold 72 % of the variance. `calibration.At` would read the curve at the
+centre's value alone, leave the centre's own uncertainty out, and claim `0.24 keV`.
+
+A model the shapes do not cover goes to `Fit.curve`, or to `Fit.curveWith` for bounds, names and a
+result in place of an exception. Both ⁶⁰Co peaks in one window, on one background:
+
+```fsharp
+let twoPeaks (p: float[]) (c: float) =
+    p.[0] * exp (-0.5 * ((c - p.[1]) / p.[2]) ** 2.0)
+    + p.[3] * exp (-0.5 * ((c - p.[4]) / p.[5]) ** 2.0)
+    + p.[6] + p.[7] * (c - 915.0)
+
+let cobaltOptions =
+    { CurveOptions.Default with
+        Names = [| "A₁"; "c₁"; "σ₁"; "A₂"; "c₂"; "σ₂"; "level"; "slope" |]
+        Lower = [| 0.0; -infinity; 0.0; 0.0; -infinity; 0.0; -infinity; -infinity |] }
+
+let cobaltPair =
+    match Fit.curveWith cobaltOptions twoPeaks [| 600.0; 855.0; 19.0; 500.0; 970.0; 21.0; 60.0; 0.0 |] channels.[800..1023] spectrum.[800..1023] with
+    | Ok fit -> fit
+    | Error failure -> failwithf "the ⁶⁰Co pair: %A" failure
+
+printfn "c₁ = %s, c₂ = %s, r = %.2f" (Uncertain.report cobaltPair.Parameters.[1]) (Uncertain.report cobaltPair.Parameters.[4]) (Uncertain.correlation cobaltPair.Parameters.[1] cobaltPair.Parameters.[4])
+```
+
+The parameters are `Uncertain<1>`, numbers in whatever unit the model reads them in;
+`cobaltPair.Parameter(1, U.one)` states one. The centres come out as `854.63(17)` and
+`969.50(19)`, tighter than the separate fits gave, because one background over the wider window is
+better determined than two, and correlated at 0.19 through it. A fit that does not converge, ends
+with a parameter on a bound, or cannot tell two parameters apart is an `Error` naming which; the
+minimum is found by Levenberg–Marquardt, and the uncertainties are the curve's linearisation there,
+as NIST certifies its reference fits. Weighting by √N, as `Uncertain.counts` does, pulls a weak
+peak's area low; for a few counts a channel, wider channels are the remedy.
+
+```fsharp output=gamma-cobalt size=720x420
+Chart.uncertain channels.[800..1023] spectrum.[800..1023]
+|> Chart.addFitBand cobaltPair
+|> Chart.withXLabel "channel"
+|> Chart.withYLabel "counts"
+|> Chart.withLegend LegendTopRight
+```
+
+![The ⁶⁰Co pair of peaks, counts with their error bars and the two-peak fit with its band](../figures/gamma-cobalt.svg)
+
 ## When first order is not enough
 
 The law of propagation is first order: it treats the model as straight over each input's

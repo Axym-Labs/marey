@@ -1,5 +1,6 @@
 /// Uncertainty propagation under JavaScript: the package compiles with Fable, and Node gets the
-/// numbers .NET gets for a pendulum, a shared input, correlated inputs and a coverage factor.
+/// numbers .NET gets for a pendulum, a shared input, correlated inputs, a coverage factor and
+/// fitted curves.
 module Marey.Fable.UncertaintyGate
 
 open System
@@ -70,6 +71,40 @@ let private fit () : string list =
       yield! near "b(30 °C)" 5e-5 -0.1494 (float at30.Value)
       yield! near "u(b(30 °C))" 5e-5 0.0041 (float at30.Uncertainty)
       yield! near "ν(b(30 °C))" 1e-9 9.0 dof ]
+
+/// Curves fitted under JavaScript as .NET fits them: NIST's Misra1a to its certified values, and a
+/// counted Gaussian peak on a line to the numbers .NET gives, within what a different last bit of
+/// `exp` can move a converged search.
+let private curves () : string list =
+    let close (name: string) (relative: float) (expected: float) (actual: float) =
+        if abs (expected - actual) <= relative * abs expected then []
+        else [ sprintf "%s: expected %.17g, got %.17g" name expected actual ]
+
+    let x = [| 77.6; 114.9; 141.1; 190.8; 239.9; 289.0; 332.8; 378.4; 434.8; 477.3; 536.8; 593.1; 689.1; 760.0 |]
+    let y = [| 10.07; 14.73; 17.94; 23.93; 29.61; 35.18; 40.02; 44.82; 50.76; 55.05; 61.01; 66.40; 75.47; 81.78 |]
+
+    let misra =
+        Fit.curve (fun p x -> p.[0] * (1.0 - exp (-p.[1] * float x))) [| 500.0; 0.0001 |] (Uncertain.exactly (U.one.Of x)) (Uncertain.exactly (U.one.Of y))
+
+    let c = Array.init 61 float
+
+    let n =
+        c |> Array.map (fun c -> Math.Round(500.0 * exp (-0.5 * ((c - 30.2) / 3.0) ** 2.0) + 40.0 + 7.0 * sin (1.7 * c)))
+
+    let peak = Fit.gaussianOnLine (Uncertain.exactly (U.one.Of c)) (Uncertain.counts "Counts" U.one n)
+
+    [ yield! close "Misra1a b1" 1e-9 2.3894212918E+02 (float misra.Parameters.[0].Value)
+      yield! close "Misra1a u(b1)" 1e-8 2.7070075241E+00 (float misra.Parameters.[0].Uncertainty)
+      yield! close "Misra1a b2" 1e-9 5.5015643181E-04 (float misra.Parameters.[1].Value)
+      yield! close "Misra1a u(b2)" 1e-8 7.2668688436E-06 (float misra.Parameters.[1].Uncertainty)
+      yield! close "centre" 1e-9 30.200545497710923 (float peak.Centre.Value)
+      yield! close "u(centre)" 1e-9 0.05818073616292998 (float peak.Centre.Uncertainty)
+      yield! close "σ" 1e-9 3.001383069523746 (float peak.Sigma.Value)
+      yield! close "u(σ)" 1e-9 0.05016917608736153 (float peak.Sigma.Uncertainty)
+      yield! close "area" 1e-9 3765.428708139119 (float peak.Area.Value)
+      yield! close "u(area)" 1e-9 68.88858300987043 (float peak.Area.Uncertainty)
+      yield! close "r(amplitude, σ)" 1e-9 -0.5809370802434078 (Uncertain.correlation peak.Amplitude peak.Sigma)
+      yield! close "χ²" 1e-9 30.531718870756542 peak.Curve.ChiSquared ]
 
 /// Monte Carlo checks drawn under JavaScript as .NET draws them: the generator, every shape of
 /// input, the t's gamma draw and the correlated normals give the same values to the last bits a
@@ -142,4 +177,5 @@ let check () : string list =
           yield "the witness of sqrt (l · l) is not the metre"
       yield! reports ()
       yield! fit ()
+      yield! curves ()
       yield! monteCarlo () ]
