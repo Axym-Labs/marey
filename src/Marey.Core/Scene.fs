@@ -86,6 +86,8 @@ type Stroke =
 
 /// Path segments. Four cases, and it stays four cases.
 ///
+/// **A closed union**: no 1.x release adds a case, so a `match` over it may name all four.
+///
 /// No arcs and no quadratic curves: both are exactly representable (arcs to within any
 /// tolerance) as cubics, and every extra case is a case in six backends. Polar gridlines,
 /// rounded corners and circular markers all flatten to cubics one layer up.
