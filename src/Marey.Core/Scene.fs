@@ -615,6 +615,17 @@ module PathSeg =
 
         out
 
+    /// The subpaths of a path, each its own array, split at every `MoveTo` after the first.
+    let internal subpaths (segs: PathSeg[]) : PathSeg[][] =
+        let starts =
+            [| for i in 1 .. segs.Length - 1 do
+                   match segs.[i] with
+                   | MoveTo _ -> yield i
+                   | _ -> () |]
+
+        let bounds = Array.concat [ [| 0 |]; starts; [| segs.Length |] ]
+        Array.init (bounds.Length - 1) (fun k -> segs.[bounds.[k] .. bounds.[k + 1] - 1]) |> Array.filter (fun s -> s.Length > 0)
+
     /// **The length of a path**, every subpath's, closing edges included: what `trim`'s fractions
     /// are fractions of.
     let length (segs: PathSeg[]) : float<nd> =
@@ -1018,9 +1029,11 @@ module Scene =
             0
             n
 
-    /// **Every path under a node trimmed**, each to the fractions of its own length that `f` gives
-    /// it (`PathSeg.trim`). `f` is handed each `Path`'s place among the node's paths, counted from
-    /// zero in drawing order, so a reveal can stagger them or send a stretch along each.
+    /// **Every line under a node trimmed on its own**: each subpath of each path cut to the
+    /// fractions of its own length that `f` gives it (`PathSeg.trim`). `f` is handed the subpath's
+    /// place among all the node's subpaths, counted from zero in drawing order, so a reveal can
+    /// stagger them, or send a short stretch along each line, as a field's streamlines want: they
+    /// are many lines in one path.
     ///
     /// Clip outlines are not trimmed: a clip is a region, not something drawn. A filled path cut
     /// open is filled as an open path is, closed by a straight line from its end to its start.
@@ -1032,8 +1045,49 @@ module Scene =
         let rec go (n: Node) =
             match n with
             | Path(segs, stroke, fill, rule) ->
-                let u0, u1 = f index.Value
-                index.Value <- index.Value + 1
+                let subs = PathSeg.subpaths segs
+
+                let kept =
+                    subs
+                    |> Array.map (fun sub ->
+                        let u0, u1 = f index.Value
+                        index.Value <- index.Value + 1
+                        PathSeg.trim (u0, u1) sub)
+
+                if Array.forall2 (fun (a: PathSeg[]) (b: PathSeg[]) -> same a b) subs kept then n
+                else Path(Array.concat kept, stroke, fill, rule)
+            | Group ns ->
+                let out = Array.map go ns
+                if Array.forall2 (fun (a: Node) (b: Node) -> same a b) ns out then n else Group out
+            | Transform(a, c) ->
+                let c' = go c
+                if same c c' then n else Transform(a, c')
+            | Clip(p, c) ->
+                let c' = go c
+                if same c c' then n else Clip(p, c')
+            | Opacity(a, c) ->
+                let c' = go c
+                if same c c' then n else Opacity(a, c')
+            | Keyed(k, c) ->
+                let c' = go c
+                if same c c' then n else Keyed(k, c')
+            | Annotated(s, c) ->
+                let c' = go c
+                if same c c' then n else Annotated(s, c')
+            | leaf -> leaf
+
+        go n
+
+    /// **Every path under a node trimmed** to the part between `u0` and `u1` of its own length,
+    /// its subpaths in order: `trim (0.0, u)` is the node drawn on as far as `u`, each path from
+    /// its start to its end. A trim to (0, 1) returns the node itself. `trimBy` cuts each subpath
+    /// on its own instead.
+    let trim (u0: float, u1: float) (n: Node) : Node =
+        let inline same (a: obj) (b: obj) = System.Object.ReferenceEquals(a, b)
+
+        let rec go (n: Node) =
+            match n with
+            | Path(segs, stroke, fill, rule) ->
                 let kept = PathSeg.trim (u0, u1) segs
                 if same kept segs then n else Path(kept, stroke, fill, rule)
             | Group ns ->
@@ -1057,10 +1111,6 @@ module Scene =
             | leaf -> leaf
 
         go n
-
-    /// **Every path under a node trimmed** to the part between `u0` and `u1` of its own length:
-    /// `trim (0.0, u)` is the node drawn on as far as `u`. A trim to (0, 1) returns the node itself.
-    let trim (u0: float, u1: float) (n: Node) : Node = trimBy (fun _ -> u0, u1) n
 
     /// Drop subtrees that draw nothing. Worth running before diffing: an empty group compares
     /// unequal to a missing one, and generators produce plenty of both.

@@ -207,16 +207,8 @@ module internal Reveal =
         | Annotated(s, c) -> Annotated(s, mapLeaves f c)
         | leaf -> f leaf
 
-    /// The subpaths of a path, each its own array, an implied start kept with the first.
-    let subpaths (segs: PathSeg[]) : PathSeg[][] =
-        let starts =
-            [| for i in 0 .. segs.Length - 1 do
-                   match segs.[i] with
-                   | MoveTo _ when i > 0 -> yield i
-                   | _ -> () |]
-
-        let bounds = Array.concat [ [| 0 |]; starts; [| segs.Length |] ]
-        Array.init (bounds.Length - 1) (fun k -> segs.[bounds.[k] .. bounds.[k + 1] - 1]) |> Array.filter (fun s -> s.Length > 0)
+    /// The subpaths of a path, each its own array.
+    let subpaths (segs: PathSeg[]) : PathSeg[][] = PathSeg.subpaths segs
 
     // ---- Data order ---------------------------------------------------------------------
 
