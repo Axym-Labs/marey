@@ -502,3 +502,70 @@ module Degenerate =
     let ``a morph is total on any path`` (RawPath a) (RawPath b) (UnitT t) =
         let got = Morph.paths Morph.defaults a b t
         finitePath got && shape got = shape (fst (Morph.prepare Morph.defaults a b))
+
+// ======================================================================================
+// START ALIGNMENT
+// ======================================================================================
+
+/// The orientation of a closed shape's samples, modulo a quarter-turn: the argument of the sum of
+/// `(p - c)⁴` over them, as complex numbers, divided by four. A square's second moment is the same
+/// about every axis, so its axes are read from the fourth harmonic, which turns with it.
+let private quarterTurnAngle (segs: PathSeg[]) =
+    let ps = points segs
+    let ps = if ps.Length > 1 && ps.[0] = ps.[ps.Length - 1] then ps.[.. ps.Length - 2] else ps
+    let cx = ps |> Array.averageBy (fun p -> float p.X)
+    let cy = ps |> Array.averageBy (fun p -> float p.Y)
+
+    let re, im =
+        ps
+        |> Array.fold
+            (fun (re, im) p ->
+                let z = System.Numerics.Complex(float p.X - cx, float p.Y - cy)
+                let z4 = z * z * z * z
+                re + z4.Real, im + z4.Imaginary)
+            (0.0, 0.0)
+
+    atan2 im re / 4.0 * 180.0 / System.Math.PI
+
+let private at (x: float) (y: float) : Vec2<nd> = { X = x * 1.0<nd>; Y = y * 1.0<nd> }
+
+/// manim's quickstart: a square written from a corner, a circle from three o'clock.
+let private q1Square =
+    [| MoveTo(at 0.7 0.7); LineTo(at 0.3 0.7); LineTo(at 0.3 0.3); LineTo(at 0.7 0.3); ClosePath |]
+
+let private q1Circle = TrimRuns.circle 0.5 0.5 0.2
+
+/// The difference of two quarter-turn angles, folded into [0, 45] degrees.
+let private turnBetween (a: float) (b: float) =
+    let d = abs (a - b) % 90.0
+    min d (90.0 - d)
+
+/// Gate: the square becomes the circle without turning. Halfway, the shape's axes are the
+/// square's to within a degree, with the options as they come.
+[<Fact>]
+let ``a square morphs into a circle without a twist`` () =
+    let mid = Morph.paths Morph.defaults q1Square q1Circle 0.5
+    let turn = turnBetween (quarterTurnAngle mid) (quarterTurnAngle (fst (Morph.prepare Morph.defaults q1Square q1Circle)))
+    Assert.True(turn < 1.0, sprintf "halfway, the shape has turned %.2f degrees" turn)
+
+/// And without the alignment the twist is there, as the rings were written.
+[<Fact>]
+let ``without alignment the rings pair as they were written, and twist`` () =
+    let opts = { Morph.defaults with AlignStarts = false }
+    let mid = Morph.paths opts q1Square q1Circle 0.5
+    let turn = turnBetween (quarterTurnAngle mid) (quarterTurnAngle (fst (Morph.prepare opts q1Square q1Circle)))
+    Assert.True(turn > 10.0, sprintf "halfway, the shape has turned only %.2f degrees" turn)
+
+/// A target that runs the other way round is reversed, so the morph does not turn it inside out.
+[<Fact>]
+let ``a target running the other way is reversed`` () =
+    let flipped = TrimRuns.circle 0.5 0.5 0.2 |> Array.map (function
+        | MoveTo p -> MoveTo { p with Y = 1.0<nd> - p.Y }
+        | LineTo p -> LineTo { p with Y = 1.0<nd> - p.Y }
+        | CubicTo(a, b, p) -> CubicTo({ a with Y = 1.0<nd> - a.Y }, { b with Y = 1.0<nd> - b.Y }, { p with Y = 1.0<nd> - p.Y })
+        | ClosePath -> ClosePath)
+    let a, b = Morph.prepare Morph.defaults q1Square flipped
+    let area (segs: PathSeg[]) =
+        let ps = points segs
+        Array.init ps.Length (fun i -> let p, q = ps.[i], ps.[(i + 1) % ps.Length] in float p.X * float q.Y - float q.X * float p.Y) |> Array.sum
+    Assert.True(sign (area a) = sign (area b))

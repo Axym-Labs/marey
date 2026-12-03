@@ -589,70 +589,6 @@ namespace Marey
 
 namespace Marey
 
-    [<RequireQualifiedAccess>]
-    module AffineInterp =
-
-        [<Struct>]
-        type Decomposed<[<Measure>] 'a,[<Measure>] 'b> =
-            {
-              Translate: Vec2<'b>
-              Rotation: float<rad>
-              ScaleX: float<'b/'a>
-              ScaleY: float<'b/'a>
-
-              Shear: float
-            }
-
-        val decompose: t: Affine<'a,'b> -> Decomposed<'a,'b>
-
-        val recompose: d: Decomposed<'a,'b> -> Affine<'a,'b>
-
-        val lerp:
-          t: float -> a: Affine<'a,'b> -> b: Affine<'a,'b> -> Affine<'a,'b>
-
-    [<Sealed; AbstractClass>]
-    type Interpolate =
-
-        static member
-          inline Interp: a: Affine<'a,'b> * b: Affine<'a,'b> * t: float ->
-                           Affine<'a,'b>
-
-        static member
-          inline Interp: a: Rect<'u> * b: Rect<'u> * t: float -> Rect<'u>
-
-        static member inline Interp: a: Color * b: Color * t: float -> Color
-
-        static member
-          inline Interp: a: Vec3<'u> * b: Vec3<'u> * t: float -> Vec3<'u>
-
-        static member
-          inline Interp: a: Vec2<'u> * b: Vec2<'u> * t: float -> Vec2<'u>
-
-        static member
-          inline Interp: a: float32 * b: float32 * t: float -> float32
-
-        static member
-          inline Interp: a: float<'u> * b: float<'u> * t: float -> float<'u>
-
-    [<RequireQualifiedAccess>]
-    module Interp =
-
-        val inline betweenWith:
-          a: ^T -> b: ^T -> t: float -> ^T
-            when (^W or ^T) : (static member Interp: ^T * ^T * float -> ^T)
-
-        val inline between:
-          a: ^T -> b: ^T -> t: float -> ^T
-            when (Interpolate or ^T) :
-                   (static member Interp: ^T * ^T * float -> ^T)
-
-        val inline stops:
-          xs: (float * ^T) array -> t: float -> ^T
-            when (Interpolate or ^T) :
-                   (static member Interp: ^T * ^T * float -> ^T)
-
-namespace Marey
-
     type TimeZone =
         { Id: string }
 
@@ -1426,6 +1362,14 @@ namespace Marey
         val dashed:
           c: Color -> w: float<px> -> pattern: float<px> array -> Stroke
 
+    [<RequireQualifiedAccess;
+      CompilationRepresentation (enum<CompilationRepresentationFlags> (4))>]
+    module PathSeg =
+
+        val length: segs: PathSeg array -> float<nd>
+
+        val trim: u0: float * u1: float -> segs: PathSeg array -> PathSeg array
+
     [<RequireQualifiedAccess>]
     module Scene =
 
@@ -1464,7 +1408,88 @@ namespace Marey
 
         val primitiveCount: n: Node -> int
 
+        val trimBy: f: (int -> float * float) -> n: Node -> Node
+
+        val trim: u0: float * u1: float -> n: Node -> Node
+
         val prune: n: Node -> Node
+
+namespace Marey
+
+    [<RequireQualifiedAccess>]
+    module AffineInterp =
+
+        [<Struct>]
+        type Decomposed<[<Measure>] 'a,[<Measure>] 'b> =
+            {
+              Translate: Vec2<'b>
+              Rotation: float<rad>
+              ScaleX: float<'b/'a>
+              ScaleY: float<'b/'a>
+
+              Shear: float
+            }
+
+        val decompose: t: Affine<'a,'b> -> Decomposed<'a,'b>
+
+        val recompose: d: Decomposed<'a,'b> -> Affine<'a,'b>
+
+        val lerp:
+          t: float -> a: Affine<'a,'b> -> b: Affine<'a,'b> -> Affine<'a,'b>
+
+    [<RequireQualifiedAccess>]
+    module PaintInterp =
+
+        val colour: t: float -> a: Color -> b: Color -> Color
+
+        val lerp: t: float -> a: Paint -> b: Paint -> Paint
+
+        val stroke: t: float -> a: Stroke -> b: Stroke -> Stroke
+
+    [<Sealed; AbstractClass>]
+    type Interpolate =
+
+        static member Interp: a: Stroke * b: Stroke * t: float -> Stroke
+
+        static member Interp: a: Paint * b: Paint * t: float -> Paint
+
+        static member
+          inline Interp: a: Affine<'a,'b> * b: Affine<'a,'b> * t: float ->
+                           Affine<'a,'b>
+
+        static member
+          inline Interp: a: Rect<'u> * b: Rect<'u> * t: float -> Rect<'u>
+
+        static member inline Interp: a: Color * b: Color * t: float -> Color
+
+        static member
+          inline Interp: a: Vec3<'u> * b: Vec3<'u> * t: float -> Vec3<'u>
+
+        static member
+          inline Interp: a: Vec2<'u> * b: Vec2<'u> * t: float -> Vec2<'u>
+
+        static member
+          inline Interp: a: float32 * b: float32 * t: float -> float32
+
+        static member
+          inline Interp: a: float<'u> * b: float<'u> * t: float -> float<'u>
+
+    [<RequireQualifiedAccess>]
+    module Interp =
+
+        val inline betweenWith:
+          a: ^T -> b: ^T -> t: float -> ^T
+            when (^W or ^T) : (static member Interp: ^T * ^T * float -> ^T)
+
+        val inline between:
+          a: ^T -> b: ^T -> t: float -> ^T
+            when (Interpolate or ^T) :
+                   (static member Interp: ^T * ^T * float -> ^T)
+
+        val inline stops:
+          xs: (float * ^T) array -> t: float -> ^T
+            when (Interpolate or ^T) :
+                   (static member Interp: ^T * ^T * float -> ^T)
 
 namespace Marey
 

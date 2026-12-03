@@ -376,3 +376,66 @@ module AffineWitness =
 
         Assert.Equal(1.0, float forwards.M21, 9)
         Assert.Equal(-1.0, float backwards.M21, 9)
+
+// ======================================================================================
+// PAINT AND STROKE
+// ======================================================================================
+
+module PaintAndStroke =
+
+    open Microsoft.FSharp.Data.UnitSystems.SI.UnitSymbols
+
+    let private blue = Color.rgb 0.23 0.45 0.85
+    let private yellow = Color.rgb 0.95 0.8 0.1
+    let private v (x: float) (y: float) : Vec2<nd> = { X = x * 1.0<nd>; Y = y * 1.0<nd> }
+
+    let private ramp =
+        LinearGradient(v 0.0 0.0, v 1.0 0.0, [| { Offset = 0.0; Color = blue }; { Offset = 0.5; Color = Color.rgb 0.2 0.7 0.3 }; { Offset = 1.0; Color = yellow } |])
+
+    /// Gate: a solid meets a gradient as that gradient in its colour, so nothing fades: every stop
+    /// is opaque at every instant, and the ends are the two paints exactly.
+    [<Fact>]
+    let ``a solid becomes a gradient with full opacity throughout`` () =
+        let start = Solid blue
+        Assert.True(obj.ReferenceEquals(Interp.between start ramp 0.0, start))
+        Assert.True(obj.ReferenceEquals(Interp.between (Solid blue) ramp 1.0, ramp))
+
+        for i in 1..19 do
+            match Interp.between (Solid blue) ramp (float i / 20.0) with
+            | LinearGradient(_, _, stops) ->
+                Assert.Equal(3, stops.Length)
+
+                for s in stops do
+                    Assert.InRange(s.Color.A, 1.0 - 1e-12, 1.0 + 1e-12)
+            | other -> failwithf "at %d/20 a solid and a linear gradient made %A" i other
+
+    [<Fact>]
+    let ``gradients of a kind with different stops meet over every offset either has`` () =
+        let two = LinearGradient(v 0.0 0.0, v 0.0 1.0, [| { Offset = 0.0; Color = yellow }; { Offset = 1.0; Color = blue } |])
+
+        match Interp.between ramp two 0.5 with
+        | LinearGradient(f, u, stops) ->
+            Assert.Equal(v 0.0 0.0, f)
+            Assert.Equal(v 0.5 0.5, u)
+            Assert.Equal<float[]>([| 0.0; 0.5; 1.0 |], stops |> Array.map (fun s -> s.Offset))
+        | other -> failwithf "%A" other
+
+    [<Fact>]
+    let ``a stroke interpolates its width and dashes, and changes its caps halfway`` () =
+        let a = Stroke.solid blue 1.0<px>
+        let b = { Stroke.dashed yellow 3.0<px> [| 4.0<px>; 2.0<px> |] with Cap = Round }
+        let mid = Interp.between a b 0.5
+        Assert.Equal(2.0<px>, mid.Width)
+        // A solid line is a dash with no gap.
+        Assert.Equal<float<px>[]>([| 4.0<px>; 1.0<px> |], mid.Dash)
+        Assert.Equal(Round, mid.Cap)
+        Assert.Equal(Butt, (Interp.between a b 0.49).Cap)
+        Assert.True(obj.ReferenceEquals(Interp.between a b 1.0, b))
+
+    /// `Anim.tween` takes both, through the same witness.
+    [<Fact>]
+    let ``Anim.tween takes a paint and a stroke`` () =
+        let p = Anim.tween 1.0<s> (Solid blue) (Solid yellow)
+        let s = Anim.tween 1.0<s> (Stroke.solid blue 1.0<px>) (Stroke.solid yellow 3.0<px>)
+        Assert.Equal(Solid yellow, p |> Anim.at 1.0<s>)
+        Assert.Equal(2.0<px>, (s |> Anim.at 0.5<s>).Width)

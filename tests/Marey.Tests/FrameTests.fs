@@ -563,3 +563,54 @@ module TheFilm =
 
         Assert.True(boxes.Length > 20)
         Assert.Single(boxes |> Array.distinct) |> ignore
+
+// ======================================================================================
+// A free scene
+// ======================================================================================
+
+module FreeScene =
+
+    let private at (x: float) (y: float) : Vec2<nd> = { X = x * 1.0<nd>; Y = y * 1.0<nd> }
+    let private square = [| MoveTo(at 0.7 0.7); LineTo(at 0.3 0.7); LineTo(at 0.3 0.3); LineTo(at 0.7 0.3); ClosePath |]
+    let private circle = TrimRuns.circle 0.5 0.5 0.2
+    let private blue = Color.rgb 0.23 0.45 0.85
+    let private stroke = Some(Stroke.solid blue 4.0<px>)
+
+    /// manim's quickstart: the square drawn on, morphed into the circle, faded out.
+    let private q1: Anim<Node> =
+        let create = Anim.ofFraction 1.0<s> (fun u -> Scene.trim (0.0, u) (Path(square, stroke, None, NonZero)))
+        let morph = Morph.anim Morph.defaults 1.0<s> square circle |> Anim.map (fun segs -> Path(segs, stroke, None, NonZero))
+        let fade = Anim.ofFraction 1.0<s> (fun u -> Scene.opacity (1.0 - u) (Path(circle, stroke, None, NonZero)))
+        Anim.andThen create (Anim.andThen morph fade)
+
+    let private written (film: Film) =
+        let mutable out = [||]
+
+        inTempDir (fun dir ->
+            let seq = Frames.writeText FramePass.Serial SvgBackend.render (FrameTarget.into dir ".svg") 12.0 film
+            out <- seq.Files |> Array.map File.ReadAllBytes)
+
+        out
+
+    /// Gate: a free scene films with no figure behind it, and writes what the same frames write
+    /// through a shot borrowed from a figure. A shot that padded its surface would change every
+    /// frame's size, and with it every byte.
+    [<Fact>]
+    let ``a free scene films as it would through a borrowed shot`` () =
+        let free = Film.ofScene surface q1
+        let borrowed = { Frames = q1; Shot = Chart.arrangeFor TextMeasure.approx surface (Chart.lineIn U.one U.one [| 0.0 |] [| 0.0 |]) }
+        let a = written free
+        let b = written borrowed
+        Assert.Equal(36, a.Length)
+        Assert.Equal(a.Length, b.Length)
+
+        for i in 0 .. a.Length - 1 do
+            Assert.True((a.[i] = b.[i]), sprintf "frame %d differs" i)
+
+        Assert.Equal(surface, free.Extent)
+        Assert.Empty(free.Shot.Panels)
+        Assert.Equal(0, free.Shot.Samples)
+
+    [<Fact>]
+    let ``a free scene needs a surface`` () =
+        Assert.Throws<ArgumentException>(fun () -> Film.ofScene (Chart.size 0.0 300.0) q1 |> ignore) |> ignore

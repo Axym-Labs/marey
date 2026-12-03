@@ -2133,6 +2133,12 @@ namespace Marey
 
         val fadeIn: h: Handle -> Step<unit>
 
+        val fadeOut: h: Handle -> Step<unit>
+
+        val drawOnWith: lag: float -> h: Handle -> Step<unit>
+
+        val drawOn: h: Handle -> Step<unit>
+
         val morphTo: target: Figure -> h: Handle -> Step<unit>
 
         val zoomToX: float * float -> h: Handle -> Step<unit>
@@ -2203,6 +2209,8 @@ namespace Marey
 
         val ofFigures:
           samples: int -> extent: Extent<px> -> anim: Anim<Figure> -> Film
+
+        val ofScene: extent: Extent<px> -> frames: Anim<Node> -> Film
 
         val ofStoryWith:
           samples: int ->

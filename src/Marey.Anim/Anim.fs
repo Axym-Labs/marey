@@ -190,6 +190,46 @@ module Anim =
 
         Anim<'a>(d, (fun t -> a.AtFraction(f (if d > 0.0<s> then t / d else 0.0))))
 
+    /// **What an animation has been**, sampled every `dt`: at each instant, its values at 0,
+    /// `dt`, `2 dt`, … up to that instant, and its value at the instant itself last. The trace a
+    /// moving point leaves, for a path that is simulated rather than written in closed form.
+    ///
+    /// The samples are taken once, on first use, and every frame after reads a prefix of them, so
+    /// a film of `n` frames evaluates `a` about `Duration / dt` times plus once a frame rather than
+    /// `n²/2` times. The times are `k * dt`, not a running sum, so the last sample of a long history
+    /// is where it says it is. The duration is `a`'s, and like any seek the instant is clamped to it.
+    ///
+    /// `dt` must be positive and finite, and leave no more than ten million samples.
+    let history (dt: float<s>) (a: Anim<'a>) : Anim<'a[]> =
+        if not (dt > 0.0<s>) || Double.IsInfinity(float dt) then
+            invalidArg "dt" "Marey: a history is sampled at a positive, finite interval."
+
+        let d = a.Duration
+
+        if d / dt > 1e7 then
+            invalidArg "dt" (sprintf "Marey: %g s sampled every %g s is more than ten million samples." (float d) (float dt))
+
+        let count = int (Math.Floor(d / dt)) + 1
+        let samples = lazy (Array.init count (fun k -> a.At(float k * dt)))
+
+        ofSeconds d (fun t ->
+            // How many sample times are at or before t: floor(t / dt) + 1, corrected for the
+            // division's rounding against the products the samples were taken at.
+            let mutable k = min (count - 1) (int (Math.Floor(t / dt)))
+
+            while k + 1 < count && float (k + 1) * dt <= t do
+                k <- k + 1
+
+            while k > 0 && float k * dt > t do
+                k <- k - 1
+
+            let past = samples.Force()
+
+            if float k * dt < t then
+                Array.append past.[.. k] [| a.At t |]
+            else
+                past.[.. k])
+
     /// Interpolate from `a` to `b` over `d`, through Core's `Interpolate` witness — so this one
     /// combinator tweens `float<m>`, `float32`, `Vec2`, `Vec3`, `Color` and `Rect`, with no
     /// boxing and no per-type overload here.
