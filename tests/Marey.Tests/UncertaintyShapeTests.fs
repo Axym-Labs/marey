@@ -181,3 +181,41 @@ let ``a shape's failure names its parameters`` () =
     match e.Failure with
     | FitFailure.Singular _ -> Assert.Contains("cannot be told apart", e.Message)
     | other -> failwithf "%A" other
+
+// ======================================================================================
+// Uncertain.counts
+// ======================================================================================
+
+[<Fact>]
+let ``counts carry Poisson's uncertainty, one for an empty bin`` () =
+    let n = Uncertain.counts "Counts" U.one [ 0.0; 1.0; 4.0; 100.0; 2500.0 ]
+    Assert.Equal<float[]>([| 1.0; 1.0; 2.0; 10.0; 50.0 |], n |> Array.map (fun c -> float c.Uncertainty))
+    Assert.Equal<string[]>([| "Counts, bin 1"; "Counts, bin 2"; "Counts, bin 3"; "Counts, bin 4"; "Counts, bin 5" |], n |> Array.map (fun c -> (fst (Uncertain.contributions c).[0]).Label))
+
+    let input = fst (Uncertain.contributions n.[3]).[0]
+    Assert.Equal(InputKind.TypeA, input.Kind)
+    Assert.Equal(Double.PositiveInfinity, input.Dof)
+
+    let e = Assert.Throws<ArgumentException>(fun () -> Uncertain.counts "Counts" U.one [ 3.0; -1.0 ] |> ignore)
+    Assert.Contains("\"Counts\", bin 2, is -1", e.Message)
+    Assert.Throws<ArgumentException>(fun () -> Uncertain.counts "Counts" U.one [ nan ] |> ignore) |> ignore
+
+[<Fact>]
+let ``a counted peak's budget shows the bins it rests on`` () =
+    let x = channels 480 545
+    let random = Random 19
+    let gauss () = sqrt (-2.0 * log (1.0 - random.NextDouble())) * cos (2.0 * Math.PI * random.NextDouble())
+
+    let counted =
+        x |> Array.map (fun x -> max 0.0 (Math.Round(peak 2000.0 512.4 4.2 x + 150.0 + sqrt (peak 2000.0 512.4 4.2 x + 150.0) * gauss ())))
+
+    let fit = Fit.gaussianOnLine (axis x) (Uncertain.counts "Counts" U.one counted)
+    let budget = Uncertain.budget fit.Area
+    let labels = budget.Rows |> Array.map (fun row -> row.Input.Label)
+
+    Assert.Equal(66, labels.Length)
+    Assert.All(labels, fun l -> Assert.StartsWith("Counts, bin ", l))
+    // The bins at the peak weigh most in its area.
+    let top = budget.Rows |> Array.maxBy (fun row -> row.Share)
+    Assert.InRange(int (top.Input.Label.Substring 12), 28, 40)
+    within 3.0 (2000.0 * 4.2 * sqrt (2.0 * Math.PI)) fit.Area

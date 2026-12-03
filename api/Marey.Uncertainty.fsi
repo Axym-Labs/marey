@@ -212,6 +212,10 @@ namespace Marey
           label: string ->
             unit: U<'u> -> readings: float<'u> seq -> Uncertain<'u>
 
+        val counts:
+          label: string ->
+            unit: U<'u> -> n: float<'u> seq -> Uncertain<'u> array
+
         val rectangular:
           label: string ->
             unit: U<'u> ->
