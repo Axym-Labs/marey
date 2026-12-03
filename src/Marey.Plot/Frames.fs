@@ -190,6 +190,31 @@ module Film =
     let ofFigures (samples: int) (extent: Extent<px>) (anim: Anim<Figure>) : Film =
         ofFiguresWith samples TextMeasure.approx extent anim
 
+    /// **A film of a free scene**: an animation of nodes drawn on a surface, with no figure to lay
+    /// out. Its `Shot` is empty — the surface's whole extent as its one region, and no panels — so
+    /// nothing in it claims a layout that was not made, and every frame is the node the animation
+    /// gives at that instant, drawn at `extent`.
+    let ofScene (extent: Extent<px>) (frames: Anim<Node>) : Film =
+        let positive (v: float<px>) = v > 0.0<px> && not (Double.IsInfinity(float v))
+
+        if not (positive extent.Width && positive extent.Height) then
+            invalidArg "extent" (sprintf "Marey: a film is drawn on a surface of positive, finite size, not %g x %g px." (float extent.Width) (float extent.Height))
+
+        { Frames = frames
+          Shot =
+            { Outer =
+                { Region = { X0 = 0.0<px>; Y0 = 0.0<px>; X1 = extent.Width; Y1 = extent.Height }
+                  Extent = extent
+                  ColSizes = [||]
+                  RowSizes = [||]
+                  Placements = [||]
+                  Regions = [||] }
+              Panels = [||]
+              Samples = 0
+              ColourDomains = [||]
+              QuiverKeys = [||]
+              ColourClips = [||] } }
+
     /// A film from a storyboard.
     ///
     /// **Pass a `MemoTextMeasurer` here** when the measurer behind it costs anything — this is

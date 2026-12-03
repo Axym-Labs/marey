@@ -29,7 +29,6 @@
     <Compile Include="Color.fs" />
     <Compile Include="Vec.fs" />
     <Compile Include="Affine.fs" />
-    <Compile Include="Interp.fs" />
     <Compile Include="Ticks.fs" />
     <!-- After Ticks.fs, whose decimals it writes seconds with; before Scale.fs, whose time kind
          names its zone. -->
@@ -38,6 +37,8 @@
     <Compile Include="Erased.fs" />
     <Compile Include="Stat.fs" />
     <Compile Include="Scene.fs" />
+    <!-- After Scene.fs: the witness interpolates a `Paint` and a `Stroke`. -->
+    <Compile Include="Interp.fs" />
     <!-- After Scene.fs: `Png.dataUri` takes an `Image`. In Core because the SVG
          and TikZ backends both use it. -->
     <Compile Include="Png.fs" />

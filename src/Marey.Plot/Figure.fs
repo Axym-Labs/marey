@@ -554,7 +554,7 @@ type Shot =
       Panels: (string * PanelLayout)[]
       /// How many states the union was taken over. **Reported rather than assumed:**
       /// the union is only as good as its samples, and an animation with a spike between two of
-      /// them can still overflow. A single figure's own shot reports 1.
+      /// them can still overflow. A single figure's own shot reports 1, and a free scene's (`Film.ofScene`) 0, having arranged nothing.
       Samples: int
       /// Every continuous colour channel's domain, unioned over the sampled states and
       /// keyed `panel-0-0/layer/channel`. A frame draws its colours and its colorbar against

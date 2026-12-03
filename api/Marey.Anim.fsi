@@ -105,6 +105,10 @@ namespace Marey
 
         val ease: f: (float -> float) -> a: Anim<'a> -> Anim<'a>
 
+        val history:
+          dt: float<Data.UnitSystems.SI.UnitSymbols.s> ->
+            a: Anim<'a> -> Anim<'a array>
+
         val inline tween:
           d: float<Data.UnitSystems.SI.UnitSymbols.s> ->
             a: ^T -> b: ^T -> Anim<^T>
@@ -134,6 +138,8 @@ namespace Marey
           Flatten: int
           Padding: SubpathPadding
           Closure: ClosurePolicy
+
+          AlignStarts: bool
         }
 
     [<RequireQualifiedAccess>]

@@ -397,6 +397,352 @@ module Stroke =
 
     let dashed (c: Color) (w: float<px>) (pattern: float<px>[]) = { solid c w with Dash = pattern }
 
+/// **Measuring a path along its length, and cutting it there.** What drawing a path on is made of:
+/// a path drawn to a fraction `u` of its length is `trim (0.0, u)` of it.
+///
+/// The cut is exact. A line is cut where the fraction falls on it, and a cubic is split by de
+/// Casteljau's construction at the parameter that has that much of its length behind it, so the
+/// part kept is the original curve and not a polyline near it: every backend draws it with the
+/// curve code it already has, TikZ included.
+///
+/// Length is measured in the coordinates the path is written in. For a path in a scene that is
+/// `nd`, which is normalised per axis: on a surface that is not square, a vertical stretch takes a
+/// larger share of the length than a horizontal one as long on the page. A path written inside a
+/// `Transform` is measured in its own coordinates, before the transform.
+///
+/// The arithmetic is additions, multiplications, divisions and square roots, all of which IEEE 754
+/// rounds the same way everywhere, so a trim gives the same `PathSeg` values in .NET and in
+/// JavaScript, bit for bit.
+[<RequireQualifiedAccess; CompilationRepresentation(CompilationRepresentationFlags.ModuleSuffix)>]
+module PathSeg =
+
+    // Eight-point Gauss–Legendre: the positive nodes on [-1, 1] and their weights. The speed of a
+    // cubic is the square root of a quartic, smooth wherever the curve does not stop, so eight
+    // points over an interval that has passed the test below carry its length to the last digits.
+    let private nodes = [| 0.18343464249564980; 0.52553240991632899; 0.79666647741362674; 0.96028985649753623 |]
+    let private weights = [| 0.36268378337836198; 0.31370664587788729; 0.22238103445337447; 0.10122853629037626 |]
+
+    /// A cubic as the differences its speed is made of: B'(t) = 3((1-t)² d0 + 2(1-t)t d1 + t² d2).
+    [<Struct>]
+    type private Cubic =
+        { X0: float; Y0: float; X1: float; Y1: float; X2: float; Y2: float; X3: float; Y3: float }
+
+    let private speed (c: Cubic) (t: float) =
+        let s = 1.0 - t
+        let a = s * s
+        let b = 2.0 * s * t
+        let d = t * t
+        let x = a * (c.X1 - c.X0) + b * (c.X2 - c.X1) + d * (c.X3 - c.X2)
+        let y = a * (c.Y1 - c.Y0) + b * (c.Y2 - c.Y1) + d * (c.Y3 - c.Y2)
+        3.0 * sqrt (x * x + y * y)
+
+    /// The length of the cubic between parameters `a` and `b`, by one eight-point rule.
+    let private gauss (c: Cubic) (a: float) (b: float) =
+        let h = 0.5 * (b - a)
+        let m = 0.5 * (a + b)
+        let mutable acc = 0.0
+
+        for i in 0..3 do
+            let dx = h * nodes.[i]
+            acc <- acc + weights.[i] * (speed c (m - dx) + speed c (m + dx))
+
+        h * acc
+
+    /// The cubic's length table: parameter intervals, each with its length, halved until the rule
+    /// on an interval agrees with the rule on its two halves to 1e-12 of their sum. A cusp, where
+    /// the speed falls to zero and its square root has a corner, is what gets halved.
+    let private table (c: Cubic) : (float * float * float)[] =
+        let out = ResizeArray<float * float * float>()
+
+        let rec go (a: float) (b: float) (whole: float) (depth: int) =
+            let m = 0.5 * (a + b)
+            let l = gauss c a m
+            let r = gauss c m b
+            let both = l + r
+
+            if depth >= 30 || abs (both - whole) <= 1e-12 * both then
+                out.Add((a, b, both))
+            else
+                go a m l (depth + 1)
+                go m b r (depth + 1)
+
+        go 0.0 1.0 (gauss c 0.0 1.0) 0
+        out.ToArray()
+
+    let private tableLength (t: (float * float * float)[]) =
+        let mutable acc = 0.0
+
+        for (_, _, l) in t do
+            acc <- acc + l
+
+        acc
+
+    /// The parameter at which `s` of the cubic's length lies behind, for `s` inside the table:
+    /// Newton's method on the length, kept inside a bracket that bisection narrows when a step
+    /// would leave it.
+    let private parameterAt (c: Cubic) (t: (float * float * float)[]) (s: float) =
+        let mutable before = 0.0
+        let mutable k = 0
+
+        while k < t.Length - 1 && (let (_, _, l) = t.[k] in before + l < s) do
+            let (_, _, l) = t.[k]
+            before <- before + l
+            k <- k + 1
+
+        let a, b, l = t.[k]
+
+        if not (l > 0.0) then
+            a
+        else
+            let mutable lo = a
+            let mutable hi = b
+            let mutable x = a + (b - a) * ((s - before) / l)
+            let mutable go = true
+            let mutable i = 0
+
+            while go && i < 60 do
+                let f = before + gauss c a x - s
+
+                // A residual of exactly zero is the answer, and must not narrow the bracket onto
+                // itself: the step below would then fall on its edge and be bisected away.
+                if f = 0.0 then
+                    go <- false
+                else
+                    if f > 0.0 then hi <- x else lo <- x
+
+                    let v = speed c x
+                    let mutable next = if v > 0.0 then x - f / v else 0.5 * (lo + hi)
+
+                    if not (next > lo && next < hi) then
+                        next <- 0.5 * (lo + hi)
+
+                    go <- abs (next - x) > 1e-16
+                    x <- next
+
+                i <- i + 1
+
+            if x < 0.0 then 0.0
+            elif x > 1.0 then 1.0
+            else x
+
+    let private v (x: float) (y: float) : Vec2<nd> = { X = x * 1.0<nd>; Y = y * 1.0<nd> }
+
+    let private cubicOf (p: Vec2<nd>) (c1: Vec2<nd>) (c2: Vec2<nd>) (q: Vec2<nd>) : Cubic =
+        { X0 = float p.X; Y0 = float p.Y; X1 = float c1.X; Y1 = float c1.Y
+          X2 = float c2.X; Y2 = float c2.Y; X3 = float q.X; Y3 = float q.Y }
+
+    /// The left part of de Casteljau's split at `t`.
+    let private leftOf (c: Cubic) (t: float) : Cubic =
+        let inline mix (a: float) (b: float) = a + (b - a) * t
+        let x01, y01 = mix c.X0 c.X1, mix c.Y0 c.Y1
+        let x12, y12 = mix c.X1 c.X2, mix c.Y1 c.Y2
+        let x23, y23 = mix c.X2 c.X3, mix c.Y2 c.Y3
+        let x012, y012 = mix x01 x12, mix y01 y12
+        let x123, y123 = mix x12 x23, mix y12 y23
+        { X0 = c.X0; Y0 = c.Y0; X1 = x01; Y1 = y01; X2 = x012; Y2 = y012; X3 = mix x012 x123; Y3 = mix y012 y123 }
+
+    /// The right part of de Casteljau's split at `t`.
+    let private rightOf (c: Cubic) (t: float) : Cubic =
+        let inline mix (a: float) (b: float) = a + (b - a) * t
+        let x01, y01 = mix c.X0 c.X1, mix c.Y0 c.Y1
+        let x12, y12 = mix c.X1 c.X2, mix c.Y1 c.Y2
+        let x23, y23 = mix c.X2 c.X3, mix c.Y2 c.Y3
+        let x012, y012 = mix x01 x12, mix y01 y12
+        let x123, y123 = mix x12 x23, mix y12 y23
+        { X0 = mix x012 x123; Y0 = mix y012 y123; X1 = x123; Y1 = y123; X2 = x23; Y2 = y23; X3 = c.X3; Y3 = c.Y3 }
+
+    /// The cubic between parameters `t0` and `t1`, its ends taken from the original where they
+    /// are the original's.
+    let private between (c: Cubic) (t0: float) (t1: float) : Cubic =
+        let upTo = if t1 >= 1.0 then c else leftOf c t1
+        if t0 <= 0.0 then upTo
+        elif t1 >= 1.0 then rightOf c t0
+        else rightOf upTo (t0 / t1)
+
+    /// What the walk knows about one segment: where it starts, how long it is, which subpath it
+    /// belongs to, and a cubic's length table.
+    [<NoComparison; NoEquality>]
+    type private Measured =
+        { From: Vec2<nd>
+          Length: float
+          Subpath: int
+          /// The point a `ClosePath` returns to; the subpath's start for every segment.
+          Start: Vec2<nd>
+          Table: (float * float * float)[] }
+
+    let private origin: Vec2<nd> = { X = 0.0<nd>; Y = 0.0<nd> }
+
+    /// One pass over the segments, with the rules `Morph` and the backends follow: a `LineTo` or
+    /// `CubicTo` with no subpath open starts one where the pen is (the origin at first), and a
+    /// `ClosePath` with nothing open is ignored.
+    let private measure (segs: PathSeg[]) : Measured[] =
+        let out = Array.zeroCreate segs.Length
+        let mutable cur = origin
+        let mutable start = origin
+        let mutable isOpen = false
+        let mutable sub = -1
+
+        let openAt () =
+            if not isOpen then
+                isOpen <- true
+                start <- cur
+                sub <- sub + 1
+
+        for i in 0 .. segs.Length - 1 do
+            match segs.[i] with
+            | MoveTo p ->
+                isOpen <- true
+                sub <- sub + 1
+                start <- p
+                out.[i] <- { From = cur; Length = 0.0; Subpath = sub; Start = p; Table = [||] }
+                cur <- p
+            | LineTo p ->
+                openAt ()
+                out.[i] <- { From = cur; Length = float (Vec2.norm (p - cur)); Subpath = sub; Start = start; Table = [||] }
+                cur <- p
+            | CubicTo(c1, c2, p) ->
+                openAt ()
+                let t = table (cubicOf cur c1 c2 p)
+                out.[i] <- { From = cur; Length = tableLength t; Subpath = sub; Start = start; Table = t }
+                cur <- p
+            | ClosePath ->
+                if isOpen then
+                    out.[i] <- { From = cur; Length = float (Vec2.norm (start - cur)); Subpath = sub; Start = start; Table = [||] }
+                    cur <- start
+                    isOpen <- false
+                else
+                    out.[i] <- { From = cur; Length = 0.0; Subpath = -1; Start = start; Table = [||] }
+
+        out
+
+    /// The subpaths of a path, each its own array, split at every `MoveTo` after the first.
+    let internal subpaths (segs: PathSeg[]) : PathSeg[][] =
+        let starts =
+            [| for i in 1 .. segs.Length - 1 do
+                   match segs.[i] with
+                   | MoveTo _ -> yield i
+                   | _ -> () |]
+
+        let bounds = Array.concat [ [| 0 |]; starts; [| segs.Length |] ]
+        Array.init (bounds.Length - 1) (fun k -> segs.[bounds.[k] .. bounds.[k + 1] - 1]) |> Array.filter (fun s -> s.Length > 0)
+
+    /// **The length of a path**, every subpath's, closing edges included: what `trim`'s fractions
+    /// are fractions of.
+    let length (segs: PathSeg[]) : float<nd> =
+        let mutable acc = 0.0
+
+        for m in measure segs do
+            acc <- acc + m.Length
+
+        acc * 1.0<nd>
+
+    /// **The part of a path between two fractions of its length**, `u0` and `u1` in [0, 1].
+    ///
+    /// The subpaths are kept in order. A subpath the range covers whole is returned as it was
+    /// written, `ClosePath` and all; one the range cuts is opened, its closing edge drawn as a
+    /// line as far as the cut. A trim to (0, 1), or anything wider, returns the input array itself,
+    /// and a range that is empty or reversed returns no segments. Fractions outside [0, 1] are
+    /// clamped; NaN is refused, as it is for an opacity.
+    let trim (u0: float, u1: float) (segs: PathSeg[]) : PathSeg[] =
+        if System.Double.IsNaN u0 || System.Double.IsNaN u1 then
+            invalidArg "u0" "Marey: a trim of NaN has no nearest fraction of the path to clamp to."
+
+        let clamp (u: float) = if u < 0.0 then 0.0 elif u > 1.0 then 1.0 else u
+        let u0 = clamp u0
+        let u1 = clamp u1
+
+        if u0 <= 0.0 && u1 >= 1.0 then
+            segs
+        elif u1 <= u0 then
+            [||]
+        else
+            let ms = measure segs
+            let mutable total = 0.0
+
+            for m in ms do
+                total <- total + m.Length
+
+            let s0 = u0 * total
+            let s1 = u1 * total
+            let out = ResizeArray<PathSeg>()
+            let mutable i = 0
+            let mutable at = 0.0
+
+            while i < segs.Length do
+                // One subpath, from segment `i` to `j - 1`, covering [at, finish] of the length.
+                let sub = ms.[i].Subpath
+                let mutable j = i + 1
+
+                while j < segs.Length && ms.[j].Subpath = sub && (match segs.[j] with MoveTo _ -> false | _ -> true) do
+                    j <- j + 1
+
+                let mutable finish = at
+
+                for k in i .. j - 1 do
+                    finish <- finish + ms.[k].Length
+
+                if sub < 0 then
+                    () // a `ClosePath` with nothing open: nothing to draw, nothing to keep
+                elif at >= s0 && finish <= s1 then
+                    match segs.[i] with
+                    | MoveTo _ -> ()
+                    | _ -> out.Add(MoveTo ms.[i].From)
+
+                    for k in i .. j - 1 do
+                        out.Add segs.[k]
+                elif finish > s0 && at < s1 then
+                    let mutable a = at
+                    let mutable started = false
+
+                    for k in i .. j - 1 do
+                        let m = ms.[k]
+                        let lo = max a s0
+                        let hi = min (a + m.Length) s1
+
+                        if hi > lo then
+                            match segs.[k] with
+                            | CubicTo(c1, c2, p) ->
+                                let c = cubicOf m.From c1 c2 p
+                                let t0 = if lo <= a then 0.0 else parameterAt c m.Table (lo - a)
+                                let t1 = if hi >= a + m.Length then 1.0 else parameterAt c m.Table (hi - a)
+                                let part = between c t0 t1
+
+                                if not started then
+                                    out.Add(MoveTo(if t0 <= 0.0 then m.From else v part.X0 part.Y0))
+                                    started <- true
+
+                                out.Add(
+                                    CubicTo(
+                                        v part.X1 part.Y1,
+                                        v part.X2 part.Y2,
+                                        if t1 >= 1.0 then p else v part.X3 part.Y3
+                                    )
+                                )
+                            | LineTo _
+                            | ClosePath ->
+                                let p =
+                                    match segs.[k] with
+                                    | LineTo p -> p
+                                    | _ -> m.Start
+
+                                let along (s: float) =
+                                    let f = (s - a) / m.Length
+                                    { X = m.From.X + (p.X - m.From.X) * f; Y = m.From.Y + (p.Y - m.From.Y) * f }
+
+                                if not started then
+                                    out.Add(MoveTo(if lo <= a then m.From else along lo))
+                                    started <- true
+
+                                out.Add(LineTo(if hi >= a + m.Length then p else along hi))
+                            | MoveTo _ -> ()
+
+                        a <- a + m.Length
+
+                at <- finish
+                i <- j
+
+            out.ToArray()
+
 /// Building and walking scenes: a constructor per node, folds, rewrites by key, diffs and
 /// pruning.
 [<RequireQualifiedAccess>]
@@ -682,6 +1028,89 @@ module Scene =
                 | _ -> acc)
             0
             n
+
+    /// **Every line under a node trimmed on its own**: each subpath of each path cut to the
+    /// fractions of its own length that `f` gives it (`PathSeg.trim`). `f` is handed the subpath's
+    /// place among all the node's subpaths, counted from zero in drawing order, so a reveal can
+    /// stagger them, or send a short stretch along each line, as a field's streamlines want: they
+    /// are many lines in one path.
+    ///
+    /// Clip outlines are not trimmed: a clip is a region, not something drawn. A filled path cut
+    /// open is filled as an open path is, closed by a straight line from its end to its start.
+    /// Everything a trim leaves as it was is returned by reference, as `mapKey` returns it.
+    let trimBy (f: int -> float * float) (n: Node) : Node =
+        let index = ref 0
+        let inline same (a: obj) (b: obj) = System.Object.ReferenceEquals(a, b)
+
+        let rec go (n: Node) =
+            match n with
+            | Path(segs, stroke, fill, rule) ->
+                let subs = PathSeg.subpaths segs
+
+                let kept =
+                    subs
+                    |> Array.map (fun sub ->
+                        let u0, u1 = f index.Value
+                        index.Value <- index.Value + 1
+                        PathSeg.trim (u0, u1) sub)
+
+                if Array.forall2 (fun (a: PathSeg[]) (b: PathSeg[]) -> same a b) subs kept then n
+                else Path(Array.concat kept, stroke, fill, rule)
+            | Group ns ->
+                let out = Array.map go ns
+                if Array.forall2 (fun (a: Node) (b: Node) -> same a b) ns out then n else Group out
+            | Transform(a, c) ->
+                let c' = go c
+                if same c c' then n else Transform(a, c')
+            | Clip(p, c) ->
+                let c' = go c
+                if same c c' then n else Clip(p, c')
+            | Opacity(a, c) ->
+                let c' = go c
+                if same c c' then n else Opacity(a, c')
+            | Keyed(k, c) ->
+                let c' = go c
+                if same c c' then n else Keyed(k, c')
+            | Annotated(s, c) ->
+                let c' = go c
+                if same c c' then n else Annotated(s, c')
+            | leaf -> leaf
+
+        go n
+
+    /// **Every path under a node trimmed** to the part between `u0` and `u1` of its own length,
+    /// its subpaths in order: `trim (0.0, u)` is the node drawn on as far as `u`, each path from
+    /// its start to its end. A trim to (0, 1) returns the node itself. `trimBy` cuts each subpath
+    /// on its own instead.
+    let trim (u0: float, u1: float) (n: Node) : Node =
+        let inline same (a: obj) (b: obj) = System.Object.ReferenceEquals(a, b)
+
+        let rec go (n: Node) =
+            match n with
+            | Path(segs, stroke, fill, rule) ->
+                let kept = PathSeg.trim (u0, u1) segs
+                if same kept segs then n else Path(kept, stroke, fill, rule)
+            | Group ns ->
+                let out = Array.map go ns
+                if Array.forall2 (fun (a: Node) (b: Node) -> same a b) ns out then n else Group out
+            | Transform(a, c) ->
+                let c' = go c
+                if same c c' then n else Transform(a, c')
+            | Clip(p, c) ->
+                let c' = go c
+                if same c c' then n else Clip(p, c')
+            | Opacity(a, c) ->
+                let c' = go c
+                if same c c' then n else Opacity(a, c')
+            | Keyed(k, c) ->
+                let c' = go c
+                if same c c' then n else Keyed(k, c')
+            | Annotated(s, c) ->
+                let c' = go c
+                if same c c' then n else Annotated(s, c')
+            | leaf -> leaf
+
+        go n
 
     /// Drop subtrees that draw nothing. Worth running before diffing: an empty group compares
     /// unequal to a missing one, and generators produce plenty of both.

@@ -96,6 +96,19 @@ let private simFailures =
         printfn "  FAIL  the simulations, %s" (firstDifference expected actual)
         [ "sim-runs" ]
 
+// Trimming paths: every coordinate .NET's, to the bit.
+let private trimFailures =
+    let expected = normalise (readFileSync (dir + "/trim-runs.txt", "utf8"))
+    let actual = normalise (TrimRuns.text ())
+
+    if actual = expected then
+        printfn "the trims: identical to .NET's, bit for bit, %d lines" (expected.Split('\n').Length - 1)
+        []
+    else
+        writeFileSync (dir + "/trim-runs.actual.txt", actual)
+        printfn "  FAIL  the trims, %s" (firstDifference expected actual)
+        [ "trim-runs" ]
+
 // Uncertainty propagation gets .NET's numbers.
 let private uncertaintyFailures: string list =
     let figures =
@@ -142,6 +155,7 @@ if
         && wireFailures.IsEmpty
         && fontFailures.IsEmpty
         && simFailures.IsEmpty
+        && trimFailures.IsEmpty
         && uncertaintyFailures.IsEmpty
         && timeFailures.IsEmpty
         && triFailures.IsEmpty

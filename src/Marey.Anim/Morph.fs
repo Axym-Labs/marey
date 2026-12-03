@@ -38,7 +38,16 @@ type MorphOptions =
       /// Line segments per cubic, when flattening to the common parameterisation.
       Flatten: int
       Padding: SubpathPadding
-      Closure: ClosurePolicy }
+      Closure: ClosurePolicy
+      /// Start each closed subpath of the target where its partner starts. On by default.
+      ///
+      /// Two closed rings are paired sample by sample from their starts, so a square written from
+      /// a corner morphing into a circle written from three o'clock twists an eighth of a turn on
+      /// the way. Aligned, the target ring starts at its point nearest the source's start, measured
+      /// from each ring's centre, and runs the same way round as the source, reversed if it ran
+      /// the other way. Off, the rings are paired as they were written, which is the picture to
+      /// draw when the twist is the subject.
+      AlignStarts: bool }
 
 /// **Path morphing is a function, not an `Interp` instance.**
 ///
@@ -72,10 +81,10 @@ type MorphOptions =
 ///   different order morphs by crossing them over. Pairing by proximity is a better default and
 ///   a worse *policy* — it is unstable under small motions, which is exactly what an animation
 ///   is made of — so the ordering stays the caller's, where it is at least predictable.
-/// * **The start point of a closed subpath is not rotated to match.** A circle morphing into a
-///   square whose first vertex is a quarter-turn away twists as it goes. Correcting that is a
-///   ring alignment, it is O(Samples²) done honestly, and it is a fourth policy; it is not here
-///   and the guide says so.
+/// * **A closed subpath's start is moved, not chosen best.** With `AlignStarts`, the target ring
+///   starts at its point nearest the source's start, relative to each ring's centre, and turns
+///   the same way. That removes the twist between a square and a circle; it is not the rotation
+///   that best matches the two rings overall, which is O(Samples²) and a different policy.
 ///
 /// ### `paths` versus `anim`
 ///
@@ -93,7 +102,8 @@ module Morph =
         { Samples = 64
           Flatten = 16
           Padding = GrowFromCentroid
-          Closure = CloseWhenBoth }
+          Closure = CloseWhenBoth
+          AlignStarts = true }
 
     /// A flattened subpath: the polyline the pen actually traces, and whether it comes back.
     [<NoComparison>]
@@ -209,6 +219,56 @@ module Morph =
         | CloseWhenBoth -> a && b
         | CloseWhenEither -> a || b
 
+    /// Twice the signed area of a closed polyline: positive when it turns anticlockwise.
+    let private signedArea (ps: Vec2<nd>[]) =
+        let mutable acc = 0.0
+
+        for i in 0 .. ps.Length - 1 do
+            let p = ps.[i]
+            let q = ps.[(i + 1) % ps.Length]
+            acc <- acc + float p.X * float q.Y - float q.X * float p.Y
+
+        acc
+
+    /// `b` started at its point nearest `a`'s start, each measured from its own centre, and run
+    /// the same way round as `a`. Both closed; anything else is returned as it came.
+    let private startLike (a: Sub) (b: Sub) : Sub =
+        if not (a.Closed && b.Closed) || a.Points.Length < 2 || b.Points.Length < 2 then
+            b
+        else
+            let wa = signedArea a.Points
+            let wb = signedArea b.Points
+            let ps = if wa * wb < 0.0 then Array.rev b.Points else b.Points
+            let target = a.Points.[0] - centroid a.Points + centroid ps
+            let m = ps.Length
+
+            // The nearest point on each edge of the ring, the closing edge included.
+            let mutable best = infinity
+            let mutable edge = 0
+            let mutable along = 0.0
+
+            for i in 0 .. m - 1 do
+                let p = ps.[i]
+                let d = ps.[(i + 1) % m] - p
+                let dd = float (Vec2.normSq d)
+                let f = if dd > 0.0 then max 0.0 (min 1.0 (float (Vec2.dot (target - p) d) / dd)) else 0.0
+                let q = p + d * f
+                let dist = float (Vec2.normSq (q - target))
+
+                if dist < best then
+                    best <- dist
+                    edge <- i
+                    along <- f
+
+            let start = ps.[edge] + (ps.[(edge + 1) % m] - ps.[edge]) * along
+
+            { Points =
+                Array.concat
+                    [ [| start |]
+                      ps.[edge + 1 ..]
+                      ps.[.. edge] ]
+              Closed = true }
+
     /// The two paths reduced to a common form: one entry per output subpath, each holding both
     /// sides' sample rings and the closure they agreed on. Everything public below is this plus
     /// an interpolation.
@@ -225,7 +285,7 @@ module Morph =
         Array.init (max sa.Length sb.Length) (fun i ->
             if i < sa.Length && i < sb.Length then
                 resample opts.Samples sa.[i],
-                resample opts.Samples sb.[i],
+                resample opts.Samples (if opts.AlignStarts then startLike sa.[i] sb.[i] else sb.[i]),
                 resolveClosure opts.Closure sa.[i].Closed sb.[i].Closed
             elif i < sa.Length then
                 // Unmatched on the far side: it shrinks into a point of its own. Its closure is

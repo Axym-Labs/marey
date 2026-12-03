@@ -1649,6 +1649,74 @@ module GridsAndMarks =
         |> Chart.withColorLabel "T"
         |> Chart.withTitle "An image from an array"
 
+/// **Films drawn on, as contact sheets**: a storyboard filmed in a 320 x 200 cell and five of its
+/// frames, at fixed fractions, side by side. Every value is arithmetic, so Node draws .NET's bits.
+module Films =
+
+    open Marey.Storyboard
+
+    let cell: Extent<px> = { Width = 320.0<px>; Height = 200.0<px> }
+    let fractions = [| 0.15; 0.4; 0.65; 0.9; 1.0 |]
+    let surface: Extent<px> = { Width = cell.Width * float fractions.Length; Height = cell.Height }
+
+    let sheet (m: ITextMeasurer) (story: Story<unit>) : Node =
+        let film = Film.ofStoryWith 16 m cell story
+        let w = 1.0 / float fractions.Length
+
+        fractions
+        |> Array.mapi (fun i u ->
+            let r: Rect<nd> = { X0 = float i * w * 1.0<nd>; Y0 = 0.0<nd>; X1 = float (i + 1) * w * 1.0<nd>; Y1 = 1.0<nd> }
+            Transform(Affine.fromRects Rect.unit r, film.Frames.AtFraction u))
+        |> Group
+
+    let private drawnOn (step: Handle -> Step<unit>) (fig: Figure) =
+        scene {
+            let! f = draw fig
+            do! step f |> over 2.0<s>
+        }
+
+    /// A step response with an overshoot, rational so that both runtimes agree.
+    let private response (t: float) = 1.0 - (1.0 - 1.5 * t) / (1.0 + 2.0 * t * t * t)
+
+    /// A model drawn on in data order under a band swept the same way, the measurements appearing
+    /// one by one over them.
+    let line: Story<unit> =
+        let ts = Array.init 41 (fun i -> float i * 0.05)
+        let measured = Array.init 11 (fun i -> float i * 0.2)
+
+        Chart.areaIn U.second U.metre (ts |> Array.map (fun t -> t * 1.0<s>)) (ts |> Array.map (fun t -> response t * 1.0<m>))
+        |> Chart.withOpacity 0.25
+        |> Chart.addLineIn U.second U.metre (ts |> Array.map (fun t -> t * 1.0<s>)) (ts |> Array.map (fun t -> response t * 1.0<m>))
+        |> Chart.addScatterIn
+            U.second
+            U.metre
+            (measured |> Array.map (fun t -> t * 1.0<s>))
+            (measured |> Array.mapi (fun i t -> (response t + 0.03 * float ((i * 7) % 5 - 2)) * 1.0<m>))
+        |> drawnOn drawOn
+
+    /// Bars grown from the baseline in turn, and a rule drawn along its length.
+    let bars: Story<unit> =
+        let xs = Array.init 8 (fun i -> float i * 1.0<s>)
+
+        Chart.barIn U.second U.metre xs (xs |> Array.map (fun x -> (1.0 + float x * (8.0 - float x) * 0.25) * 1.0<m>))
+        |> Chart.addHLine U.metre 3.0<m>
+        |> drawnOn (drawOnWith 0.5)
+
+    /// Closed shapes drawn by their borders, then filled; segments by arc length.
+    let shapes: Story<unit> =
+        let at (xs: float[]) (ys: float[]) = Array.map (fun x -> x * 1.0<m>) xs, Array.map (fun y -> y * 1.0<m>) ys
+        let tx, ty = at [| 0.5; 2.5; 1.5 |] [| 0.5; 0.5; 2.2 |]
+        let sx, sy = at [| 3.0; 4.6; 4.6; 3.0 |] [| 0.5; 0.5; 2.1; 2.1 |]
+        let hx, hy = at [| 5.6; 6.4; 6.8; 6.4; 5.6; 5.2 |] [| 0.6; 0.6; 1.3; 2.0; 2.0; 1.3 |]
+        let shapes = Chart.seriesIn "" U.metre U.metre [| 1.5<m>; 3.8<m>; 6.0<m> |] [| 1.2<m>; 1.3<m>; 1.3<m> |]
+
+        Chart.ofSeries (GeomPolygon([| tx; sx; hx |] |> Array.map (Array.map float), [| ty; sy; hy |] |> Array.map (Array.map float))) shapes
+        |> Chart.withEdge (Color.rgb 0.1 0.1 0.12) 1.5<px>
+        |> Chart.addSegmentIn U.metre U.metre [| 0.5<m>; 3.0<m>; 5.2<m> |] [| 2.6<m>; 2.6<m>; 2.6<m> |] [| 2.5<m>; 4.6<m>; 6.8<m> |] [| 2.9<m>; 2.9<m>; 2.9<m> |]
+        |> Chart.withXDomain 0.0 7.2
+        |> Chart.withYDomain 0.0 3.2
+        |> drawnOn (drawOnWith 0.3)
+
 /// Every SVG baseline, by file name without the extension, and how to render it.
 /// Every golden's scene, the figures compiled against a measurer: what a backend other than SVG
 /// draws (the GPU's gate 6, the canvas's gate 13).
@@ -1701,7 +1769,10 @@ let scenesWith (m: ITextMeasurer) : (string * Extent<px> * Node) list =
         fig "figure-stem" GridsAndMarks.surface GridsAndMarks.stem
         fig "figure-events" GridsAndMarks.surface GridsAndMarks.events
         fig "figure-spans" GridsAndMarks.surface GridsAndMarks.spans
-        fig "figure-image-array" GridsAndMarks.surface GridsAndMarks.imageArray ]
+        fig "figure-image-array" GridsAndMarks.surface GridsAndMarks.imageArray
+        "film-draw-on-line", Films.surface, Films.sheet m Films.line
+        "film-draw-on-bars", Films.surface, Films.sheet m Films.bars
+        "film-create-shape", Films.surface, Films.sheet m Films.shapes ]
 
 let svg: (string * (unit -> string)) list =
     let wide = Chart.size 480.0 300.0
@@ -1751,7 +1822,10 @@ let svg: (string * (unit -> string)) list =
         "figure-stem", figureAt GridsAndMarks.surface GridsAndMarks.stem
         "figure-events", figureAt GridsAndMarks.surface GridsAndMarks.events
         "figure-spans", figureAt GridsAndMarks.surface GridsAndMarks.spans
-        "figure-image-array", figureAt GridsAndMarks.surface GridsAndMarks.imageArray ]
+        "figure-image-array", figureAt GridsAndMarks.surface GridsAndMarks.imageArray
+        "film-draw-on-line", (fun () -> SvgBackend.render Films.surface (Films.sheet TextMeasure.approx Films.line))
+        "film-draw-on-bars", (fun () -> SvgBackend.render Films.surface (Films.sheet TextMeasure.approx Films.bars))
+        "film-create-shape", (fun () -> SvgBackend.render Films.surface (Films.sheet TextMeasure.approx Films.shapes)) ]
 #if !FABLE_COMPILER
     @ [ "figure-rasterized", Rasterized.svg ]
 #endif

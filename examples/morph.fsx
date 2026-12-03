@@ -63,11 +63,11 @@ let subpaths (segs: PathSeg[]) =
 // The two morphs
 // ---------------------------------------------------------------------------------------------
 
-// **A closed subpath's start point is not rotated to match its partner.** These are the same
-// square twice, written from different corners. The morph pairs sample zero with sample zero, so
-// the shape twists a quarter-turn on its way across rather than sitting still — watch the dot,
-// which is where each ring starts. Rotating one ring to best-match the other is a real algorithm
-// and is not built.
+// **Where a closed subpath starts decides how it turns.** These are the same square twice,
+// written from different corners. Paired sample zero with sample zero, the shape twists a
+// quarter-turn on its way across rather than sitting still — watch the dot, which is where each
+// ring starts. A morph moves the target's start to the point nearest the source's start unless
+// told not to (`AlignStarts`), and this one is told not to, because the twist is what it shows.
 let squareA = poly 4 (System.Math.PI / 4.0) 0.5 0.5 0.34
 let squareB = poly 4 (3.0 * System.Math.PI / 4.0) 0.5 0.5 0.34
 
@@ -81,7 +81,8 @@ let small = circle 0.70 0.34 0.11
 let pairA = Array.append big small
 let pairB = Array.append small big
 
-let opts = Morph.defaults
+// Alignment off: with it on, the first row would sit still, which is right and shows nothing.
+let opts = { Morph.defaults with AlignStarts = false }
 
 // ---------------------------------------------------------------------------------------------
 // Draw each morph as a three-frame filmstrip: start, middle, end.

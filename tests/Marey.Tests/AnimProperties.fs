@@ -582,3 +582,51 @@ module Overshoot =
         let got = Anim.tween 1.0<s> a b |> Anim.atFraction Beyond
 
         Assert.Equal(1.0, got.A, 12)
+
+// ======================================================================================
+// HISTORY
+// ======================================================================================
+
+module History =
+
+    let private position = Anim.ofSeconds 2.0<s> (fun t -> float t * float t)
+
+    /// At each instant, the samples so far and the instant itself last.
+    [<Fact>]
+    let ``a history is the samples so far, then now`` () =
+        let h = Anim.history 0.5<s> position
+        Assert.Equal(2.0<s>, Anim.duration h)
+        Assert.Equal<float[]>([| 0.0 |], h |> Anim.at 0.0<s>)
+        Assert.Equal<float[]>([| 0.0; 0.25; 1.0 |], h |> Anim.at 1.0<s>)
+        Assert.Equal<float[]>([| 0.0; 0.25; 1.0; 1.44 |], h |> Anim.at 1.2<s>)
+        Assert.Equal<float[]>([| 0.0; 0.25; 1.0; 2.25; 4.0 |], h |> Anim.at 2.0<s>)
+        Assert.Equal<float[]>([| 0.0; 0.25; 1.0; 2.25; 4.0 |], h |> Anim.at 9.0<s>)
+
+    /// Each sample is taken once, however many frames read it.
+    [<Fact>]
+    let ``the samples are taken once`` () =
+        let calls = ref 0
+        let counted = Anim.ofSeconds 1.0<s> (fun t -> calls.Value <- calls.Value + 1; float t)
+        let h = Anim.history 0.01<s> counted
+
+        for i in 0..99 do
+            h |> Anim.at (float i * 0.01<s> + 0.005<s>) |> ignore
+
+        // 101 samples, and once a frame for the instant itself.
+        Assert.Equal(101 + 100, calls.Value)
+
+    /// The sample times are products, so a sample at a time a division rounds below is still
+    /// counted as reached.
+    [<Fact>]
+    let ``an instant on a sample time takes that sample and nothing more`` () =
+        let h = Anim.history 0.1<s> (Anim.ofSeconds 1.0<s> float)
+
+        for k in 0..10 do
+            let past = h |> Anim.at (float k * 0.1<s>)
+            Assert.Equal(k + 1, past.Length)
+
+    [<Fact>]
+    let ``a history needs a positive interval`` () =
+        Assert.Throws<System.ArgumentException>(fun () -> Anim.history 0.0<s> position |> ignore) |> ignore
+        Assert.Throws<System.ArgumentException>(fun () -> Anim.history -1.0<s> position |> ignore) |> ignore
+        Assert.Throws<System.ArgumentException>(fun () -> Anim.history 1e-9<s> position |> ignore) |> ignore

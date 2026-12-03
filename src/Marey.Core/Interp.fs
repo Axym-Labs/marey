@@ -92,6 +92,198 @@ module AffineInterp =
               Shear = da.Shear + (db.Shear - da.Shear) * t }
 
 
+/// **Interpolating paint and stroke**, which the witness's `Paint` and `Stroke` members delegate to.
+///
+/// Two paints of one kind meet stop by stop; a solid meets a gradient as that gradient in the
+/// solid's colour throughout; two kinds with no common form (a linear gradient and a radial one, or
+/// a kind added later) change at the halfway point, their colours already mixed halfway, so the
+/// picture changes shape there and not colour. Nothing fades: a paint opaque at both ends is opaque
+/// at every instant. Colours keep their chroma on the way (`colour`), so nothing greys either.
+[<RequireQualifiedAccess>]
+module PaintInterp =
+
+    /// Whether an Oklab point is inside sRGB: its linear channels in [0, 1], a hair either side
+    /// allowed for the round trip's ~1e-6. The matrices are `Color.ofOklab`'s, before its transfer
+    /// curve and clamp.
+    let private inGamut (l: float) (a: float) (b: float) : bool =
+        let l' = l + 0.3963377774 * a + 0.2158037573 * b
+        let m' = l - 0.1055613458 * a - 0.0638541728 * b
+        let s' = l - 0.0894841775 * a - 1.2914855480 * b
+        let l3, m3, s3 = l' * l' * l', m' * m' * m', s' * s' * s'
+        let r = 4.0767416621 * l3 - 3.3077115913 * m3 + 0.2309699292 * s3
+        let g = -1.2684380046 * l3 + 2.6097574011 * m3 - 0.3413193965 * s3
+        let bl = -0.0041960863 * l3 - 0.7034186147 * m3 + 1.7076147010 * s3
+        let e = 1e-7
+        r >= -e && r <= 1.0 + e && g >= -e && g <= 1.0 + e && bl >= -e && bl <= 1.0 + e
+
+    /// One colour toward another, keeping its chroma: lightness and alpha straight, the hue along
+    /// the straight Oklab line between the two (so it turns the shorter way, and stays put when an
+    /// end is grey), the chroma straight from one end's to the other's. Plain `Color.mix` drops
+    /// blue to yellow to chroma 0.02 halfway; this asks for 0.17. Where sRGB cannot show the
+    /// chroma asked for at that lightness and hue, the chroma shrinks until it can, so the hue is
+    /// kept and only what the gamut forces is lost. It adds only `+ − × ÷ √` to `Color.mix`'s own
+    /// conversions, no trigonometry, whose last bit .NET and Node round differently. `Color`'s own
+    /// witness stays on `Color.mix`.
+    let colour (t: float) (a: Color) (b: Color) : Color =
+        if t = 0.0 then
+            a
+        elif t = 1.0 then
+            b
+        else
+            let x = Color.toOklab a
+            let y = Color.toOklab b
+            let cx = sqrt (x.A * x.A + x.B * x.B)
+            let cy = sqrt (y.A * y.A + y.B * y.B)
+            let ma = x.A + (y.A - x.A) * t
+            let mb = x.B + (y.B - x.B) * t
+            let m = sqrt (ma * ma + mb * mb)
+            let c = cx + (cy - cx) * t
+
+            // The line passes through grey only between two opposite hues of equal chroma; turn
+            // a quarter from the first there, so the colour keeps its chroma.
+            let ua, ub =
+                if m > 1e-12 then ma / m, mb / m
+                elif cx > 1e-12 then -x.B / cx, x.A / cx
+                else 0.0, 0.0
+
+            let l = x.L + (y.L - x.L) * t
+            let mutable k = c
+
+            if not (inGamut l (ua * k) (ub * k)) then
+                let mutable lo = 0.0
+                let mutable hi = k
+
+                for _ in 1..40 do
+                    let mid = 0.5 * (lo + hi)
+                    if inGamut l (ua * mid) (ub * mid) then lo <- mid else hi <- mid
+
+                k <- lo
+
+            Color.ofOklab
+                { L = l
+                  A = ua * k
+                  B = ub * k
+                  Alpha = x.Alpha + (y.Alpha - x.Alpha) * t }
+
+    /// A gradient's colour at an offset, as a renderer draws it: straight between the stops either
+    /// side, held beyond the first and the last.
+    let private sample (stops: GradientStop[]) (offset: float) : Color =
+        if stops.Length = 0 then
+            Color.rgb 0.0 0.0 0.0
+        elif offset <= stops.[0].Offset then
+            stops.[0].Color
+        elif offset >= stops.[stops.Length - 1].Offset then
+            stops.[stops.Length - 1].Color
+        else
+            let mutable i = 0
+
+            while i < stops.Length - 2 && stops.[i + 1].Offset < offset do
+                i <- i + 1
+
+            let a, b = stops.[i], stops.[i + 1]
+            let span = b.Offset - a.Offset
+            let f = if span > 0.0 then (offset - a.Offset) / span else 0.0
+
+            { R = a.Color.R + (b.Color.R - a.Color.R) * f
+              G = a.Color.G + (b.Color.G - a.Color.G) * f
+              B = a.Color.B + (b.Color.B - a.Color.B) * f
+              A = a.Color.A + (b.Color.A - a.Color.A) * f }
+
+    /// Both stop sets over the same offsets: their own when they have the same count, every
+    /// offset either has otherwise, each side sampled there.
+    let private common (a: GradientStop[]) (b: GradientStop[]) : GradientStop[] * GradientStop[] =
+        if a.Length = b.Length then
+            a, b
+        else
+            let offsets = Array.append (a |> Array.map (fun s -> s.Offset)) (b |> Array.map (fun s -> s.Offset)) |> Array.distinct |> Array.sort
+            offsets |> Array.map (fun o -> { Offset = o; Color = sample a o }),
+            offsets |> Array.map (fun o -> { Offset = o; Color = sample b o })
+
+    let private stops (t: float) (a: GradientStop[]) (b: GradientStop[]) : GradientStop[] =
+        let a, b = common a b
+        Array.map2 (fun (x: GradientStop) (y: GradientStop) -> { Offset = x.Offset + (y.Offset - x.Offset) * t; Color = colour t x.Color y.Color }) a b
+
+    /// A solid as a gradient of `like`'s kind and geometry, in that colour at each of its offsets.
+    let private asGradient (c: Color) (like: Paint) : Paint =
+        let flat (ss: GradientStop[]) = ss |> Array.map (fun s -> { s with Color = c })
+
+        match like with
+        | LinearGradient(f, u, ss) -> LinearGradient(f, u, flat ss)
+        | RadialGradient(o, r, ss) -> RadialGradient(o, r, flat ss)
+        | other -> other
+
+    let private stopsOf (p: Paint) : GradientStop[] option =
+        match p with
+        | LinearGradient(_, _, ss)
+        | RadialGradient(_, _, ss) -> Some ss
+        | _ -> None
+
+    let private withStops (ss: GradientStop[]) (p: Paint) : Paint =
+        match p with
+        | LinearGradient(f, u, _) -> LinearGradient(f, u, ss)
+        | RadialGradient(o, r, _) -> RadialGradient(o, r, ss)
+        | other -> other
+
+    /// `a` toward `b` by `t`. `t = 0` is `a` and `t = 1` is `b`, exactly.
+    let lerp (t: float) (a: Paint) (b: Paint) : Paint =
+        if t = 0.0 then
+            a
+        elif t = 1.0 then
+            b
+        else
+            let rec go (a: Paint) (b: Paint) =
+                match a, b with
+                | Solid x, Solid y -> Solid(colour t x y)
+                | LinearGradient(f1, u1, s1), LinearGradient(f2, u2, s2) -> LinearGradient(Vec2.lerp t f1 f2, Vec2.lerp t u1 u2, stops t s1 s2)
+                | RadialGradient(o1, r1, s1), RadialGradient(o2, r2, s2) -> RadialGradient(Vec2.lerp t o1 o2, r1 + (r2 - r1) * t, stops t s1 s2)
+                | Solid x, (LinearGradient _ | RadialGradient _) -> go (asGradient x b) b
+                | (LinearGradient _ | RadialGradient _), Solid y -> go a (asGradient y a)
+                | _ ->
+                    // No common form: the shape changes at the halfway point, the colours mixed.
+                    match stopsOf a, stopsOf b with
+                    | Some sa, Some sb ->
+                        let mixed = stops t sa sb
+                        withStops mixed (if t < 0.5 then a else b)
+                    | _ -> if t < 0.5 then a else b
+
+            go a b
+
+    /// A dash pattern repeated until it is `n` entries long.
+    let private cycle (n: int) (d: float<px>[]) = Array.init n (fun i -> d.[i % d.Length])
+
+    let rec private gcd (a: int) (b: int) = if b = 0 then a else gcd b (a % b)
+
+    /// `a` toward `b` by `t`: paint as above, width, dash offset and miter limit straight, the
+    /// dash patterns entry by entry once each is repeated to a common length (a solid line is a
+    /// dash with no gap), and caps and joins changing at the halfway point.
+    let stroke (t: float) (a: Stroke) (b: Stroke) : Stroke =
+        if t = 0.0 then
+            a
+        elif t = 1.0 then
+            b
+        else
+            let dash =
+                match a.Dash, b.Dash with
+                | [||], [||] -> [||]
+                | da, db ->
+                    let solidLike (other: float<px>[]) = [| other.[0]; 0.0<px> |]
+                    let da = if da.Length = 0 then solidLike db else da
+                    let db = if db.Length = 0 then solidLike da else db
+                    let n = da.Length / gcd da.Length db.Length * db.Length
+
+                    if n > 64 then
+                        if t < 0.5 then a.Dash else b.Dash
+                    else
+                        Array.map2 (fun (x: float<px>) y -> x + (y - x) * t) (cycle n da) (cycle n db)
+
+            { Paint = lerp t a.Paint b.Paint
+              Width = a.Width + (b.Width - a.Width) * t
+              Dash = dash
+              DashOffset = a.DashOffset + (b.DashOffset - a.DashOffset) * t
+              Cap = if t < 0.5 then a.Cap else b.Cap
+              Join = if t < 0.5 then a.Join else b.Join
+              MiterLimit = a.MiterLimit + (b.MiterLimit - a.MiterLimit) * t }
+
 /// Interpolation as a type class.
 ///
 /// F# has no higher-kinded types, so this is SRTP against a witness type. Three findings are baked
@@ -139,6 +331,14 @@ type Interpolate private () =
     /// and for the degenerate cases.
     static member inline Interp(a: Affine<'a, 'b>, b: Affine<'a, 'b>, t: float) : Affine<'a, 'b> =
         AffineInterp.lerp t a b
+
+    /// A paint: kind for kind, stop by stop, a solid meeting a gradient as that gradient in its
+    /// colour. See `PaintInterp`.
+    static member Interp(a: Paint, b: Paint, t: float) : Paint = PaintInterp.lerp t a b
+
+    /// A stroke: its paint as a paint is, its widths and dashes straight, its caps and joins
+    /// changing halfway. See `PaintInterp.stroke`.
+    static member Interp(a: Stroke, b: Stroke, t: float) : Stroke = PaintInterp.stroke t a b
 
 /// The SRTP call sites. `betweenWith` names the witness explicitly; `between` fixes it to the
 /// built-in `Interpolate` and is what everything else in the library calls.

@@ -353,6 +353,16 @@ module Figures =
               "figure-image-array", GoldenScenes.GridsAndMarks.imageArray ] do
             check (name + ".tex") (Chart.render TikzBackend.render g fig)
 
+    /// Films drawn on: each a contact sheet of five frames of a storyboard's reveal, at fixed
+    /// fractions — a line in data order over a swept band, bars grown in turn, borders then fills.
+    [<Fact>]
+    let ``films drawn on`` () =
+        for name, story in
+            [ "film-draw-on-line", GoldenScenes.Films.line
+              "film-draw-on-bars", GoldenScenes.Films.bars
+              "film-create-shape", GoldenScenes.Films.shapes ] do
+            check (name + ".tex") (TikzBackend.render GoldenScenes.Films.surface (GoldenScenes.Films.sheet TextMeasure.approx story))
+
     /// The publication box: frame, inward and mirrored ticks, minor ticks.
     [<Fact>]
     let ``the publication theme`` () =

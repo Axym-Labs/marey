@@ -34,7 +34,8 @@ takes, and `wait d` holds. `parallel'` runs branches together, for the longest o
 interpolates the data into another figure's, so every instant is a real figure whose ticks and
 prefix come from the numbers on screen, and two series in kilometres and metres morph by
 converting. `zoomToX` and `zoomToY` animate a domain, `highlight h.[i]` grows one mark and rings it,
-and `fadeIn` fades a named part in.
+`fadeIn` fades a named part in, and `fadeOut` fades it out and leaves it hidden. `drawOn` draws the
+layers on, each the way its kind of mark is drawn.
 
 **`points.[10]`** names the eleventh datum. A scatter of 100 000 points is one node, so naming one
 splits it into the marks before, the mark, and the marks after; nothing is split until something is
@@ -76,6 +77,39 @@ swingFilm
 ```
 
 ![The double pendulum swinging for four seconds from its release](../figures/double-pendulum-swing.svg)
+
+## Drawing on
+
+`drawOn h` draws on every layer the handle covers, each the way its kind of mark is drawn. A line
+is drawn in data order, as far along x as the reveal has gone, and cut at the point interpolated
+there, so a time series grows in time and a steep stretch takes no longer than its share of the
+axis. A band is uncovered across x the same way. Points, stems, error bars and labels appear one by
+one in data order, each whole. Bars grow from their baseline. Contours, streamlines, segments and
+rules are drawn along their length, with their heads, labels and fills fading in over the last
+fifth. Rectangles and polygons have their borders drawn, then their fills faded in. Anything else
+fades in. `drawOnWith lag h` staggers the bars and lines within a layer: each starts `lag` of its
+own time after the one before, so 0 draws them together and 1 one after another.
+
+The axes, titles and legend are not layers, so the usual shape is a `draw` with no duration, which
+puts the figure on stage at once, followed by `drawOn`. A finished reveal leaves nothing behind, so
+the frame after it is the figure as drawn on its own. `fadeOut` leaves its subtree hidden for the
+rest of the story, until a `fadeIn` or a `drawOn` of the same handle shows it again.
+
+§3's resonance, drawn on: the model and its band along the frequency axis, the measurements one by
+one with their error bars, the half-power band fading in and its rule drawn across.
+
+```fsharp output=resonance-drawn-on frames=24
+let resonanceDrawnOn =
+    scene {
+        let! fig = draw resonance
+        do! drawOnWith 0.1 fig |> over 2.4<s>
+        do! wait 0.6<s>
+    }
+
+Film.ofStory 8 (Chart.size 720.0 450.0) resonanceDrawnOn
+```
+
+![The resonance figure drawn on: the model line and its band grow from left to right, the measured points and their error bars appear one by one, and the half-power band fades in](../figures/resonance-drawn-on.svg)
 
 ## Frames and video
 
