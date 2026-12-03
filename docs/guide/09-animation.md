@@ -87,3 +87,83 @@ Anim.tween 3.0<s> 0.05 1.0
 The y domain is stated, because the peak at ζ = 0.05 is ten times the gain at ζ = 1 and a domain
 that followed each frame would rescale the axis under the curve. The title is the one thing that
 changes with the data.
+
+## Drawing a shape on
+
+`Scene.trim (u0, u1)` keeps the part of every path under a node between two fractions of its
+length, so `Scene.trim (0.0, u)` is the node drawn on as far as `u`. A line is cut where the
+fraction falls on it and a curve is split there, so the part kept is the original curve, which
+every backend draws as it draws any curve. `PathSeg.length` and `PathSeg.trim` do the same for one
+path. `Scene.trimBy` gives each path its own two fractions, by its place in drawing order, to
+stagger a reveal or send a short stretch along each line. Length is measured in the coordinates the
+path is written in, which for a scene are `nd`, normalised per axis.
+
+A morph pairs two closed rings point by point from where each starts. It starts the target at its
+point nearest the source's start, measured from each ring's centre, and turns it the same way, so a
+square written from a corner becomes a circle written from three o'clock without twisting.
+`{ Morph.defaults with AlignStarts = false }` pairs the rings as they were written.
+
+`Anim.tween` interpolates a `Paint` and a `Stroke` as well. Two paints of one kind meet stop by
+stop, and a solid meets a gradient as that gradient in the solid's colour, so a paint opaque at both
+ends is opaque throughout. A stroke's width, dashes and offset change smoothly, and its caps and
+joins change halfway.
+
+`Film.ofScene extent frames` films an animation of nodes that has no figure behind it. Here is
+manim's first scene: a square drawn on, turned into a pink circle, and faded out.
+
+```fsharp output=square-to-circle size=360x360 frames=36
+let at (x: float) (y: float) : Vec2<nd> = { X = x * 1.0<nd>; Y = y * 1.0<nd> }
+
+let square = [| MoveTo(at 0.7 0.7); LineTo(at 0.3 0.7); LineTo(at 0.3 0.3); LineTo(at 0.7 0.3); ClosePath |]
+
+let circle =
+    let k = 0.5522847498307936 * 0.2
+
+    [| MoveTo(at 0.7 0.5)
+       CubicTo(at 0.7 (0.5 + k), at (0.5 + k) 0.7, at 0.5 0.7)
+       CubicTo(at (0.5 - k) 0.7, at 0.3 (0.5 + k), at 0.3 0.5)
+       CubicTo(at 0.3 (0.5 - k), at (0.5 - k) 0.3, at 0.5 0.3)
+       CubicTo(at (0.5 + k) 0.3, at 0.7 (0.5 - k), at 0.7 0.5)
+       ClosePath |]
+
+let blue, pink = Color.rgb 0.23 0.45 0.85, Color.rgb 0.85 0.35 0.55
+let backdrop = Scene.rect None (Some(Solid Color.white)) Rect.unit
+let shown (n: Node) = Group [| backdrop; n |]
+
+let create =
+    Anim.ofFraction 1.0<s> (fun u -> Scene.trim (0.0, u) (Path(square, Some(Stroke.solid blue 4.0<px>), None, NonZero)))
+
+let transform =
+    Anim.map2
+        (fun segs (stroke: Stroke, fill: Paint) -> Path(segs, Some stroke, Some fill, NonZero))
+        (Morph.anim Morph.defaults 1.5<s> square circle)
+        (Anim.map2 (fun s f -> s, f) (Anim.tween 1.5<s> (Stroke.solid blue 4.0<px>) (Stroke.solid pink 4.0<px>))
+                                     (Anim.tween 1.5<s> (Solid(Color.withAlpha 0.0 pink)) (Solid(Color.withAlpha 0.5 pink))))
+    |> Anim.ease Ease.sineInOut
+
+let fade =
+    Anim.ofFraction 0.8<s> (fun u ->
+        Scene.opacity (1.0 - u) (Path(circle, Some(Stroke.solid pink 4.0<px>), Some(Solid(Color.withAlpha 0.5 pink)), NonZero)))
+
+Film.ofScene (Chart.size 360.0 360.0) (Anim.andThen create (Anim.andThen transform fade) |> Anim.map shown)
+```
+
+![manim's quickstart in Marey: a blue square drawn on along its border, turned into a translucent pink circle without twisting, then faded out](../figures/square-to-circle.svg)
+
+## What has happened so far
+
+`Anim.history dt a` is what `a` has been: at each instant, its values every `dt` up to then, and its
+value at the instant last. It is the trail behind a point that has no closed form to filter, a
+simulated one. The samples are taken once, the first time a frame asks, and each frame after reads
+a prefix of them.
+
+```fsharp
+let lowerBob (a: Arms) : Vec2<m> =
+    { X = armLength * (sin (float a.T1) + sin (float a.T2))
+      Y = -armLength * (cos (float a.T1) + cos (float a.T2)) }
+
+let bobTrail = Sim.trajectory 0.25<s> 4.0<s> doublePendulum |> Anim.map lowerBob |> Anim.history 0.02<s>
+
+let trailNow = bobTrail |> Anim.at 1.5<s>
+printfn "1.5 s in, the trail holds %d points, the last where the bob is" trailNow.Length
+```

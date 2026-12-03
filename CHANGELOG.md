@@ -46,7 +46,43 @@ of them.
 
 ## [Unreleased]
 
+### Added
+
+- **Drawing a figure on.** `Storyboard.drawOn` and `drawOnWith lag` reveal every layer a handle
+  covers, each the way its kind of mark is drawn: a line or a step in data order, cut at the point
+  interpolated where the reveal has travelled along x; an area or a ribbon uncovered across x; points,
+  stems, error bars and labels one by one, each whole; bars grown from their baselines; contours,
+  streamlines, segments and rules along their length; rectangles and polygons by their borders, then
+  their fills; anything else faded in. `lag` staggers the bars and lines of a layer. A finished reveal
+  leaves nothing behind, so the frame after it is the figure as drawn on its own, and the layout is
+  the figure's throughout. `Storyboard.fadeOut` fades a subtree out and leaves it hidden.
+- **Trimming a path along its length.** `PathSeg.length`, and `PathSeg.trim (u0, u1)`, which keeps the
+  part of a path between two fractions of its arc length, splitting a cubic at the parameter that has
+  that much of its length behind it, so the part kept is the original curve; every backend draws it as
+  it draws any curve. `Scene.trim` does it to every path under a node, and `Scene.trimBy` to each line
+  on its own, with fractions of its own: a staggered reveal, or a stretch travelling along each
+  streamline. A trim agrees with Node to the bit.
+- **Interpolating paint and stroke.** `Interpolate` has `Paint` and `Stroke` members (`PaintInterp`), so
+  `Anim.tween` takes them: two paints of one kind stop by stop, a solid and a gradient as that gradient
+  in the solid's colour, and a stroke's width, dashes and offset smoothly, its caps and joins changing
+  halfway.
+- **Start alignment in a morph.** `MorphOptions.AlignStarts`, on in `Morph.defaults`: a closed target
+  ring starts at its point nearest the source's start, measured from each ring's centre, and runs the
+  same way round, so a square becomes a circle without twisting.
+- `Anim.history dt a`: at each instant, `a`'s values every `dt` up to then and its value now, sampled
+  once. The trail behind a simulated point.
+- `Film.ofScene extent frames`: a film of an animation of nodes, with an empty shot and no figure.
+- `examples/draw-on.fsx`: a measured step response drawn on, its model over it and its residuals as
+  bars below, staggered.
+
 ### Changed
+
+- **A morph aligns the starts of closed rings by default** (`MorphOptions.AlignStarts`). A morph between
+  closed subpaths written from different points no longer twists on the way. No baseline moved: no
+  golden and no guide figure morphed closed paths before. `examples/morph.fsx` turns the alignment off,
+  because its twist is what it shows.
+- `Storyboard.fadeIn` drops what earlier steps left standing on its key before fading it in, so a
+  subtree faded out comes back.
 
 - **What a minor release may add.** Any public record may gain a field, and any public union may
   gain a case unless its doc comment calls it closed; 1.0.0 named the few records and unions that
