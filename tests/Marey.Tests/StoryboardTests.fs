@@ -660,3 +660,160 @@ module TheShot =
         let anim = animate 4 surface waited
 
         Assert.NotEqual<Node>(Scene.empty, anim.At 0.0<s>)
+
+// ======================================================================================
+// Drawing on
+// ======================================================================================
+
+module DrawOn =
+
+    let private layerKey = Keys.layer (Keys.panel 0 0) 0
+
+    /// The first path under a key in a scene.
+    let private pathUnder (key: Key) (n: Node) : PathSeg[] =
+        match Scene.tryFindKey key n with
+        | Some sub ->
+            sub
+            |> Scene.fold (fun acc x -> match acc, x with None, Path(s, _, _, _) -> Some s | _ -> acc) None
+            |> Option.defaultWith (fun () -> failwith "no path under the key")
+        | None -> failwith "no such key"
+
+    let private vertices (segs: PathSeg[]) =
+        segs |> Array.choose (function MoveTo p | LineTo p -> Some p | _ -> None)
+
+    /// Two hundred points, crowded at the start and with a steep stretch, so that arc length and
+    /// travel along x disagree.
+    let private xs = Array.init 200 (fun i -> 10.0 * (float i / 199.0) ** 2.0)
+    let private ys = xs |> Array.map (fun x -> if x > 6.0 && x < 6.5 then 40.0 * (x - 6.0) else sin x)
+
+    let private line = Chart.lineIn U.second U.metre (xs |> Array.map (fun x -> x * 1.0<s>)) (ys |> Array.map (fun y -> y * 1.0<m>))
+
+    let private onFor (fig: Figure) (step: Handle -> Step<unit>) =
+        scene {
+            let! f = draw fig
+            do! step f |> over 1.0<s>
+        }
+
+    /// Gate: a line draws on in data order. At u = 0.37 the drawn path ends at the line's own point
+    /// at x(0.37), interpolated between the two data points either side, to 1e-9 in data units, and
+    /// nothing beyond it is drawn. Revealed by arc length instead, the steep stretch would take more
+    /// of the time than its span of x and the end would be somewhere else.
+    [<Fact>]
+    let ``a line draws on in data order`` () =
+        let story = onFor line drawOn
+        let film = Film.ofStory 8 surface story
+        let frame = film.Frames.At 0.37<s>
+        let view = (Chart.panelsIn TextMeasure.approx film.Shot line).[0]
+        let toData (p: Vec2<nd>) = view.X.Invert p.X, view.Y.Invert p.Y
+
+        // The layer's coordinates read back through the panel's scales: its first vertex is the data's.
+        let whole = pathUnder layerKey (film.Frames.At 1.0<s>) |> vertices
+        let x0, y0 = toData whole.[0]
+        Assert.InRange(x0 - xs.[0], -1e-12, 1e-12)
+        Assert.InRange(y0 - ys.[0], -1e-12, 1e-12)
+
+        let drawn = pathUnder layerKey frame |> vertices
+        let target = xs.[0] + 0.37 * (xs.[199] - xs.[0])
+        let k = xs |> Array.findIndexBack (fun x -> x <= target)
+        let expectedY = ys.[k] + (ys.[k + 1] - ys.[k]) * (target - xs.[k]) / (xs.[k + 1] - xs.[k])
+        let lastX, lastY = toData drawn.[drawn.Length - 1]
+        Assert.InRange(lastX - target, -1e-9, 1e-9)
+        Assert.InRange(lastY - expectedY, -1e-9, 1e-9)
+        Assert.Equal(k + 2, drawn.Length)
+
+        for p in drawn do
+            Assert.True(fst (toData p) <= target + 1e-9)
+
+    /// Gate: drawing on does not touch the layout. The film of the resonance scatter drawing on has
+    /// the figure's own layout in every frame, and its last frame is the figure drawn on its own,
+    /// byte for byte: a finished reveal leaves no edit behind.
+    [<Fact>]
+    let ``drawing on keeps the layout, and ends on the figure`` () =
+        let f0 = 1000.0<Hz>
+        let response (f: float<Hz>) = let r = f / f0 in 2.0e-6<m> / sqrt ((1.0 - r * r) ** 2.0 + (r / 25.0) ** 2.0)
+        let drive = Array.init 21 (fun i -> 900.0<Hz> + 10.0<Hz> * float i)
+        let fig = Chart.scatterIn U.hertz U.metre drive (drive |> Array.map response) |> Chart.addLineIn U.hertz U.metre drive (drive |> Array.map response)
+        let story = onFor fig drawOn
+        let stages = Storyboard.stages story
+
+        for i in 0..20 do
+            Assert.True(obj.ReferenceEquals((stages.AtFraction(float i / 20.0)).Figure.Value, fig))
+
+        let film = Film.ofStory 32 surface story
+        let last = SvgBackend.render surface (film.Frames.At film.Duration)
+        Assert.Equal(Chart.render SvgBackend.render surface fig, last)
+        Assert.NotEqual<string>(last, SvgBackend.render surface (film.Frames.At 0.5<s>))
+
+    let private count (f: Node -> int) (key: Key) (n: Node) =
+        match Scene.tryFindKey key n with
+        | Some sub -> Scene.fold (fun acc x -> acc + f x) 0 sub
+        | None -> 0
+
+    let private markers = count (function Markers b -> b.Points.Length | _ -> 0)
+
+    [<Fact>]
+    let ``scatter marks appear in data order, each whole`` () =
+        let anim = Storyboard.animate 8 surface (onFor ramp drawOn)
+        Assert.Equal(0, markers layerKey (anim.At 0.0<s>))
+        Assert.Equal(5, markers layerKey (anim.At 0.5<s>))
+        Assert.Equal(10, markers layerKey (anim.At 1.0<s>))
+
+    let private bars =
+        Chart.barIn U.second U.metre (Array.init 4 (fun i -> float i * 1.0<s>)) [| 1.0<m>; 2.0<m>; 3.0<m>; 4.0<m> |]
+
+    let private heights (n: Node) =
+        match Scene.tryFindKey layerKey n with
+        | Some sub ->
+            sub
+            |> Scene.fold (fun acc x -> match acc, x with None, Path(s, _, _, _) -> Some s | _ -> acc) None
+            |> Option.map (fun segs ->
+                Reveal.subpaths segs
+                |> Array.map (fun sub ->
+                    match sub with
+                    | [| MoveTo a; LineTo _; LineTo c; LineTo _; ClosePath |] -> float (c.Y - a.Y)
+                    | _ -> nan))
+            |> Option.defaultValue [||]
+        | None -> [||]
+
+    [<Fact>]
+    let ``bars grow from their baselines, together or staggered`` () =
+        let full = heights (Storyboard.animate 8 surface (onFor bars drawOn) |> Anim.at 1.0<s>)
+        let half = heights (Storyboard.animate 8 surface (onFor bars drawOn) |> Anim.at 0.5<s>)
+        Assert.Equal(4, full.Length)
+        Array.iter2 (fun (h: float) (f: float) -> Assert.InRange(h - f / 2.0, -1e-12, 1e-12)) half full
+
+        // One after another: at a third of the way, the second bar is a third grown... of a
+        // stretched schedule where each bar has 1/4 of the time.
+        let lagged = heights (Storyboard.animate 8 surface (onFor bars (drawOnWith 1.0)) |> Anim.at 0.375<s>)
+        Assert.Equal(2, lagged.Length)
+        Assert.InRange(lagged.[0] - full.[0], -1e-12, 1e-12)
+        Assert.InRange(lagged.[1] - full.[1] / 2.0, -1e-12, 1e-12)
+
+    [<Fact>]
+    let ``a layer faded out stays hidden until it is drawn on`` () =
+        let story =
+            scene {
+                let! f = draw ramp
+                do! fadeOut f |> over 0.0<s>
+                do! wait 1.0<s>
+                do! drawOn f |> over 1.0<s>
+            }
+
+        let anim = Storyboard.animate 8 surface story
+        let opacityAt (t: float<s>) =
+            anim.At t |> Scene.fold (fun acc x -> match x with Opacity(a, _) -> min acc a | _ -> acc) 1.0
+
+        Assert.Equal(0.0, opacityAt 0.5<s>)
+        Assert.Equal(1.0, opacityAt 1.5<s>)
+        Assert.Equal(5, markers layerKey (anim.At 1.5<s>))
+
+    [<Fact>]
+    let ``drawOn refuses a mark`` () =
+        let story =
+            scene {
+                let! f = draw ramp
+                do! drawOn f.[3] |> over 1.0<s>
+            }
+
+        Assert.Throws<InvalidOperationException>(fun () -> Storyboard.animate 8 surface story |> ignore) |> ignore
+        Assert.Throws<ArgumentException>(fun () -> drawOnWith -1.0 (Unchecked.defaultof<Handle>) |> ignore) |> ignore

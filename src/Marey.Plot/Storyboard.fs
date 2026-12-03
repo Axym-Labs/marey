@@ -179,6 +179,320 @@ type Step<'a> =
           Build: float<s> -> Story<'a> }
 
 
+/// **How each kind of layer is drawn on**: a rewrite of the layer's compiled subtree for a fraction
+/// `u` of the reveal. Chosen by the layer's geom, read from the figure on stage, because the subtree
+/// alone does not say whether a path is a series in data order or a contour.
+[<RequireQualifiedAccess>]
+module internal Reveal =
+
+    let private clamp (u: float) = if u < 0.0 then 0.0 elif u > 1.0 then 1.0 else u
+
+    /// Piece `i` of `n`'s own fraction when the whole is at `u` and each piece starts `lag` of a
+    /// piece's duration after the one before (0: all together; 1: one after another).
+    let staggered (lag: float) (n: int) (i: int) (u: float) =
+        if n <= 1 || lag <= 0.0 then clamp u else clamp (u * (1.0 + lag * float (n - 1)) - lag * float i)
+
+    /// A rewrite of every node under `n`, keeping what it leaves alone by reference.
+    let rec private mapLeaves (f: Node -> Node) (n: Node) : Node =
+        let inline same (a: obj) (b: obj) = System.Object.ReferenceEquals(a, b)
+
+        match n with
+        | Group ns ->
+            let out = Array.map (mapLeaves f) ns
+            if Array.forall2 (fun (a: Node) (b: Node) -> same a b) ns out then n else Group out
+        | Transform(a, c) -> Transform(a, mapLeaves f c)
+        | Clip(p, c) -> f (Clip(p, mapLeaves f c))
+        | Opacity(a, c) -> Opacity(a, mapLeaves f c)
+        | Keyed(k, c) -> Keyed(k, mapLeaves f c)
+        | Annotated(s, c) -> Annotated(s, mapLeaves f c)
+        | leaf -> f leaf
+
+    /// The subpaths of a path, each its own array, an implied start kept with the first.
+    let subpaths (segs: PathSeg[]) : PathSeg[][] =
+        let starts =
+            [| for i in 0 .. segs.Length - 1 do
+                   match segs.[i] with
+                   | MoveTo _ when i > 0 -> yield i
+                   | _ -> () |]
+
+        let bounds = Array.concat [ [| 0 |]; starts; [| segs.Length |] ]
+        Array.init (bounds.Length - 1) (fun k -> segs.[bounds.[k] .. bounds.[k + 1] - 1]) |> Array.filter (fun s -> s.Length > 0)
+
+    // ---- Data order ---------------------------------------------------------------------
+
+    /// A line drawn in **data order** as far as `u` of its travel along x: the points in the order
+    /// they were given, cut where the summed |Δx| reaches `u` of its total, the cut point
+    /// interpolated on its segment. A jump between runs (a gap in the data) takes its x travel too
+    /// and draws nothing. A path with curves in it, or with no x travel at all, is cut by arc length.
+    let dataOrder (u: float) (segs: PathSeg[]) : PathSeg[] =
+        let curved = segs |> Array.exists (function CubicTo _ | ClosePath -> true | _ -> false)
+        let pointOf (s: PathSeg) = match s with MoveTo p | LineTo p -> p | CubicTo(_, _, p) -> p | ClosePath -> { X = 0.0<nd>; Y = 0.0<nd> }
+
+        let total =
+            let mutable acc = 0.0
+
+            for i in 1 .. segs.Length - 1 do
+                acc <- acc + abs (float ((pointOf segs.[i]).X - (pointOf segs.[i - 1]).X))
+
+            acc
+
+        if curved || not (total > 0.0) then
+            PathSeg.trim (0.0, u) segs
+        elif u >= 1.0 then
+            segs
+        elif u <= 0.0 then
+            [||]
+        else
+            let target = u * total
+            let out = ResizeArray<PathSeg>()
+            let mutable at = 0.0
+            let mutable i = 0
+            let mutable go = true
+
+            if segs.Length > 0 then
+                out.Add(MoveTo(pointOf segs.[0]))
+
+            i <- 1
+
+            while go && i < segs.Length do
+                let p = pointOf segs.[i - 1]
+                let q = pointOf segs.[i]
+                let dx = abs (float (q.X - p.X))
+
+                if at + dx <= target then
+                    out.Add segs.[i]
+                    at <- at + dx
+                    i <- i + 1
+                else
+                    match segs.[i] with
+                    | LineTo _ ->
+                        let f = (target - at) / dx
+                        out.Add(LineTo { X = p.X + (q.X - p.X) * f; Y = p.Y + (q.Y - p.Y) * f })
+                    | _ -> ()
+
+                    go <- false
+
+            // A run whose only point is the last MoveTo draws nothing; drop it.
+            match out.Count with
+            | n when n > 0 && (match out.[n - 1] with MoveTo _ -> true | _ -> false) -> out.RemoveAt(n - 1)
+            | _ -> ()
+
+            out.ToArray()
+
+    /// Every series path under `n` drawn on in data order.
+    let lines (u: float) (n: Node) : Node =
+        n
+        |> mapLeaves (function
+            | Path(segs, s, f, r) -> Path(dataOrder u segs, s, f, r)
+            | other -> other)
+
+    /// The points of every path under `n`, for its extent.
+    let private bounds (n: Node) =
+        Scene.fold
+            (fun (x0, x1, y0, y1) node ->
+                match node with
+                | Path(segs, _, _, _) ->
+                    segs
+                    |> Array.fold
+                        (fun (x0, x1, y0, y1) s ->
+                            match s with
+                            | MoveTo p
+                            | LineTo p
+                            | CubicTo(_, _, p) -> min x0 (float p.X), max x1 (float p.X), min y0 (float p.Y), max y1 (float p.Y)
+                            | ClosePath -> x0, x1, y0, y1)
+                        (x0, x1, y0, y1)
+                | _ -> x0, x1, y0, y1)
+            (infinity, -infinity, infinity, -infinity)
+            n
+
+    /// A band revealed in data order: clipped to the part of the panel the data has crossed by
+    /// `u`, swept the way the band's first edge runs.
+    let sweep (u: float) (n: Node) : Node =
+        let x0, x1, y0, y1 = bounds n
+
+        if not (x1 >= x0) then
+            n
+        else
+            let forward =
+                n
+                |> Scene.fold
+                    (fun acc node ->
+                        match acc, node with
+                        | None, Path(segs, _, _, _) when segs.Length >= 2 ->
+                            match segs.[0], segs.[1] with
+                            | MoveTo p, LineTo q -> Some(q.X >= p.X)
+                            | _ -> acc
+                        | _ -> acc)
+                    None
+                |> Option.defaultValue true
+
+            let u = clamp u
+            let edge = if forward then x0 + (x1 - x0) * u else x1 - (x1 - x0) * u
+            let lo, hi = if forward then x0 - 1.0, edge else edge, x1 + 1.0
+            let v (x: float) (y: float) : Vec2<nd> = { X = x * 1.0<nd>; Y = y * 1.0<nd> }
+            Clip([| MoveTo(v lo (y0 - 1.0)); LineTo(v hi (y0 - 1.0)); LineTo(v hi (y1 + 1.0)); LineTo(v lo (y1 + 1.0)); ClosePath |], n)
+
+    /// Marks in data order, each appearing whole: of every path the first subpaths, of the
+    /// marker batches and the text runs the first marks counted across them. The `i`-th of `n`
+    /// appears once the reveal is `i / (n - 1)` of the way, so marks spread evenly along x arrive
+    /// with a line drawn over them, and none shows before the reveal starts.
+    let marks (u: float) (n: Node) : Node =
+        let u = clamp u
+        let markers, texts =
+            Scene.fold
+                (fun (m, t) node ->
+                    match node with
+                    | Markers b -> m + b.Points.Length, t
+                    | Text _ -> m, t + 1
+                    | _ -> m, t)
+                (0, 0)
+                n
+
+        let shown (total: int) =
+            if u <= 0.0 then 0
+            elif total <= 1 then total
+            else min total (int (floor (u * float (total - 1))) + 1)
+        let keepMarks = shown markers
+        let keepTexts = shown texts
+        let seenMarks = ref 0
+        let seenTexts = ref 0
+
+        n
+        |> mapLeaves (function
+            | Path(segs, s, f, r) ->
+                let subs = subpaths segs
+                Path(Array.concat subs.[.. shown subs.Length - 1], s, f, r)
+            | Markers b ->
+                let first = seenMarks.Value
+                seenMarks.Value <- first + b.Points.Length
+                let k = max 0 (min b.Points.Length (keepMarks - first))
+                if k = b.Points.Length then Markers b else Markers { b with Points = b.Points.[.. k - 1] }
+            | Text t ->
+                seenTexts.Value <- seenTexts.Value + 1
+                if seenTexts.Value <= keepTexts then Text t else Scene.empty
+            | other -> other)
+
+    // ---- Bars ---------------------------------------------------------------------------
+
+    /// A bar as the compiler draws it: four corners, the first two on the baseline, closed.
+    let private bar (sub: PathSeg[]) =
+        match sub with
+        | [| MoveTo a; LineTo b; LineTo c; LineTo d; ClosePath |] -> Some(a, b, c, d)
+        | _ -> None
+
+    /// Bars grown from their baselines, the `i`-th of `n` starting `lag` of a bar's time after the
+    /// one before. Their outlines as clips grow with them, so a hatching stays inside its bar.
+    let bars (lag: float) (u: float) (n: Node) : Node =
+        let count =
+            Scene.fold
+                (fun acc node ->
+                    match node with
+                    | Path(segs, _, _, _) -> acc + (subpaths segs |> Array.filter (bar >> Option.isSome) |> Array.length)
+                    | _ -> acc)
+                0
+                n
+
+        let next = ref 0
+
+        let grow (segs: PathSeg[]) (counted: bool) =
+            let mutable i = next.Value
+
+            let out =
+                subpaths segs
+                |> Array.collect (fun sub ->
+                    match bar sub with
+                    | Some(a, b, c, d) ->
+                        let g = staggered lag count i u
+                        i <- i + 1
+
+                        if g <= 0.0 then
+                            [||]
+                        elif g >= 1.0 then
+                            sub
+                        else
+                            [| MoveTo a; LineTo b; LineTo(b + (c - b) * g); LineTo(a + (d - a) * g); ClosePath |]
+                    | None -> sub)
+
+            if counted then next.Value <- i
+            out
+
+        // A clip's outline is the same bars as the path inside it, so it is grown with the same
+        // stagger and does not advance the count.
+        n
+        |> mapLeaves (function
+            | Path(segs, s, f, r) -> Path(grow segs true, s, f, r)
+            | Clip(p, c) ->
+                let before = next.Value
+                // The child was rewritten first; rewind to grow the outline in step with it.
+                next.Value <- max 0 (before - (subpaths p |> Array.filter (bar >> Option.isSome) |> Array.length))
+                let p' = grow p true
+                next.Value <- before
+                Clip(p', c)
+            | other -> other)
+
+    // ---- Outlines -----------------------------------------------------------------------
+
+    /// Drawn by arc length: every stroked subpath trimmed to its own fraction, staggered by `lag`
+    /// across the layer; a closed shape's fill faded in over the last fifth once its border is
+    /// drawn; markers and text faded in over that fifth too. A path that is only filled fades in
+    /// over the last fifth when `shapes` is false (an arrowhead at the end of its line), over the
+    /// whole reveal when it is true (a tile has no border to wait for).
+    let outlines (shapes: bool) (lag: float) (u: float) (n: Node) : Node =
+        let u = clamp u
+        let border = clamp (u / 0.8)
+        let fill = clamp ((u - 0.8) / 0.2)
+
+        let count =
+            Scene.fold
+                (fun acc node ->
+                    match node with
+                    | Path(segs, Some _, _, _) -> acc + (subpaths segs).Length
+                    | _ -> acc)
+                0
+                n
+
+        let next = ref 0
+
+        let trimmed (segs: PathSeg[]) =
+            subpaths segs
+            |> Array.collect (fun sub ->
+                let g = staggered lag count next.Value border
+                next.Value <- next.Value + 1
+                PathSeg.trim (0.0, g) sub)
+
+        n
+        |> mapLeaves (function
+            | Path(segs, Some s, None, r) -> Path(trimmed segs, Some s, None, r)
+            | Path(segs, Some s, Some f, r) -> Group [| Scene.opacity fill (Path(segs, None, Some f, r)); Path(trimmed segs, Some s, None, r) |]
+            | Path(_, None, Some _, _) as p -> Scene.opacity (if shapes then u else fill) p
+            | Markers _ as m -> Scene.opacity fill m
+            | Text _ as t -> Scene.opacity fill t
+            | other -> other)
+
+    /// The reveal a layer drawing `geom` gets, as a function of the fraction.
+    let ofGeom (lag: float) (geom: Geom) : float -> Node -> Node =
+        match geom with
+        | GeomLine
+        | GeomStep _ -> lines
+        | GeomArea _
+        | GeomRibbon _ -> sweep
+        | GeomPoint
+        | GeomStem _
+        | GeomErrorY _
+        | GeomErrorX _
+        | GeomText _ -> marks
+        | GeomBar _
+        | GeomBarOn _ -> bars lag
+        | GeomSegment _
+        | GeomRule(RuleH _ | RuleV _ | RuleThrough _)
+        | GeomField(_, (FieldContours _ | FieldContoursLabelled _ | FieldStreamlines _ | FieldQuiver _ | FieldDirections))
+        | GeomTri(_, (FieldContours _ | FieldContoursLabelled _)) -> outlines false lag
+        | GeomRect _
+        | GeomPolygon _
+        | GeomBox _
+        | GeomViolin _ -> outlines true lag
+        | _ -> fun u n -> Scene.opacity u n
+
 /// The storyboard.
 ///
 /// **Meant to be opened.** `scene { let! curve = draw fig |> over 1.2<s> }` is the shape the
@@ -361,7 +675,13 @@ module Storyboard =
                                 else
                                     [||] })) }
 
-    /// Fade a named subtree in — a layer, a panel, or the whole figure.
+    /// The stage without what earlier steps left standing on these keys — a `fadeOut`'s zero
+    /// opacity above all. A step that shows a key afresh starts from the key as drawn.
+    let private clearing (keys: Key[]) (s: Stage) : Stage =
+        { s with Edits = s.Edits |> Array.filter (fun (k, _) -> not (Array.contains k keys)) }
+
+    /// Fade a named subtree in — a layer, a panel, or the whole figure. What earlier steps left
+    /// standing on the same key is dropped first, so a subtree faded out fades back in.
     let fadeIn (h: Handle) : Step<unit> =
         { Default = h.Introduced
           Build =
@@ -370,10 +690,74 @@ module Storyboard =
                     (),
                     Anim.ofFraction d (fun u ->
                         fun s ->
+                            let s = clearing [| h.Key |] s
+
                             if d > 0.0<s> && u < 1.0 then
                                 { s with Edits = Array.append s.Edits [| h.Key, Scene.opacity u |] }
                             else
                                 s)) }
+
+    /// **Fade a named subtree out**, and leave it hidden: the zero opacity it ends on stands for
+    /// the rest of the storyboard, until a `fadeIn` or a `drawOn` of the same key shows it again.
+    /// Over no time it is a cut, which hides a layer until it is drawn on.
+    let fadeOut (h: Handle) : Step<unit> =
+        { Default = h.Introduced
+          Build =
+            fun d ->
+                Story(fun _ ->
+                    (),
+                    Anim.ofFraction d (fun u ->
+                        fun s ->
+                            let alpha = if d > 0.0<s> then 1.0 - u else 0.0
+                            { s with Edits = Array.append s.Edits [| h.Key, Scene.opacity alpha |] })) }
+
+    /// **Draw the layers a handle names on**, each the way its kind of mark is drawn, with the
+    /// bars and lines of a layer staggered by `lag`: each starts `lag` of its own time after the
+    /// one before, so 0 draws them together and 1 one after another.
+    ///
+    /// | Layer | Drawn on |
+    /// |---|---|
+    /// | line, step | in data order: the line as far as `u` of its travel along x, cut at the point interpolated there |
+    /// | area, ribbon | in data order, the band uncovered across x the way its data runs |
+    /// | scatter, stem, error bars, labels | marks in data order, each appearing whole |
+    /// | bars, histograms | each bar grown from its baseline |
+    /// | contours, streamlines, quiver, segments, rules | each line by arc length; heads, labels and fills fade in over the last fifth |
+    /// | rectangles, polygons, boxes, violins | the border by arc length, then the fill faded in over the last fifth |
+    /// | anything else | faded in |
+    ///
+    /// The axes, titles and legend are not layers and are left as they are, so the usual shape is
+    /// `draw fig` with no duration, then `drawOn` over the layers. What earlier steps left standing
+    /// on a layer (a `fadeOut`) is dropped first. A finished reveal leaves nothing behind: the
+    /// frame after it is the figure as drawn on its own.
+    let drawOnWith (lag: float) (h: Handle) : Step<unit> =
+        if System.Double.IsNaN lag || System.Double.IsInfinity lag || lag < 0.0 then
+            invalidArg "lag" (sprintf "Marey: a stagger is zero or more, and finite, not %g." lag)
+
+        { Default = h.Introduced
+          Build =
+            fun d ->
+                Story(fun s0 ->
+                    let reveals =
+                        layersIn h.Key (onStage "drawOn" s0)
+                        |> Array.map (fun (lk, l) -> lk, Reveal.ofGeom lag l.Geom)
+
+                    if reveals.Length = 0 then
+                        invalidOp "Marey: drawOn names a figure, a panel or a layer. A mark is not drawn on; highlight it."
+
+                    let keys = Array.append [| h.Key |] (reveals |> Array.map fst)
+
+                    (),
+                    Anim.ofFraction d (fun u ->
+                        fun s ->
+                            let s = clearing keys s
+
+                            if d > 0.0<s> && u < 1.0 then
+                                { s with Edits = Array.append s.Edits (reveals |> Array.map (fun (k, reveal) -> k, reveal u)) }
+                            else
+                                s)) }
+
+    /// `drawOnWith 0.0`: every bar and line of a layer drawn on together.
+    let drawOn (h: Handle) : Step<unit> = drawOnWith 0.0 h
 
     /// A source channel value as another map reads it. A level is matched by name,
     /// because the two figures numbered their levels separately; a level the map does not
