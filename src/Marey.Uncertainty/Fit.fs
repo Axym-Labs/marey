@@ -2,6 +2,28 @@ namespace Marey
 
 open System
 
+/// **Why a fit of a curve stopped short of an answer.** A fit that fails says which of these, and
+/// never returns parameters it did not find. Parameters are numbered from zero, as the model's
+/// array is.
+[<RequireQualifiedAccess>]
+type FitFailure =
+    /// Steps were still being taken after `CurveOptions.MaxIterations`: how many, the parameters
+    /// and χ² where the search stopped.
+    | NoConvergence of iterations: int * parameters: float[] * chiSquared: float
+    /// JᵀWJ is singular where the search ended: at these x values these parameters cannot be told
+    /// apart, or one of them changes nothing.
+    | Singular of parameters: int[]
+    /// A parameter ended at one of its bounds, where its uncertainty is not a standard deviation.
+    | AtBound of parameter: int * bound: float
+    /// The model was not a finite number at this point (numbered from zero) at the start values.
+    | NotFinite of point: int * parameters: float[]
+
+/// What `Fit.curve` throws where `Fit.curveWith` would return an error: the failure, with a message
+/// that names the parameters.
+type FitFailedException(failure: FitFailure, message: string) =
+    inherit Exception(message)
+    member _.Failure = failure
+
 /// The least-squares arithmetic behind `Fit`, on numbers: one point's coordinates in the axis's
 /// unit, the normal equations, and each coefficient's sensitivity to every point.
 module internal LeastSquares =
@@ -90,7 +112,7 @@ module internal LeastSquares =
         | Error _ -> None
 
     /// Inputs and contributions gathered from many points into one value's, summed by input.
-    let private gather (pairs: (Input * float) list) : struct (Input[] * float[]) =
+    let gather (pairs: (Input * float) list) : struct (Input[] * float[]) =
         // A stable sort, so the sums are taken in one order on every platform.
         let sorted = pairs |> List.sortBy (fun (input, _) -> input.Id)
         let inputs = ResizeArray<Input>()
@@ -306,18 +328,6 @@ module internal LeastSquares =
         let fitted = Array.init n (fun i -> dot f.[i] a)
         propagate what yUnit xs ys a f rowSlope (fun i -> dot (rowSlope i) a) inverse w fromScatter fitted
 
-    /// Why a search for a nonlinear fit's minimum stopped short of one.
-    [<RequireQualifiedAccess>]
-    type Stop =
-        /// Steps were still being taken after the most allowed; the last parameters and χ².
-        | NoConvergence of iterations: int * parameters: float[] * chiSquared: float
-        /// JᵀWJ is singular at the minimum: the parameter, with those before it, cannot be told apart.
-        | Singular of parameters: int[]
-        /// The parameter ended at this bound.
-        | AtBound of parameter: int * bound: float
-        /// The model was not a finite number at this point, at the start.
-        | NotFinite of point: int * parameters: float[]
-
     /// How a search runs: each parameter's bounds (−∞ and ∞ where it has none), the size it
     /// differences over where it is zero, the most steps it takes, and the relative step below
     /// which it has converged.
@@ -390,7 +400,7 @@ module internal LeastSquares =
         (ys: float[])
         (w: float[])
         (p0: float[])
-        : Result<Minimum, Stop> =
+        : Result<Minimum, FitFailure> =
         let n = xs.Length
         let count = p0.Length
 
@@ -448,7 +458,7 @@ module internal LeastSquares =
         let clip (p: float[]) = Array.init count (fun k -> min search.Upper.[k] (max search.Lower.[k] p.[k]))
 
         match residuals p0 with
-        | Error i -> Error(Stop.NotFinite(i, Array.copy p0))
+        | Error i -> Error(FitFailure.NotFinite(i, Array.copy p0))
         | Ok r0 ->
             let mutable p = Array.copy p0
             let mutable r = r0
@@ -464,25 +474,59 @@ module internal LeastSquares =
             let mutable lambda = 1e-3
             let mutable nu = 2.0
             let mutable iterations = 0
-            let mutable outcome: Result<unit, Stop> option = None
+            let mutable outcome: Result<unit, FitFailure> option = None
 
             let refuse () =
                 lambda <- lambda * nu
                 nu <- 2.0 * nu
                 if lambda > 1e16 then outcome <- Some(Ok())
 
-            while outcome.IsNone do
+            // A parameter on a bound that χ² would push it past is held there for the step, so the
+            // others take the best step without it rather than one clipped after the fact.
+            let held () =
+                Array.init count (fun k ->
+                    (p.[k] = search.Upper.[k] && g.[k] > 0.0) || (p.[k] = search.Lower.[k] && g.[k] < 0.0))
+
+            // The step at damping λ, or `None` where the damped matrix is singular.
+            let stepAt (lambda: float) =
                 let d, m = scaled a lambda
+                let fixedHere = held ()
+
+                for k in 0 .. count - 1 do
+                    if fixedHere.[k] then
+                        for l in 0 .. count - 1 do
+                            m.[k].[l] <- 0.0
+                            m.[l].[k] <- 0.0
+
+                        m.[k].[k] <- 1.0
 
                 match inverseOrColumn m with
-                // Damped, the matrix is singular only where two parameters' columns cannot be
-                // separated at working precision; more damping separates them.
-                | Error _ -> refuse ()
+                | Error _ -> None
                 | Ok inverse ->
-                    let gs = Array.init count (fun k -> g.[k] / d.[k])
+                    let gs = Array.init count (fun k -> if fixedHere.[k] then 0.0 else g.[k] / d.[k])
                     let step = Array.init count (fun k -> dot inverse.[k] gs / d.[k])
                     let trial = clip (Array.map2 (+) p step)
-                    let taken = Array.map2 (-) trial p
+                    Some(d, trial, Array.map2 (-) trial p)
+
+            let take (trial: float[]) (rt: float[]) (ct: float) =
+                p <- trial
+                r <- rt
+                chi2 <- ct
+                let nj, na, ng = normal p r
+                jac <- nj
+                a <- na
+                g <- ng
+                iterations <- iterations + 1
+
+            let relative (taken: float[]) (trial: float[]) =
+                Array.init count (fun k -> abs taken.[k] / max (abs trial.[k]) 1e-300) |> Array.max
+
+            while outcome.IsNone do
+                match stepAt lambda with
+                // Damped, the matrix is singular only where two parameters' columns cannot be
+                // separated at working precision; more damping separates them.
+                | None -> refuse ()
+                | Some(d, trial, taken) ->
                     // The fall the linearisation predicts for the step taken: δᵀg + λ δᵀ D δ.
                     let predicted = Array.init count (fun k -> taken.[k] * (g.[k] + lambda * d.[k] * d.[k] * taken.[k])) |> Array.sum
 
@@ -496,22 +540,37 @@ module internal LeastSquares =
                     match lower with
                     | Some(rt, ct) ->
                         let rho = (chi2 - ct) / predicted
-                        let moved = Array.init count (fun k -> abs taken.[k] / max (abs trial.[k]) 1e-300) |> Array.max
-                        p <- trial
-                        r <- rt
-                        chi2 <- ct
-                        let nj, na, ng = normal p r
-                        jac <- nj
-                        a <- na
-                        g <- ng
+                        let moved = relative taken trial
+                        take trial rt ct
                         lambda <- max (lambda * max (1.0 / 3.0) (1.0 - (2.0 * rho - 1.0) ** 3.0)) 1e-15
                         nu <- 2.0
-                        iterations <- iterations + 1
 
                         if moved <= search.Tolerance then outcome <- Some(Ok())
                         elif iterations >= search.MaxIterations then
-                            outcome <- Some(Error(Stop.NoConvergence(iterations, Array.copy p, chi2)))
+                            outcome <- Some(Error(FitFailure.NoConvergence(iterations, Array.copy p, chi2)))
                     | None -> refuse ()
+
+            // Converged, the damping has left the last steps a little short. A few undamped
+            // Gauss–Newton steps, each taken only where χ² does not rise but by rounding, finish
+            // the descent: one
+            // makes a model linear in its parameters exact.
+            if outcome = Some(Ok()) then
+                let mutable polishing = 0
+
+                while polishing < 5 do
+                    polishing <- polishing + 1
+
+                    match stepAt 0.0 with
+                    | None -> polishing <- 5
+                    | Some(_, trial, taken) ->
+                        // At the minimum χ² cannot fall measurably, so a step is taken that
+                        // raises it by no more than rounding.
+                        match residuals trial with
+                        | Ok rt when chiSquared rt <= chi2 * (1.0 + 1e-13) ->
+                            let moved = relative taken trial
+                            take trial rt (chiSquared rt)
+                            if moved <= 1e-15 then polishing <- 5
+                        | _ -> polishing <- 5
 
             match outcome with
             | Some(Error stop) -> Error stop
@@ -524,15 +583,15 @@ module internal LeastSquares =
                         else None)
 
                 match atBound with
-                | Some(k, bound) -> Error(Stop.AtBound(k, bound))
+                | Some(k, bound) -> Error(FitFailure.AtBound(k, bound))
                 | None ->
                     match Array.tryFindIndex (fun k -> not (a.[k].[k] > 0.0)) [| 0 .. count - 1 |] with
-                    | Some k -> Error(Stop.Singular [| k |])
+                    | Some k -> Error(FitFailure.Singular [| k |])
                     | None ->
                         let d, m = scaled a 0.0
 
                         match inverseOrColumn m with
-                        | Error k -> Error(Stop.Singular [| 0 .. k |])
+                        | Error k -> Error(FitFailure.Singular [| 0 .. k |])
                         | Ok inverse ->
                             Ok
                                 { Parameters = p
@@ -635,6 +694,96 @@ type LinearFit<[<Measure>] 'ux, [<Measure>] 'uy> =
         member f.XWitness = f.XUnit
         member f.YWitness = f.YUnit
 
+/// How `Fit.curveWith` searches. Build it from `CurveOptions.Default` with `with`; an empty array
+/// means the default for every parameter.
+[<NoEquality; NoComparison>]
+type CurveOptions =
+    { /// Each parameter's lower bound; −∞ where empty.
+      Lower: float[]
+      /// Each parameter's upper bound; ∞ where empty.
+      Upper: float[]
+      /// The model's gradient in its parameters at an x, in the axes' numbers: ∂f/∂pⱼ for each j.
+      /// Where there is none, each is a central difference over 10⁻⁶ of the parameter's size.
+      Gradient: (float[] -> float -> float[]) option
+      /// Each parameter's typical size: what it is differenced over where it is zero, and the
+      /// least it is differenced over otherwise. Empty: each parameter's own size.
+      Scale: float[]
+      /// Each parameter's name, for the messages a failed fit throws with. Empty: p[0], p[1], ….
+      Names: string[]
+      /// The most steps the search takes before it reports `FitFailure.NoConvergence`.
+      MaxIterations: int
+      /// The relative step below which the search has converged.
+      Tolerance: float }
+
+    /// No bounds, a differenced gradient, a thousand steps, converged at a relative step of 10⁻¹⁰.
+    static member Default: CurveOptions =
+        { Lower = [||]
+          Upper = [||]
+          Gradient = None
+          Scale = [||]
+          Names = [||]
+          MaxIterations = 1000
+          Tolerance = 1e-10 }
+
+/// **A curve nonlinear in its parameters fitted to uncertain points**, `y = f(p, x)`. Each
+/// parameter is an uncertain value whose inputs are the points' own, found from the curve's
+/// linearisation at the minimum, so the parameters' correlations are carried and anything made
+/// from several of them (`fit.At x`, an area, a ratio) has the right uncertainty. The parameters
+/// are numbers in whatever unit the model reads them in; `fit.Parameter(j, unit)` states one.
+[<NoEquality; NoComparison>]
+type CurveFit<[<Measure>] 'ux, [<Measure>] 'uy> =
+    { Parameters: Uncertain<1>[]
+      /// The model fitted, `f p x`.
+      Model: float[] -> float<'ux> -> float<'uy>
+      /// The model's gradient in its parameters: the one given, or the differenced one.
+      Gradient: float[] -> float<'ux> -> float[]
+      /// Each parameter's name, `p[j]` where none was given.
+      Names: string[]
+      XUnit: U<'ux>
+      YUnit: U<'uy>
+      Points: int
+      /// The degrees of freedom of the residuals, n minus the number of parameters.
+      Dof: int
+      /// χ² = Σ (rᵢ/uᵢ)². Not a number where the fit took the uncertainty from the scatter.
+      ChiSquared: float
+      /// The residuals' standard deviation, in y's unit.
+      Scatter: float<'uy>
+      FromScatter: bool
+      XRange: float<'ux> * float<'ux>
+      /// The steps the search took, summed over the reweightings an uncertain x needs.
+      Iterations: int }
+
+    /// χ²/ν, as for a line.
+    member f.ReducedChiSquared: float = f.ChiSquared / float f.Dof
+
+    /// Parameter `j` with the unit the model reads it in, stated: `fit.Parameter(1, U.second)`.
+    /// The unit is the caller's word; the fit has no way to check it.
+    member f.Parameter<[<Measure>] 'v>(j: int, unit: U<'v>) : Uncertain<'v> =
+        let p = f.Parameters.[j]
+        Uncertain(Parts.tag (float p.Value), unit, p.Inputs, p.Parts)
+
+    /// The curve at `x`, with its uncertainty from all the parameters together, to first order:
+    /// Σⱼ ∂f/∂pⱼ · pⱼ's contributions.
+    member f.At(x: float<'ux>) : Uncertain<'uy> =
+        let p = f.Parameters |> Array.map (fun q -> float q.Value)
+        let g = f.Gradient p x
+
+        let pairs =
+            [ for j in 0 .. p.Length - 1 do
+                  let q = f.Parameters.[j]
+
+                  for k in 0 .. q.Inputs.Length - 1 do
+                      yield q.Inputs.[k], g.[j] * q.Parts.[k] ]
+
+        let struct (inputs, parts) = LeastSquares.gather pairs
+        Uncertain(f.Model p x, f.YUnit, inputs, parts)
+
+    interface IFittedCurve<'ux, 'uy> with
+        member f.ValueAt x = f.At x
+        member f.Span = f.XRange
+        member f.XWitness = f.XUnit
+        member f.YWitness = f.YUnit
+
 /// Least-squares fits to uncertain points, weighted by their uncertainties, whose coefficients
 /// are uncertain values.
 [<RequireQualifiedAccess>]
@@ -710,3 +859,149 @@ module Fit =
           Scatter = Parts.tag s.Scatter
           FromScatter = s.FromScatter
           XRange = Parts.tag lo, Parts.tag hi }
+
+    /// **A curve nonlinear in its parameters**, `y = f(p, x)`, from the start values `start`, or why
+    /// it could not be fitted. The points are weighted as `lineAbout` weighs them: by 1/u², with an
+    /// uncertain x adding (∂f/∂x · u(x))², refined until the parameters settle; with no
+    /// uncertainty at all they weigh equally and take the scatter's, type A with n − p degrees of
+    /// freedom. The minimum is found by Levenberg–Marquardt within `options`' bounds.
+    ///
+    /// The parameters' uncertainties are the curve's linearisation at the minimum, (JᵀWJ)⁻¹ with
+    /// J the gradient in the parameters at each point: what the GUM's law of propagation gives,
+    /// and what NIST certifies its reference fits with. The term the exact Hessian adds,
+    /// Σ wᵢ rᵢ ∂²f/∂p², is left out; it vanishes as the residuals do.
+    ///
+    /// Bad input (lengths, a mixture of points with and without an uncertainty, a start outside
+    /// the bounds) throws `ArgumentException`; a fit that does not succeed is an `Error`.
+    let curveWith
+        (options: CurveOptions)
+        (model: float[] -> float<'ux> -> float<'uy>)
+        (start: float[])
+        (x: seq<Uncertain<'ux>>)
+        (y: seq<Uncertain<'uy>>)
+        : Result<CurveFit<'ux, 'uy>, FitFailure> =
+        let count = start.Length
+
+        if count = 0 then
+            invalidArg "start" "Marey: a curve needs one parameter or more, and its start values say how many."
+
+        let sized (name: string) (values: 'a[]) (fill: 'a) =
+            if values.Length = 0 then Array.create count fill
+            elif values.Length = count then values
+            else invalidArg name (sprintf "Marey: CurveOptions.%s has %d values for a curve of %d parameters." name values.Length count)
+
+        let search: LeastSquares.Search =
+            { Lower = sized "Lower" options.Lower Double.NegativeInfinity
+              Upper = sized "Upper" options.Upper Double.PositiveInfinity
+              Scale = sized "Scale" options.Scale 0.0
+              MaxIterations = options.MaxIterations
+              Tolerance = options.Tolerance }
+
+        let names =
+            if options.Names.Length = 0 then Array.init count (sprintf "p[%d]") else sized "Names" options.Names ""
+
+        let xUnit, xs = LeastSquares.coordinates (Array.ofSeq x)
+        let yUnit, ys = LeastSquares.coordinates (Array.ofSeq y)
+        LeastSquares.check "the curve" count xs ys
+        let n = xs.Length
+        let xv = xs |> Array.map (fun c -> c.Value)
+        let yv = ys |> Array.map (fun c -> c.Value)
+        let f (p: float[]) (x: float) = float (model p (Parts.tag x))
+        let gradient (p: float[]) (x: float) = LeastSquares.gradientAt f options.Gradient search p x
+
+        // ∂f/∂x over one standard uncertainty either side, as `Uncertain.apply` takes it.
+        let slope (p: float[]) (i: int) =
+            let h = xs.[i].Standard
+            if h > 0.0 then (f p (xv.[i] + h) - f p (xv.[i] - h)) / (2.0 * h) else 0.0
+
+        let variances (p: float[]) =
+            Array.init n (fun i ->
+                let m = slope p i
+                ys.[i].Standard * ys.[i].Standard + m * m * xs.[i].Standard * xs.[i].Standard)
+
+        let fromScatter = LeastSquares.fromScatter "the curve" (variances start)
+        let anyX = not fromScatter && xs |> Array.exists (fun c -> c.Standard > 0.0)
+
+        let weights (p: float[]) =
+            if fromScatter then Array.create n 1.0 else variances p |> Array.map (fun v -> 1.0 / v)
+
+        // With an uncertain x the weights hang on the curve's slope, and the slope on the
+        // parameters: the minimum is found again at the new weights until they stop moving.
+        let rec settle (w: float[]) (p: float[]) (rounds: int) (steps: int) =
+            match LeastSquares.minimise f options.Gradient search xv yv w p with
+            | Error e -> Error e
+            | Ok m ->
+                let steps = steps + m.Iterations
+
+                if not anyX then
+                    Ok(m, w, steps)
+                else
+                    let moved =
+                        Array.init count (fun j -> abs (m.Parameters.[j] - p.[j]) / max (abs m.Parameters.[j]) 1e-300) |> Array.max
+
+                    if (rounds > 0 && moved <= 1e-13) || rounds >= 100 then Ok(m, w, steps)
+                    else settle (weights m.Parameters) m.Parameters (rounds + 1) steps
+
+        match settle (weights start) start 0 0 with
+        | Error e -> Error e
+        | Ok(m, w, steps) ->
+            let p = m.Parameters
+
+            let rowSlope (i: int) =
+                let h = xs.[i].Standard
+                Array.map2 (fun hi lo -> (hi - lo) / (2.0 * h)) (gradient p (xv.[i] + h)) (gradient p (xv.[i] - h))
+
+            let fitted = Array.map (f p) xv
+            let s = LeastSquares.propagate "the curve" yUnit xs ys p m.Jacobian rowSlope (slope p) m.Inverse w fromScatter fitted
+            let lo, hi = LeastSquares.range xs
+
+            Ok
+                { Parameters =
+                    Array.init count (fun j ->
+                        let struct (inputs, parts) = s.Parts.[j]
+                        Uncertain(Parts.tag p.[j], Parts.unstated (), inputs, parts))
+                  Model = model
+                  Gradient = fun p x -> gradient p (float x)
+                  Names = names
+                  XUnit = xUnit
+                  YUnit = yUnit
+                  Points = s.Points
+                  Dof = s.Dof
+                  ChiSquared = s.ChiSquared
+                  Scatter = Parts.tag s.Scatter
+                  FromScatter = s.FromScatter
+                  XRange = Parts.tag lo, Parts.tag hi
+                  Iterations = steps }
+
+    /// Why a fit failed, in words, with the parameters named.
+    let private explain (names: string[]) (failure: FitFailure) =
+        let listed (p: float[]) =
+            p |> Array.mapi (fun j v -> sprintf "%s = %g" names.[j] v) |> String.concat ", "
+
+        match failure with
+        | FitFailure.NoConvergence(steps, p, chi2) ->
+            sprintf
+                "Marey: the curve did not converge in %d steps; it stopped at %s, χ² = %g. Start nearer the answer, or allow more steps (CurveOptions.MaxIterations)."
+                steps
+                (listed p)
+                chi2
+        | FitFailure.Singular js ->
+            sprintf
+                "Marey: at these x values the curve's %s cannot be told apart, or one of them changes nothing. Fit fewer parameters, or points that separate them."
+                (js |> Array.map (fun j -> names.[j]) |> String.concat ", ")
+        | FitFailure.AtBound(j, bound) ->
+            sprintf
+                "Marey: %s ended at its bound, %g, where its uncertainty is not a standard deviation. Widen the bound, or look again at the model."
+                names.[j]
+                bound
+        | FitFailure.NotFinite(i, p) ->
+            sprintf "Marey: the curve is not a finite number at point %d with the start values %s." (i + 1) (listed p)
+
+    /// **A curve nonlinear in its parameters**, `y = f(p, x)`, from the start values `start`:
+    /// `Fit.curve (fun p t -> p.[0] * exp (-float t / p.[1]) * 1.0<V>) [| 5.0; 2.0 |] t v` for a
+    /// decay in volts with its time constant in t's unit. See `curveWith`, whose defaults it uses;
+    /// a fit that fails throws `FitFailedException`, naming why.
+    let curve (model: float[] -> float<'ux> -> float<'uy>) (start: float[]) (x: seq<Uncertain<'ux>>) (y: seq<Uncertain<'uy>>) : CurveFit<'ux, 'uy> =
+        match curveWith CurveOptions.Default model start x y with
+        | Ok fit -> fit
+        | Error failure -> raise (FitFailedException(failure, explain (Array.init start.Length (sprintf "p[%d]")) failure))

@@ -329,6 +329,25 @@ namespace Marey
 
 namespace Marey
 
+    [<RequireQualifiedAccess>]
+    type FitFailure =
+
+        | NoConvergence of
+          iterations: int * parameters: float array * chiSquared: float
+
+        | Singular of parameters: int array
+
+        | AtBound of parameter: int * bound: float
+
+        | NotFinite of point: int * parameters: float array
+
+    type FitFailedException =
+        inherit System.Exception
+
+        new: failure: FitFailure * message: string -> FitFailedException
+
+        member Failure: FitFailure
+
     type IFittedCurve<[<Measure>] 'ux,[<Measure>] 'uy> =
 
         abstract ValueAt: float<'ux> -> Uncertain<'uy>
@@ -390,6 +409,59 @@ namespace Marey
 
         member ReducedChiSquared: float
 
+    [<NoEquality; NoComparison>]
+    type CurveOptions =
+        {
+
+          Lower: float array
+
+          Upper: float array
+
+          Gradient: (float array -> float -> float array) option
+
+          Scale: float array
+
+          Names: string array
+
+          MaxIterations: int
+
+          Tolerance: float
+        }
+
+        static member Default: CurveOptions
+
+    [<NoEquality; NoComparison>]
+    type CurveFit<[<Measure>] 'ux,[<Measure>] 'uy> =
+        {
+          Parameters: Uncertain<1> array
+
+          Model: (float array -> float<'ux> -> float<'uy>)
+
+          Gradient: (float array -> float<'ux> -> float array)
+
+          Names: string array
+          XUnit: U<'ux>
+          YUnit: U<'uy>
+          Points: int
+
+          Dof: int
+
+          ChiSquared: float
+
+          Scatter: float<'uy>
+          FromScatter: bool
+          XRange: float<'ux> * float<'ux>
+
+          Iterations: int
+        }
+        interface IFittedCurve<'ux,'uy>
+
+        member At: x: float<'ux> -> Uncertain<'uy>
+
+        member Parameter: j: int * unit: U<'v> -> Uncertain<'v>
+
+        member ReducedChiSquared: float
+
     [<RequireQualifiedAccess>]
     module Fit =
 
@@ -403,6 +475,18 @@ namespace Marey
         val linear:
           basis: (float<'ux> -> float) seq ->
             x: Uncertain<'ux> seq -> y: Uncertain<'uy> seq -> LinearFit<'ux,'uy>
+
+        val curveWith:
+          options: CurveOptions ->
+            model: (float array -> float<'ux> -> float<'uy>) ->
+            start: float array ->
+            x: Uncertain<'ux> seq ->
+            y: Uncertain<'uy> seq -> Result<CurveFit<'ux,'uy>,FitFailure>
+
+        val curve:
+          model: (float array -> float<'ux> -> float<'uy>) ->
+            start: float array ->
+            x: Uncertain<'ux> seq -> y: Uncertain<'uy> seq -> CurveFit<'ux,'uy>
 
 namespace Marey
 

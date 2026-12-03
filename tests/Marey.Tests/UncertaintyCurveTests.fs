@@ -155,10 +155,10 @@ let ``an StRD problem agrees to six digits or fails as recorded`` (name: string)
     | Error stop, Some reason ->
         let case =
             match stop with
-            | LeastSquares.Stop.NoConvergence _ -> "NoConvergence"
-            | LeastSquares.Stop.Singular _ -> "Singular"
-            | LeastSquares.Stop.AtBound _ -> "AtBound"
-            | LeastSquares.Stop.NotFinite _ -> "NotFinite"
+            | FitFailure.NoConvergence _ -> "NoConvergence"
+            | FitFailure.Singular _ -> "Singular"
+            | FitFailure.AtBound _ -> "AtBound"
+            | FitFailure.NotFinite _ -> "NotFinite"
 
         Assert.Equal(reason, case)
     | Ok _, Some reason -> failwithf "%s from start %d now converges; it was recorded as %s" name start reason
@@ -211,7 +211,7 @@ let ``a parameter held at a bound is a failure that names it`` () =
     let held = { LeastSquares.search 2 with Upper = [| 200.0; Double.PositiveInfinity |] }
 
     match LeastSquares.minimise f None held p.X p.Y w [| 150.0; 0.0005 |] with
-    | Error(LeastSquares.Stop.AtBound(0, 200.0)) -> ()
+    | Error(FitFailure.AtBound(0, 200.0)) -> ()
     | other -> failwithf "%A" other
 
 [<Fact>]
@@ -228,7 +228,7 @@ let ``a model that is not a number at the start names the point`` () =
     let y = [| 1.7; 1.4; 1.0; 0.1 |]
 
     match LeastSquares.minimise (fun b x -> sqrt (b.[0] - x)) None (LeastSquares.search 1) x y (Array.create 4 1.0) [| 3.5 |] with
-    | Error(LeastSquares.Stop.NotFinite(3, _)) -> ()
+    | Error(FitFailure.NotFinite(3, _)) -> ()
     | other -> failwithf "%A" other
 
 [<Fact>]
@@ -247,7 +247,7 @@ let ``parameters the points cannot tell apart are a failure`` () =
     let y = [| 2.1; 3.9; 6.2; 7.9 |]
 
     match LeastSquares.minimise (fun b x -> b.[0] * b.[1] * x) None (LeastSquares.search 2) x y (Array.create 4 1.0) [| 1.0; 1.5 |] with
-    | Error(LeastSquares.Stop.Singular _) -> ()
+    | Error(FitFailure.Singular _) -> ()
     | other -> failwithf "%A" other
 
 [<Fact>]
@@ -255,7 +255,7 @@ let ``a search that needs more steps than allowed says how far it got`` () =
     let p, f, w = misra ()
 
     match LeastSquares.minimise f None { LeastSquares.search 2 with MaxIterations = 3 } p.X p.Y w p.Starts.[0] with
-    | Error(LeastSquares.Stop.NoConvergence(3, b, chi2)) -> Assert.True(b.Length = 2 && chi2 > p.ResidualSumOfSquares)
+    | Error(FitFailure.NoConvergence(3, b, chi2)) -> Assert.True(b.Length = 2 && chi2 > p.ResidualSumOfSquares)
     | other -> failwithf "%A" other
 
 [<Fact>]
@@ -268,3 +268,196 @@ let ``points that fit exactly converge at once`` () =
         Assert.True(digits 3.0 m.Parameters.[0] >= 9.0)
         Assert.True(digits 0.5 m.Parameters.[1] >= 9.0)
     | other -> failwithf "%A" other
+
+// ======================================================================================
+// Fit.curve: the propagation
+// ======================================================================================
+
+let private near (tolerance: float) (expected: float) (actual: float) =
+    Assert.True(abs (expected - actual) <= tolerance, sprintf "expected %.12g within %g, got %.12g" expected tolerance actual)
+
+/// Two uncertain values agree within `tolerance` of the larger uncertainty, in value and in the
+/// contribution of every input, matched by label (a scatter's inputs are made afresh per fit).
+let private agree (tolerance: float) (a: Uncertain<'u>) (b: Uncertain<'v>) =
+    let scale = max (float a.Uncertainty) (float b.Uncertainty)
+    let ca = Uncertain.contributions a |> Array.map (fun (i, p) -> i.Label, float p)
+    let cb = Uncertain.contributions b |> Array.map (fun (i, p) -> i.Label, float p)
+    near (tolerance * scale) (float a.Value) (float b.Value)
+    Assert.Equal(ca.Length, cb.Length)
+
+    for (la, pa), (lb, pb) in Array.zip ca cb do
+        Assert.Equal(la, lb)
+        near (tolerance * scale) pa pb
+
+let private parabola = [ (fun _ -> 1.0); (fun (t: float<s>) -> float t); (fun (t: float<s>) -> float t ** 2.0) ]
+let private parabolaModel (p: float[]) (t: float<s>) = (p.[0] + p.[1] * float t + p.[2] * float t ** 2.0) * 1.0<m>
+let private parabolaGradient = Some(fun (_: float[]) (t: float) -> [| 1.0; t; t * t |])
+
+/// Points on both axes, on one axis, and on neither, each fitted as a parabola.
+let private cases () =
+    let zero = Uncertain.standard "zero" U.metre 0.0<m> 0.03<m>
+    let t = [| 0.0; 0.5; 1.0; 1.5; 2.0; 2.5; 3.0; 3.5 |]
+    let h = [| 1.18; 2.95; 3.52; 3.21; 2.02; 0.11; -2.49; -6.01 |]
+    let tExact = Uncertain.exactly (U.second.Of(t |> Array.map (fun v -> v * 1.0<s>)))
+    let tUncertain = Array.init t.Length (fun i -> Uncertain.standard (sprintf "t%d" i) U.second (t.[i] * 1.0<s>) ((0.01 + 0.005 * float i) * 1.0<s>))
+    let hUncertain = Array.init t.Length (fun i -> Uncertain.standard (sprintf "h%d" i) U.metre (h.[i] * 1.0<m>) ((0.05 + 0.01 * float i) * 1.0<m>) + zero)
+    let hExact = Uncertain.exactly (U.metre.Of(h |> Array.map (fun v -> v * 1.0<m>)))
+
+    [ "uncertain y", tExact, hUncertain
+      "uncertain x and y", tUncertain, hUncertain
+      "from the scatter", tExact, hExact ]
+
+[<Fact>]
+let ``a model linear in its parameters is the linear fit, input by input`` () =
+    for name, t, h in cases () do
+        let linear = Fit.linear parabola t h
+
+        let curve =
+            match Fit.curveWith { CurveOptions.Default with Gradient = parabolaGradient } parabolaModel [| 1.0; 1.0; 1.0 |] t h with
+            | Ok fit -> fit
+            | Error e -> failwithf "%s: %A" name e
+
+        Assert.Equal(linear.Dof, curve.Dof)
+        Assert.Equal(linear.FromScatter, curve.FromScatter)
+
+        for j in 0..2 do
+            agree 1e-12 linear.Coefficients.[j] curve.Parameters.[j]
+
+        agree 1e-12 (linear.At 1.7<s>) (curve.At 1.7<s>)
+
+        if not linear.FromScatter then
+            near (1e-12 * linear.ChiSquared) linear.ChiSquared curve.ChiSquared
+
+[<Fact>]
+let ``differenced, the gradient gives the same fit to differencing's precision`` () =
+    for _, t, h in cases () do
+        let linear = Fit.linear parabola t h
+        let curve = Fit.curve parabolaModel [| 1.0; 1.0; 1.0 |] t h
+
+        for j in 0..2 do
+            agree 1e-6 linear.Coefficients.[j] curve.Parameters.[j]
+
+[<Fact>]
+let ``the curve at x has the uncertainty of the parameters' covariance`` () =
+    // A decay onto a level, both axes uncertain.
+    let times = Array.init 10 (fun i -> 0.4 * float i)
+    let wiggle = [| 0.02; -0.03; 0.01; 0.04; -0.02; 0.0; -0.01; 0.03; -0.02; 0.01 |]
+    let t = Array.init 10 (fun i -> Uncertain.standard (sprintf "t%d" i) U.second (times.[i] * 1.0<s>) 0.02<s>)
+    let h = Array.init 10 (fun i -> Uncertain.standard (sprintf "h%d" i) U.metre ((4.0 * exp (-0.8 * times.[i]) + 1.0 + wiggle.[i]) * 1.0<m>) 0.03<m>)
+    let fit = Fit.curve (fun p (t: float<s>) -> p.[0] * exp (-p.[1] * float t) * 1.0<m> + p.[2] * 1.0<m>) [| 3.0; 0.5; 0.5 |] t h
+    Assert.Equal(20, (Uncertain.contributions fit.Parameters.[1]).Length)
+
+    for x in [ 0.0<s>; 1.3<s>; 4.0<s> ] do
+        let g = fit.Gradient (fit.Parameters |> Array.map (fun p -> float p.Value)) x
+
+        let variance =
+            [ for j in 0..2 do
+                  for k in 0..2 do
+                      yield g.[j] * g.[k] * float (Uncertain.covariance fit.Parameters.[j] fit.Parameters.[k]) ]
+            |> List.sum
+
+        near (1e-12 * variance) variance (float (fit.At x).Uncertainty ** 2.0)
+
+[<Fact>]
+let ``a parameter takes the unit it is stated in`` () =
+    let _, t, h = cases () |> List.item 0
+    let fit = Fit.curve (fun p (t: float<s>) -> p.[0] * exp (-float t / p.[1]) * 1.0<m>) [| 3.0; 2.0 |] t h
+    let tau: Uncertain<s> = fit.Parameter(1, U.second)
+    Assert.Equal(float fit.Parameters.[1].Value, float tau.Value)
+    Assert.Equal(float fit.Parameters.[1].Uncertainty, float tau.Uncertainty)
+    Assert.Equal("s", Uncertain.report tau |> fun r -> r.Substring(r.LastIndexOf ' ' + 1))
+    Chart.fitBand fit |> ignore
+
+[<Fact>]
+let ``a Gaussian peak's uncertainties and correlations are those of the spectra it could have been`` () =
+    // A peak on a sloping background, sixty channels of counts with u = √N of the true counts.
+    // Two thousand spectra drawn about it and each fitted: the parameters' spread and their
+    // correlations are what one fit states, within what two thousand draws can tell.
+    let truth = [| 400.0; 30.3; 3.1; 20.0; 0.4 |]
+    let peak (p: float[]) (x: float) = p.[0] * exp (-0.5 * ((x - p.[1]) / p.[2]) ** 2.0) + p.[3] + p.[4] * (x - 30.0)
+    let channels = Array.init 60 float
+    let expected = channels |> Array.map (peak truth)
+    let random = Random 20261203
+    let gauss () = sqrt (-2.0 * log (1.0 - random.NextDouble())) * cos (2.0 * Math.PI * random.NextDouble())
+    let x = Uncertain.exactly (U.one.Of channels)
+
+    let draw () =
+        Array.init 60 (fun i -> Uncertain.standard "" U.one (expected.[i] + sqrt expected.[i] * gauss ()) (sqrt expected.[i]))
+
+    let fit () = Fit.curve (fun p x -> peak p (float x)) [| 350.0; 29.0; 4.0; 15.0; 0.0 |] x (draw ())
+    let stated = fit ()
+    let fits = Array.init 2000 (fun _ -> fit ())
+    let column j = fits |> Array.map (fun f -> float f.Parameters.[j].Value)
+    let mean (v: float[]) = Array.average v
+    let sd (v: float[]) = let m = mean v in sqrt (Array.sumBy (fun x -> (x - m) ** 2.0) v / float (v.Length - 1))
+
+    let r (a: float[]) (b: float[]) =
+        let ma, mb = mean a, mean b
+        Array.fold2 (fun acc x y -> acc + (x - ma) * (y - mb)) 0.0 a b / (float (a.Length - 1) * sd a * sd b)
+
+    // The standard deviation of 2000 draws is known to 1.6 %, a correlation to about 0.02.
+    for j in 0..4 do
+        let u = float stated.Parameters.[j].Uncertainty
+        near (0.06 * u) u (sd (column j))
+        near (0.15 * u) truth.[j] (mean (column j))
+
+    for j, k in [ 0, 2; 1, 4; 0, 3; 2, 3 ] do
+        near 0.06 (Uncertain.correlation stated.Parameters.[j] stated.Parameters.[k]) (r (column j) (column k))
+
+    near 0.1 1.0 (fits |> Array.averageBy (fun f -> f.ReducedChiSquared))
+
+// ======================================================================================
+// Fit.curve: failures
+// ======================================================================================
+
+let private decay () =
+    let t = Array.init 8 (fun i -> float i * 0.5)
+    let v = t |> Array.map (fun t -> 5.0 * exp (-t / 1.5) + 0.01 * sin (7.0 * t))
+    Uncertain.exactly (U.second.Of(t |> Array.map (fun t -> t * 1.0<s>))), Uncertain.exactly (U.metre.Of(v |> Array.map (fun v -> v * 1.0<m>)))
+
+let private decayModel (p: float[]) (t: float<s>) = p.[0] * exp (-float t / p.[1]) * 1.0<m>
+
+[<Fact>]
+let ``a curve that fails throws, naming why and which parameter`` () =
+    let t, v = decay ()
+    let e = Assert.Throws<FitFailedException>(fun () -> Fit.curve (fun p t -> sqrt (p.[0] - float t) * 1.0<m>) [| 2.0 |] t v |> ignore)
+
+    match e.Failure with
+    | FitFailure.NotFinite(5, _) -> Assert.Contains("point 6", e.Message)
+    | other -> failwithf "%A" other
+
+[<Fact>]
+let ``curveWith returns each failure`` () =
+    let t, v = decay ()
+    let run options model start = Fit.curveWith options model start t v
+
+    match run { CurveOptions.Default with Upper = [| 4.0; 10.0 |] } decayModel [| 3.0; 1.0 |] with
+    | Error(FitFailure.AtBound(0, 4.0)) -> ()
+    | other -> failwithf "%A" other
+
+    match run { CurveOptions.Default with MaxIterations = 1 } decayModel [| 1.0; 0.2 |] with
+    | Error(FitFailure.NoConvergence(1, _, _)) -> ()
+    | other -> failwithf "%A" other
+
+    match run CurveOptions.Default (fun p t -> p.[0] * p.[1] * exp (-float t / 1.5) * 1.0<m>) [| 1.0; 2.0 |] with
+    | Error(FitFailure.Singular _) -> ()
+    | other -> failwithf "%A" other
+
+    match run CurveOptions.Default decayModel [| 3.0; 1.0 |] with
+    | Ok fit ->
+        near 0.01 5.0 (float fit.Parameters.[0].Value)
+        near 0.01 1.5 (float fit.Parameters.[1].Value)
+    | other -> failwithf "%A" other
+
+[<Fact>]
+let ``bad input throws, as for a line`` () =
+    let t, v = decay ()
+    let mixed = Array.append [| Uncertain.standard "v0" U.metre 5.0<m> 0.1<m> |] (Array.tail v)
+    Assert.Throws<ArgumentException>(fun () -> Fit.curve decayModel [| 3.0; 1.0 |] t mixed |> ignore) |> ignore
+    Assert.Throws<ArgumentException>(fun () -> Fit.curve decayModel [||] t v |> ignore) |> ignore
+
+    let e = Assert.Throws<ArgumentException>(fun () -> Fit.curveWith { CurveOptions.Default with Lower = [| 0.0 |] } decayModel [| 3.0; 1.0 |] t v |> ignore)
+    Assert.Contains("CurveOptions.Lower has 1 values for a curve of 2 parameters", e.Message)
+
+    let e = Assert.Throws<ArgumentException>(fun () -> Fit.curveWith { CurveOptions.Default with Lower = [| 0.0; 2.0 |] } decayModel [| 3.0; 1.0 |] t v |> ignore)
+    Assert.Contains("parameter 2 starts at 1, outside its bounds", e.Message)
