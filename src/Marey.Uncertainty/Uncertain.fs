@@ -597,6 +597,22 @@ module Uncertain =
         let s2 = Array.sumBy (fun x -> (x - mean) * (x - mean)) xs / (n - 1.0)
         make label unit (Parts.tag mean) (Parts.tag (sqrt (s2 / n))) (n - 1.0) InputKind.TypeA Distribution.StudentT
 
+    /// **Counts**, the bins of a histogram or the channels of a spectrum: each its own input,
+    /// labelled "`label`, bin i" from one, with Poisson's standard uncertainty √N, and 1 for an
+    /// empty bin, which would otherwise weigh infinitely in a fit. Each is a statistical (type A)
+    /// evaluation with infinite degrees of freedom, drawn from a normal distribution by a Monte
+    /// Carlo check, which is Poisson's for tens of counts and more. Weighting a fit by √N, as
+    /// this does, pulls a weak peak's area low (Neyman's χ²); for a few counts a bin, wider bins
+    /// are the remedy. `Uncertain.counts "Counts" U.one spectrum`.
+    let counts (label: string) (unit: U<'u>) (n: seq<float<'u>>) : Uncertain<'u>[] =
+        n
+        |> Seq.mapi (fun i count ->
+            if not (float count >= 0.0) || Double.IsInfinity(float count) then
+                invalidArg "n" (sprintf "Marey: \"%s\", bin %d, is %g, and a count is a number zero or more." label (i + 1) (float count))
+
+            make (sprintf "%s, bin %d" label (i + 1)) unit count (Parts.tag (sqrt (max (float count) 1.0))) Double.PositiveInfinity InputKind.TypeA Distribution.Normal)
+        |> Array.ofSeq
+
     /// A value known to lie within ± `halfWidth` with no place in between more likely than
     /// another (GUM 4.3.7): the standard uncertainty is a/√3.
     let rectangular (label: string) (unit: U<'u>) (value: float<'u>) (halfWidth: float<'u>) : Uncertain<'u> =

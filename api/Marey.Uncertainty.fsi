@@ -212,6 +212,10 @@ namespace Marey
           label: string ->
             unit: U<'u> -> readings: float<'u> seq -> Uncertain<'u>
 
+        val counts:
+          label: string ->
+            unit: U<'u> -> n: float<'u> seq -> Uncertain<'u> array
+
         val rectangular:
           label: string ->
             unit: U<'u> ->
@@ -329,6 +333,25 @@ namespace Marey
 
 namespace Marey
 
+    [<RequireQualifiedAccess>]
+    type FitFailure =
+
+        | NoConvergence of
+          iterations: int * parameters: float array * chiSquared: float
+
+        | Singular of parameters: int array
+
+        | AtBound of parameter: int * bound: float
+
+        | NotFinite of point: int * parameters: float array
+
+    type FitFailedException =
+        inherit System.Exception
+
+        new: failure: FitFailure * message: string -> FitFailedException
+
+        member Failure: FitFailure
+
     type IFittedCurve<[<Measure>] 'ux,[<Measure>] 'uy> =
 
         abstract ValueAt: float<'ux> -> Uncertain<'uy>
@@ -390,6 +413,102 @@ namespace Marey
 
         member ReducedChiSquared: float
 
+    [<NoEquality; NoComparison>]
+    type CurveOptions =
+        {
+
+          Lower: float array
+
+          Upper: float array
+
+          Gradient: (float array -> float -> float array) option
+
+          Scale: float array
+
+          Names: string array
+
+          MaxIterations: int
+
+          Tolerance: float
+        }
+
+        static member Default: CurveOptions
+
+    [<NoEquality; NoComparison>]
+    type CurveFit<[<Measure>] 'ux,[<Measure>] 'uy> =
+        {
+          Parameters: Uncertain<1> array
+
+          Model: (float array -> float<'ux> -> float<'uy>)
+
+          Gradient: (float array -> float<'ux> -> float array)
+
+          Names: string array
+          XUnit: U<'ux>
+          YUnit: U<'uy>
+          Points: int
+
+          Dof: int
+
+          ChiSquared: float
+
+          Scatter: float<'uy>
+          FromScatter: bool
+          XRange: float<'ux> * float<'ux>
+
+          Iterations: int
+        }
+        interface IFittedCurve<'ux,'uy>
+
+        member At: x: float<'ux> -> Uncertain<'uy>
+
+        member Parameter: j: int * unit: U<'v> -> Uncertain<'v>
+
+        member ReducedChiSquared: float
+
+    [<NoEquality; NoComparison>]
+    type GaussianFit<[<Measure>] 'ux,[<Measure>] 'uy> =
+        {
+
+          Amplitude: Uncertain<'uy>
+          Centre: Uncertain<'ux>
+
+          Sigma: Uncertain<'ux>
+
+          Level: Uncertain<'uy> option
+          Slope: Uncertain<'uy/'ux> option
+
+          Reference: float<'ux>
+
+          Curve: CurveFit<'ux,'uy>
+        }
+        interface IFittedCurve<'ux,'uy>
+
+        member At: x: float<'ux> -> Uncertain<'uy>
+
+        member Area: Uncertain<'ux 'uy>
+
+        member Fwhm: Uncertain<'ux>
+
+    [<NoEquality; NoComparison>]
+    type ExponentialFit<[<Measure>] 'ux,[<Measure>] 'uy> =
+        {
+
+          Amplitude: Uncertain<'uy>
+
+          Tau: Uncertain<'ux>
+
+          Constant: Uncertain<'uy> option
+
+          Reference: float<'ux>
+          Curve: CurveFit<'ux,'uy>
+        }
+        interface IFittedCurve<'ux,'uy>
+
+        member At: x: float<'ux> -> Uncertain<'uy>
+
+        member HalfLife: Uncertain<'ux>
+
     [<RequireQualifiedAccess>]
     module Fit =
 
@@ -403,6 +522,32 @@ namespace Marey
         val linear:
           basis: (float<'ux> -> float) seq ->
             x: Uncertain<'ux> seq -> y: Uncertain<'uy> seq -> LinearFit<'ux,'uy>
+
+        val curveWith:
+          options: CurveOptions ->
+            model: (float array -> float<'ux> -> float<'uy>) ->
+            start: float array ->
+            x: Uncertain<'ux> seq ->
+            y: Uncertain<'uy> seq -> Result<CurveFit<'ux,'uy>,FitFailure>
+
+        val curve:
+          model: (float array -> float<'ux> -> float<'uy>) ->
+            start: float array ->
+            x: Uncertain<'ux> seq -> y: Uncertain<'uy> seq -> CurveFit<'ux,'uy>
+
+        val gaussian:
+          x: Uncertain<'ux> seq -> y: Uncertain<'uy> seq -> GaussianFit<'ux,'uy>
+
+        val gaussianOnLine:
+          x: Uncertain<'ux> seq -> y: Uncertain<'uy> seq -> GaussianFit<'ux,'uy>
+
+        val exponential:
+          x: Uncertain<'ux> seq ->
+            y: Uncertain<'uy> seq -> ExponentialFit<'ux,'uy>
+
+        val exponentialOnConstant:
+          x: Uncertain<'ux> seq ->
+            y: Uncertain<'uy> seq -> ExponentialFit<'ux,'uy>
 
 namespace Marey
 
@@ -603,6 +748,14 @@ namespace Marey.CSharp
           Correlation: a: Marey.Uncertain<1> * b: Marey.Uncertain<1> -> float
 
         static member
+          Counts: label: string *
+                  counts: System.Collections.Generic.IEnumerable<float> *
+                  [<System.Runtime.InteropServices.Optional;
+                    System.Runtime.InteropServices.DefaultParameterValue
+                    ((null :> obj))>] unit: Marey.IUnit ->
+                    Marey.Uncertain<1> array
+
+        static member
           Covariance: a: Marey.Uncertain<1> * b: Marey.Uncertain<1> -> float
 
         static member
@@ -623,6 +776,49 @@ namespace Marey.CSharp
         static member
           FitBand: fit: Marey.IFittedCurve<1,1> * band: Marey.ErrorBars ->
                      Marey.Figure
+
+        static member
+          FitCurve: model: System.Func<float array,float,float> *
+                    start: float array *
+                    x: System.Collections.Generic.IEnumerable<Marey.Uncertain<1>> *
+                    y: System.Collections.Generic.IEnumerable<Marey.Uncertain<1>> *
+                    [<System.Runtime.InteropServices.Optional;
+                      System.Runtime.InteropServices.DefaultParameterValue
+                      ((null :> obj))>] lower: float array *
+                    [<System.Runtime.InteropServices.Optional;
+                      System.Runtime.InteropServices.DefaultParameterValue
+                      ((null :> obj))>] upper: float array *
+                    [<System.Runtime.InteropServices.Optional;
+                      System.Runtime.InteropServices.DefaultParameterValue
+                      ((null :> obj))>] gradient: System.Func<float array,float,
+                                                              float array> *
+                    [<System.Runtime.InteropServices.Optional;
+                      System.Runtime.InteropServices.DefaultParameterValue
+                      ((null :> obj))>] names: string array *
+                    [<System.Runtime.InteropServices.Optional;
+                      System.Runtime.InteropServices.DefaultParameterValue
+                      ((1000 :> obj))>] maxIterations: int ->
+                      Marey.CurveFit<1,1>
+
+        static member
+          FitExponential: x: System.Collections.Generic.IEnumerable<Marey.Uncertain<1>> *
+                          y: System.Collections.Generic.IEnumerable<Marey.Uncertain<1>> ->
+                            Marey.ExponentialFit<1,1>
+
+        static member
+          FitExponentialOnConstant: x: System.Collections.Generic.IEnumerable<Marey.Uncertain<1>> *
+                                    y: System.Collections.Generic.IEnumerable<Marey.Uncertain<1>> ->
+                                      Marey.ExponentialFit<1,1>
+
+        static member
+          FitGaussian: x: System.Collections.Generic.IEnumerable<Marey.Uncertain<1>> *
+                       y: System.Collections.Generic.IEnumerable<Marey.Uncertain<1>> ->
+                         Marey.GaussianFit<1,1>
+
+        static member
+          FitGaussianOnLine: x: System.Collections.Generic.IEnumerable<Marey.Uncertain<1>> *
+                             y: System.Collections.Generic.IEnumerable<Marey.Uncertain<1>> ->
+                               Marey.GaussianFit<1,1>
 
         static member
           FitLine: x: System.Collections.Generic.IEnumerable<Marey.Uncertain<1>> *

@@ -74,6 +74,8 @@
     <Compile Include="../Shared/UncertaintyScenes.fs" Link="UncertaintyScenes.fs" />
     <Compile Include="UncertaintyTests.fs" />
     <Compile Include="UncertaintyFitTests.fs" />
+    <Compile Include="UncertaintyCurveTests.fs" />
+    <Compile Include="UncertaintyShapeTests.fs" />
     <Compile Include="UncertaintyMonteCarloTests.fs" />
     <Compile Include="FacetTests.fs" />
     <Compile Include="CompositionTests.fs" />
@@ -161,6 +163,7 @@
          the tests find it through the source tree when there is one and fall back to the build
          output when the assembly has been moved away from its checkout. -->
     <None Include="fonts\**" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="data\strd\*.dat" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
 </Project>

@@ -76,6 +76,30 @@ of them.
 - `Film.ofScene extent frames`: a film of an animation of nodes, with an empty shot and no figure.
 - `examples/draw-on.fsx`: a measured step response drawn on, its model over it and its residuals as
   bars below, staggered.
+- **Curves nonlinear in their parameters** (Axym-Labs/marey#73). `Fit.curve model start x y` fits
+  `y = f(p, x)` by Levenberg–Marquardt and returns a `CurveFit`, whose `Parameters` are uncertain
+  values carrying every point's inputs through the curve's linearisation at the minimum, as
+  `Fit.linear`'s coefficients do: weighted by the points' uncertainties, an uncertain x by its
+  effective variance, or from the scatter where no point has one. `fit.At x` and `Chart.fitBand`
+  carry the parameters' correlations; `fit.Parameter(j, unit)` states a parameter's unit.
+  `Fit.curveWith options` takes bounds, a gradient, names and a step limit (`CurveOptions`), and
+  returns `Error` with a `FitFailure` (no convergence, parameters the points cannot tell apart, a
+  parameter on a bound, a model not finite at the start); `Fit.curve` throws `FitFailedException`
+  naming it. Checked against NIST's 21 reference problems for nonlinear regression from both
+  starts: 39 of 42 runs agree to six digits or more in every parameter, standard deviation and
+  residual sum of squares, and the other three stop with a failure, never with wrong numbers.
+- **Peaks and decays.** `Fit.gaussian` and `Fit.gaussianOnLine` (a Gaussian on a straight
+  background) return a `GaussianFit` with its amplitude, centre, σ, background, `Area` and `Fwhm`;
+  `Fit.exponential` and `Fit.exponentialOnConstant` an `ExponentialFit` with its amplitude, τ,
+  constant and `HalfLife`. Each reads its start values off the points, and its fields are typed
+  views of one fit's correlated parameters.
+- `Uncertain.counts label unit n`: the bins of a histogram, each its own input with Poisson's √N and
+  1 for an empty bin, so a counted peak's budget names the bins it rests on.
+- The C# surface has `Uncertainty.FitCurve` (its options as optional arguments), `FitGaussian`,
+  `FitGaussianOnLine`, `FitExponential`, `FitExponentialOnConstant` and `Counts`.
+- `examples/gamma-calibration.fsx`: a γ spectrum's peaks, a quadratic energy calibration through
+  four of them, and a fifth line's energy with the budget of every channel counted; the guide's
+  chapter on uncertainty has the same analysis.
 
 ### Changed
 
