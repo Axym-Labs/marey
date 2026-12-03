@@ -39,5 +39,4 @@ block above it, so a page that stopped matching the library would fail the build
 
 16. [Measurement uncertainty](16-uncertainty.md): inputs as a lab names them, the budget, a weighted fit and its band, a Monte Carlo check; g from a pendulum
 
-Beside the guide: [Compatibility](../compatibility.md), [Not in 1.0](../not-in-1.0.md), and
-[Why Marey is like this](../why.md).
+Beside the guide: [Compatibility](../compatibility.md) and [Why Marey is like this](../why.md).
