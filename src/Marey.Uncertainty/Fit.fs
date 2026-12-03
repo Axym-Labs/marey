@@ -43,8 +43,9 @@ module internal LeastSquares =
     let private times (m: float[][]) (v: float[]) : float[] = Array.map (fun row -> dot row v) m
 
     /// The inverse of a symmetric positive definite matrix by Gauss–Jordan elimination with
-    /// partial pivoting, or `None` where it is singular to working precision.
-    let invert (m: float[][]) : float[][] option =
+    /// partial pivoting, or, where it is singular to working precision, the first column that
+    /// depends on the ones before it.
+    let inverseOrColumn (m: float[][]) : Result<float[][], int> =
         let p = m.Length
         let a = Array.init p (fun i -> Array.append (Array.copy m.[i]) (Array.init p (fun j -> if i = j then 1.0 else 0.0)))
         let size = m |> Array.map (Array.map abs >> Array.max) |> Array.max
@@ -79,7 +80,14 @@ module internal LeastSquares =
 
                 c <- c + 1
 
-        if regular then Some(Array.init p (fun i -> Array.sub a.[i] p p)) else None
+        if regular then Ok(Array.init p (fun i -> Array.sub a.[i] p p)) else Error c
+
+    /// The inverse of a symmetric positive definite matrix, or `None` where it is singular to
+    /// working precision.
+    let invert (m: float[][]) : float[][] option =
+        match inverseOrColumn m with
+        | Ok inverse -> Some inverse
+        | Error _ -> None
 
     /// Inputs and contributions gathered from many points into one value's, summed by input.
     let private gather (pairs: (Input * float) list) : struct (Input[] * float[]) =
@@ -297,6 +305,241 @@ module internal LeastSquares =
         let rowSlope i = slope xs.[i].Value xs.[i].Standard
         let fitted = Array.init n (fun i -> dot f.[i] a)
         propagate what yUnit xs ys a f rowSlope (fun i -> dot (rowSlope i) a) inverse w fromScatter fitted
+
+    /// Why a search for a nonlinear fit's minimum stopped short of one.
+    [<RequireQualifiedAccess>]
+    type Stop =
+        /// Steps were still being taken after the most allowed; the last parameters and χ².
+        | NoConvergence of iterations: int * parameters: float[] * chiSquared: float
+        /// JᵀWJ is singular at the minimum: the parameter, with those before it, cannot be told apart.
+        | Singular of parameters: int[]
+        /// The parameter ended at this bound.
+        | AtBound of parameter: int * bound: float
+        /// The model was not a finite number at this point, at the start.
+        | NotFinite of point: int * parameters: float[]
+
+    /// How a search runs: each parameter's bounds (−∞ and ∞ where it has none), the size it
+    /// differences over where it is zero, the most steps it takes, and the relative step below
+    /// which it has converged.
+    type Search =
+        { Lower: float[]
+          Upper: float[]
+          Scale: float[]
+          MaxIterations: int
+          Tolerance: float }
+
+    /// Where a search ended: the parameters, the model's gradient in them at each point (the
+    /// Jacobian's rows), (JᵀWJ)⁻¹ there, χ² and the steps taken.
+    type Minimum =
+        { Parameters: float[]
+          Jacobian: float[][]
+          Inverse: float[][]
+          ChiSquared: float
+          Iterations: int }
+
+    /// The search a fit runs unless told otherwise: no bounds, each parameter differenced over its
+    /// own size, a thousand steps at most, converged at a relative step of 10⁻¹⁰.
+    let search (count: int) : Search =
+        { Lower = Array.create count Double.NegativeInfinity
+          Upper = Array.create count Double.PositiveInfinity
+          Scale = Array.zeroCreate count
+          MaxIterations = 1000
+          Tolerance = 1e-10 }
+
+    let private finite (v: float) = not (Double.IsNaN v || Double.IsInfinity v)
+
+    /// The model's gradient in its parameters at `x`: `gradient` where there is one, else each
+    /// ∂f/∂pⱼ as a central difference over 10⁻⁶ of the parameter's size, one-sided where a bound
+    /// is nearer than that.
+    let gradientAt
+        (model: float[] -> float -> float)
+        (gradient: (float[] -> float -> float[]) option)
+        (search: Search)
+        (p: float[])
+        (x: float)
+        : float[] =
+        match gradient with
+        | Some g -> g p x
+        | None ->
+            Array.init p.Length (fun j ->
+                let size = if p.[j] <> 0.0 then max (abs p.[j]) search.Scale.[j] else search.Scale.[j]
+                let h = 1e-6 * (if size > 0.0 then size else 1.0)
+                let up = if p.[j] + h <= search.Upper.[j] then h else 0.0
+                let down = if p.[j] - h >= search.Lower.[j] then h else 0.0
+                let up, down = if up + down = 0.0 then h, h else up, down
+
+                let at (d: float) =
+                    let q = Array.copy p
+                    q.[j] <- p.[j] + d
+                    model q x
+
+                (at up - at (-down)) / (up + down))
+
+    /// **The minimum of χ² = Σ wᵢ (yᵢ − f(p, xᵢ))²** by Levenberg–Marquardt, from `p0`, at fixed
+    /// weights. Each step solves (JᵀWJ + λ diag JᵀWJ) δ = JᵀW r, taken in parameters scaled to make
+    /// that diagonal one, so parameters of very different sizes are treated alike; a step that
+    /// lowers χ² is taken and λ divided by ten, one that does not is refused and λ multiplied by
+    /// ten. A step is clipped to the bounds. The search has converged when a step moves no
+    /// parameter by more than `Tolerance` of itself, or when no step, however damped, lowers χ²,
+    /// which is a minimum to working precision.
+    let minimise
+        (model: float[] -> float -> float)
+        (gradient: (float[] -> float -> float[]) option)
+        (search: Search)
+        (xs: float[])
+        (ys: float[])
+        (w: float[])
+        (p0: float[])
+        : Result<Minimum, Stop> =
+        let n = xs.Length
+        let count = p0.Length
+
+        for k in 0 .. count - 1 do
+            if not (search.Lower.[k] <= p0.[k] && p0.[k] <= search.Upper.[k]) then
+                invalidArg
+                    "start"
+                    (sprintf "Marey: parameter %d starts at %g, outside its bounds [%g, %g]." (k + 1) p0.[k] search.Lower.[k] search.Upper.[k])
+
+        let residuals (p: float[]) : Result<float[], int> =
+            let r = Array.zeroCreate n
+            let mutable bad = -1
+
+            for i in 0 .. n - 1 do
+                let v = model p xs.[i]
+
+                if finite v then r.[i] <- ys.[i] - v
+                elif bad < 0 then bad <- i
+
+            if bad < 0 then Ok r else Error bad
+
+        let chiSquared (r: float[]) =
+            let mutable s = 0.0
+
+            for i in 0 .. n - 1 do
+                s <- s + w.[i] * r.[i] * r.[i]
+
+            s
+
+        // JᵀWJ and JᵀW r at p.
+        let normal (p: float[]) (r: float[]) =
+            let j = Array.init n (fun i -> gradientAt model gradient search p xs.[i])
+            let a = Array.init count (fun _ -> Array.zeroCreate<float> count)
+            let g = Array.zeroCreate<float> count
+
+            for i in 0 .. n - 1 do
+                let row = j.[i]
+
+                for k in 0 .. count - 1 do
+                    g.[k] <- g.[k] + w.[i] * row.[k] * r.[i]
+
+                    for l in 0 .. count - 1 do
+                        a.[k].[l] <- a.[k].[l] + w.[i] * row.[k] * row.[l]
+
+            j, a, g
+
+        // The diagonal that scales the parameters. A parameter that moves nothing here has a
+        // zero column; during the search it is left where it is (its scale one, its gradient
+        // zero), and at the end it is reported as one the points cannot determine.
+        let scaled (a: float[][]) (lambda: float) : float[] * float[][] =
+            let d = Array.init count (fun k -> if a.[k].[k] > 0.0 then sqrt a.[k].[k] else 1.0)
+            let m = Array.init count (fun k -> Array.init count (fun l -> a.[k].[l] / (d.[k] * d.[l]) + (if k = l then lambda else 0.0)))
+            d, m
+
+        let clip (p: float[]) = Array.init count (fun k -> min search.Upper.[k] (max search.Lower.[k] p.[k]))
+
+        match residuals p0 with
+        | Error i -> Error(Stop.NotFinite(i, Array.copy p0))
+        | Ok r0 ->
+            let mutable p = Array.copy p0
+            let mutable r = r0
+            let mutable chi2 = chiSquared r0
+            let j0, a0, g0 = normal p r
+            let mutable jac = j0
+            let mutable a = a0
+            let mutable g = g0
+            // λ is updated by the gain ratio ρ, χ²'s fall over the fall the linearisation
+            // predicted (Nielsen 1999; Madsen, Nielsen and Tingleff 2004, 3.2): a step that
+            // falls as predicted shrinks λ by up to three, one that rises grows it, faster each
+            // time in a row.
+            let mutable lambda = 1e-3
+            let mutable nu = 2.0
+            let mutable iterations = 0
+            let mutable outcome: Result<unit, Stop> option = None
+
+            let refuse () =
+                lambda <- lambda * nu
+                nu <- 2.0 * nu
+                if lambda > 1e16 then outcome <- Some(Ok())
+
+            while outcome.IsNone do
+                let d, m = scaled a lambda
+
+                match inverseOrColumn m with
+                // Damped, the matrix is singular only where two parameters' columns cannot be
+                // separated at working precision; more damping separates them.
+                | Error _ -> refuse ()
+                | Ok inverse ->
+                    let gs = Array.init count (fun k -> g.[k] / d.[k])
+                    let step = Array.init count (fun k -> dot inverse.[k] gs / d.[k])
+                    let trial = clip (Array.map2 (+) p step)
+                    let taken = Array.map2 (-) trial p
+                    // The fall the linearisation predicts for the step taken: δᵀg + λ δᵀ D δ.
+                    let predicted = Array.init count (fun k -> taken.[k] * (g.[k] + lambda * d.[k] * d.[k] * taken.[k])) |> Array.sum
+
+                    let lower =
+                        match residuals trial with
+                        | Ok rt ->
+                            let ct = chiSquared rt
+                            if ct < chi2 && predicted > 0.0 then Some(rt, ct) else None
+                        | Error _ -> None
+
+                    match lower with
+                    | Some(rt, ct) ->
+                        let rho = (chi2 - ct) / predicted
+                        let moved = Array.init count (fun k -> abs taken.[k] / max (abs trial.[k]) 1e-300) |> Array.max
+                        p <- trial
+                        r <- rt
+                        chi2 <- ct
+                        let nj, na, ng = normal p r
+                        jac <- nj
+                        a <- na
+                        g <- ng
+                        lambda <- max (lambda * max (1.0 / 3.0) (1.0 - (2.0 * rho - 1.0) ** 3.0)) 1e-15
+                        nu <- 2.0
+                        iterations <- iterations + 1
+
+                        if moved <= search.Tolerance then outcome <- Some(Ok())
+                        elif iterations >= search.MaxIterations then
+                            outcome <- Some(Error(Stop.NoConvergence(iterations, Array.copy p, chi2)))
+                    | None -> refuse ()
+
+            match outcome with
+            | Some(Error stop) -> Error stop
+            | _ ->
+                let atBound =
+                    [| 0 .. count - 1 |]
+                    |> Array.tryPick (fun k ->
+                        if p.[k] = search.Lower.[k] then Some(k, search.Lower.[k])
+                        elif p.[k] = search.Upper.[k] then Some(k, search.Upper.[k])
+                        else None)
+
+                match atBound with
+                | Some(k, bound) -> Error(Stop.AtBound(k, bound))
+                | None ->
+                    match Array.tryFindIndex (fun k -> not (a.[k].[k] > 0.0)) [| 0 .. count - 1 |] with
+                    | Some k -> Error(Stop.Singular [| k |])
+                    | None ->
+                        let d, m = scaled a 0.0
+
+                        match inverseOrColumn m with
+                        | Error k -> Error(Stop.Singular [| 0 .. k |])
+                        | Ok inverse ->
+                            Ok
+                                { Parameters = p
+                                  Jacobian = jac
+                                  Inverse = Array.init count (fun k -> Array.init count (fun l -> inverse.[k].[l] / (d.[k] * d.[l])))
+                                  ChiSquared = chi2
+                                  Iterations = iterations }
 
     let range (xs: Coordinate[]) : float * float =
         let values = xs |> Array.map (fun x -> x.Value)
