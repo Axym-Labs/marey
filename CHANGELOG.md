@@ -92,6 +92,18 @@ of them.
   a `match`, is unaffected. `PathSeg` and `TexSeg` are closed. The statement above and
   `docs/compatibility.md` say the same.
 
+### Fixed
+
+- **A unit whose symbol already carries a prefix is not prefixed again.** An axis over
+  `U.scaled "keV" 1e3 U.electronvolt` from 511 to 1332 keV was titled `E [kkeV]` over ticks 0.6 …
+  1.2; it is titled `E [MeV]`, as an electronvolt axis over the same energies is, and
+  `Chart.withYPrefix Prefix.none` keeps `keV` over 600 … 1200. The same held for `U.parse "kPa"`
+  (`kkPa`) and `U.scaled "km" 1e3 U.metre` (`kkm`), and for a quantity written with
+  `UnitDisplay.quantity`. A prefix is believed only when the witness's scale is that prefix on the
+  unit under it. A symbol that only looks prefixed, or one with a prefix that is not a step of a
+  thousand (`cm`), keeps its numbers in the unit as declared. Under `Siunitx` such a unit is now
+  spelled as its parts, `\kilo\electronvolt` rather than `\text{keV}`.
+
 ## [1.1.0] — 2026-12-02
 
 ### Added

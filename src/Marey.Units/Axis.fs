@@ -39,6 +39,10 @@ type AxisSpec =
       /// unit without the quantity name.
       UnitTextTex: string option
       /// The prefix the data range selected. `Prefix.none` when no rescaling happened.
+      ///
+      /// It is what the data's numbers were divided by, in the unit they are in. For a unit whose
+      /// symbol already carries a prefix that is not the prefix in the title: `kilo` on numbers
+      /// in `keV` is written `MeV`.
       Prefix: Prefix
       /// The power of ten the tick numbers are written over, beside the unit in the title: 9 for
       /// `y [10⁹]`, whose tick `2` is 2×10⁹. 0 when there is none.
