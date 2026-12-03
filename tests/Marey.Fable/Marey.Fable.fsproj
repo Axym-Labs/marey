@@ -13,6 +13,7 @@
     <Compile Include="../Shared/GoldenScenes.fs" Link="GoldenScenes.fs" />
     <!-- M5.5 phase 11, gate 10: the simulations both runtimes print. -->
     <Compile Include="../Shared/SimRuns.fs" Link="SimRuns.fs" />
+    <Compile Include="../Shared/TrimRuns.fs" Link="TrimRuns.fs" />
     <Compile Include="CanvasLog.fs" />
     <Compile Include="FontsGate.fs" />
     <Compile Include="WireGate.fs" />

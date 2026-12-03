@@ -34,6 +34,7 @@
     <Compile Include="NumProperties.fs" />
     <Compile Include="SceneProperties.fs" />
     <Compile Include="AnimProperties.fs" />
+    <Compile Include="../Shared/TrimRuns.fs" Link="TrimRuns.fs" />
     <Compile Include="MorphProperties.fs" />
     <Compile Include="RegressionTests.fs" />
     <!-- Before TexToolchain.fs: the external-tool registry every shelling gate reads. -->
@@ -47,6 +48,7 @@
     <Compile Include="TikzInkTests.fs" />
     <Compile Include="../Shared/GoldenScenes.fs" Link="GoldenScenes.fs" />
     <Compile Include="Golden.fs" />
+    <Compile Include="TrimTests.fs" />
     <Compile Include="GoldenTests.fs" />
     <Compile Include="TikzGoldenTests.fs" />
     <Compile Include="SkiaTests.fs" />
