@@ -75,6 +75,8 @@ open System.Xml.Linq
 /// font size, all of which arrive at placement time in `Typeset.fs`. Keeping the outline in the
 /// units TeX produced it in means the reading half can be gated against numbers a person can
 /// check against a `.svg` file by eye.
+///
+/// **A closed union**: no 1.x release adds a case, so a `match` over it may name all four.
 [<RequireQualifiedAccess>]
 type TexSeg =
     | MoveTo of Vec2<pt>

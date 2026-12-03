@@ -7,20 +7,14 @@ defects and changes no public signature. A minor release adds, and removes, rena
 nothing a 1.x release published. Anything else waits for a major release, with five exceptions,
 which a minor release may make:
 
-- **A new field in a public record.** `Figure`, `Panel`, `Layer`, `AxisConfig`, `Theme`,
-  `PanelView`, `Shot`, `GeomStyle` and `Channel` are built from a published value with `with`
-  (`{ Theme.modern with … }`, `{ Chart.axis "t" with … }`), or only read. Code written that way
-  keeps compiling when a field is added. A record expression that names every field does not, and
-  is not covered. `PlotSpec`, `Handle`, `PanelLayout`, `LiveZoom`, `Story` and `Step` have no
-  fields a user can name.
-- **A new case of an open union.** These gain cases as the library grows: `Geom` and `FieldMark`,
-  for marks; `ChannelMap`, for ways a channel maps data to appearance; `ScaleKind`, for kinds of
-  scale; `TickSpec`, `MinorSpec` and `TickFormat`, for ways to place and write ticks;
-  `LegendPlacement`, for places to put a legend; `ZoomAxis`, for ways to zoom; and the scene's
-  `Node`, `MarkerShape` and `Paint`, for kinds of drawing, marker and fill. A union a later release
-  adds is open when its doc comment says so. A `match` over an open union keeps a wildcard case; a
-  `match` that names every case is not covered. A new case in any other public union waits for a
-  major release.
+- **A new field in a public record.** Records are built from a published value with `with`
+  (`{ Theme.modern with … }`, `{ Chart.axis "t" with … }`, `{ Morph.defaults with … }`), made by
+  the library's functions, or only read. Code written that way keeps compiling when a field is
+  added. A record expression that names every field does not, and is not covered.
+- **A new case of a public union**, unless its doc comment calls the union closed. `PathSeg` and
+  `TexSeg`, the four segments that every backend and every reader of a path handles, are closed.
+  A `match` over any other union keeps a wildcard case; a `match` that names every case is not
+  covered.
 - **A new member of an interface only Marey implements.** `IScaleErased`, `PackedSeries` and
   `PackedScale` are made by the library and handed to code that reads them. An implementation of
   one outside Marey is not covered.
