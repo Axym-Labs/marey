@@ -462,6 +462,49 @@ namespace Marey
 
         member ReducedChiSquared: float
 
+    [<NoEquality; NoComparison>]
+    type GaussianFit<[<Measure>] 'ux,[<Measure>] 'uy> =
+        {
+
+          Amplitude: Uncertain<'uy>
+          Centre: Uncertain<'ux>
+
+          Sigma: Uncertain<'ux>
+
+          Level: Uncertain<'uy> option
+          Slope: Uncertain<'uy/'ux> option
+
+          Reference: float<'ux>
+
+          Curve: CurveFit<'ux,'uy>
+        }
+        interface IFittedCurve<'ux,'uy>
+
+        member At: x: float<'ux> -> Uncertain<'uy>
+
+        member Area: Uncertain<'ux 'uy>
+
+        member Fwhm: Uncertain<'ux>
+
+    [<NoEquality; NoComparison>]
+    type ExponentialFit<[<Measure>] 'ux,[<Measure>] 'uy> =
+        {
+
+          Amplitude: Uncertain<'uy>
+
+          Tau: Uncertain<'ux>
+
+          Constant: Uncertain<'uy> option
+
+          Reference: float<'ux>
+          Curve: CurveFit<'ux,'uy>
+        }
+        interface IFittedCurve<'ux,'uy>
+
+        member At: x: float<'ux> -> Uncertain<'uy>
+
+        member HalfLife: Uncertain<'ux>
+
     [<RequireQualifiedAccess>]
     module Fit =
 
@@ -487,6 +530,20 @@ namespace Marey
           model: (float array -> float<'ux> -> float<'uy>) ->
             start: float array ->
             x: Uncertain<'ux> seq -> y: Uncertain<'uy> seq -> CurveFit<'ux,'uy>
+
+        val gaussian:
+          x: Uncertain<'ux> seq -> y: Uncertain<'uy> seq -> GaussianFit<'ux,'uy>
+
+        val gaussianOnLine:
+          x: Uncertain<'ux> seq -> y: Uncertain<'uy> seq -> GaussianFit<'ux,'uy>
+
+        val exponential:
+          x: Uncertain<'ux> seq ->
+            y: Uncertain<'uy> seq -> ExponentialFit<'ux,'uy>
+
+        val exponentialOnConstant:
+          x: Uncertain<'ux> seq ->
+            y: Uncertain<'uy> seq -> ExponentialFit<'ux,'uy>
 
 namespace Marey
 

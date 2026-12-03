@@ -784,6 +784,66 @@ type CurveFit<[<Measure>] 'ux, [<Measure>] 'uy> =
         member f.XWitness = f.XUnit
         member f.YWitness = f.YUnit
 
+/// **A Gaussian peak fitted to uncertain points**, `A · exp(−½ ((x − Centre)/σ)²)`, on a straight
+/// background `Level + Slope · (x − Reference)` for `Fit.gaussianOnLine`. The fields are typed
+/// views of `Curve`'s parameters, so they carry the fit's correlations: `Area` and `Fwhm` are made
+/// from them by the uncertain arithmetic.
+[<NoEquality; NoComparison>]
+type GaussianFit<[<Measure>] 'ux, [<Measure>] 'uy> =
+    { /// The peak's height above the background.
+      Amplitude: Uncertain<'uy>
+      Centre: Uncertain<'ux>
+      /// The standard deviation, positive.
+      Sigma: Uncertain<'ux>
+      /// The background's value at `Reference`; `None` for `Fit.gaussian`.
+      Level: Uncertain<'uy> option
+      Slope: Uncertain<'uy / 'ux> option
+      /// Where the background's level is read: the mean of the x values fitted.
+      Reference: float<'ux>
+      /// The fit itself: χ², the degrees of freedom, the parameters in the order above.
+      Curve: CurveFit<'ux, 'uy> }
+
+    /// The area under the peak above the background, A σ √(2π): the counts in a γ line, the
+    /// integral of a resonance.
+    member f.Area: Uncertain<'uy * 'ux> = f.Amplitude * f.Sigma * sqrt (2.0 * Math.PI)
+
+    /// The full width at half maximum, 2 √(2 ln 2) σ.
+    member f.Fwhm: Uncertain<'ux> = f.Sigma * (2.0 * sqrt (2.0 * log 2.0))
+
+    /// The peak and its background at `x`, with its uncertainty.
+    member f.At(x: float<'ux>) : Uncertain<'uy> = f.Curve.At x
+
+    interface IFittedCurve<'ux, 'uy> with
+        member f.ValueAt x = f.Curve.At x
+        member f.Span = f.Curve.XRange
+        member f.XWitness = f.Curve.XUnit
+        member f.YWitness = f.Curve.YUnit
+
+/// **An exponential fitted to uncertain points**, `A · exp(−(x − Reference)/τ)`, onto a constant
+/// `C` for `Fit.exponentialOnConstant`. A negative τ is a growth.
+[<NoEquality; NoComparison>]
+type ExponentialFit<[<Measure>] 'ux, [<Measure>] 'uy> =
+    { /// The exponential's value at `Reference`, above the constant.
+      Amplitude: Uncertain<'uy>
+      /// The time constant, in x's unit.
+      Tau: Uncertain<'ux>
+      /// The constant the exponential settles on; `None` for `Fit.exponential`.
+      Constant: Uncertain<'uy> option
+      /// Where the amplitude is read: the smallest x fitted.
+      Reference: float<'ux>
+      Curve: CurveFit<'ux, 'uy> }
+
+    /// τ ln 2, the x over which the exponential halves.
+    member f.HalfLife: Uncertain<'ux> = f.Tau * log 2.0
+
+    member f.At(x: float<'ux>) : Uncertain<'uy> = f.Curve.At x
+
+    interface IFittedCurve<'ux, 'uy> with
+        member f.ValueAt x = f.Curve.At x
+        member f.Span = f.Curve.XRange
+        member f.XWitness = f.Curve.XUnit
+        member f.YWitness = f.Curve.YUnit
+
 /// Least-squares fits to uncertain points, weighted by their uncertainties, whose coefficients
 /// are uncertain values.
 [<RequireQualifiedAccess>]
@@ -1005,3 +1065,195 @@ module Fit =
         match curveWith CurveOptions.Default model start x y with
         | Ok fit -> fit
         | Error failure -> raise (FitFailedException(failure, explain (Array.init start.Length (sprintf "p[%d]")) failure))
+
+    /// Start values read off the data, for the shapes that guess their own: numbers in the axes'
+    /// units, the points sorted by x.
+    module private Guess =
+
+        let mean (v: float[]) = Array.sum v / float v.Length
+
+        /// The points in order of x.
+        let sorted (xv: float[]) (yv: float[]) =
+            let order = Array.init xv.Length id |> Array.sortBy (fun i -> xv.[i])
+            Array.map (fun i -> xv.[i]) order, Array.map (fun i -> yv.[i]) order
+
+        /// The straight line through the means of the first and the last tenth of the points, as
+        /// its level at `reference` and its slope.
+        let ends (x: float[]) (y: float[]) (reference: float) =
+            let n = x.Length
+            let k = max 1 (n / 10)
+            let x1, y1 = mean x.[.. k - 1], mean y.[.. k - 1]
+            let x2, y2 = mean x.[n - k ..], mean y.[n - k ..]
+            let slope = if x2 <> x1 then (y2 - y1) / (x2 - x1) else 0.0
+            y1 + slope * (reference - x1), slope
+
+        /// A peak in `r` (the points less any background): its height at the point furthest
+        /// from zero, its centre the mean of the run of points around it above half that height,
+        /// weighted by their heights, and its σ that run's width over 2 √(2 ln 2), or the spacing
+        /// of the points where the run is one point wide.
+        let peak (x: float[]) (r: float[]) =
+            let n = x.Length
+            let top = Array.init n id |> Array.maxBy (fun i -> abs r.[i])
+            let height = r.[top]
+            let inside i = r.[i] * float (sign height) >= abs height / 2.0
+            let mutable lo = top
+            let mutable hi = top
+
+            while lo > 0 && inside (lo - 1) do
+                lo <- lo - 1
+
+            while hi < n - 1 && inside (hi + 1) do
+                hi <- hi + 1
+
+            let run = [| lo..hi |]
+            let weight = run |> Array.sumBy (fun i -> r.[i])
+            let centre = if weight <> 0.0 then (run |> Array.sumBy (fun i -> r.[i] * x.[i])) / weight else x.[top]
+            let spacing = if n > 1 then (x.[n - 1] - x.[0]) / float (n - 1) else 1.0
+            let width = max (x.[hi] - x.[lo]) spacing
+            height, centre, width / (2.0 * sqrt (2.0 * log 2.0))
+
+        /// An exponential onto `constant` from the straight line through ln |y − constant|
+        /// against x − reference, weighted by (y − constant)² as a logarithm's points are, over
+        /// the points on the same side of the constant as the first and more than a twentieth
+        /// of its distance from it.
+        let exponential (x: float[]) (y: float[]) (constant: float) (reference: float) =
+            let n = x.Length
+            let start = y.[0] - constant
+            let side = if start < 0.0 then -1.0 else 1.0
+            let span = x.[n - 1] - x.[0]
+
+            let used =
+                Array.init n id
+                |> Array.filter (fun i -> side * (y.[i] - constant) > 0.05 * abs start)
+
+            if used.Length < 2 || span = 0.0 then
+                start, (if span > 0.0 then span / 3.0 else 1.0)
+            else
+                let w = used |> Array.map (fun i -> (y.[i] - constant) ** 2.0)
+                let u = used |> Array.map (fun i -> x.[i] - reference)
+                let v = used |> Array.map (fun i -> log (side * (y.[i] - constant)))
+                let sw = Array.sum w
+                let su = Array.fold2 (fun s w u -> s + w * u) 0.0 w u / sw
+                let sv = Array.fold2 (fun s w v -> s + w * v) 0.0 w v / sw
+                let suu = Array.fold2 (fun s w u -> s + w * (u - su) ** 2.0) 0.0 w u
+
+                let suv =
+                    Array.init used.Length (fun k -> w.[k] * (u.[k] - su) * (v.[k] - sv)) |> Array.sum
+
+                let slope = if suu > 0.0 then suv / suu else 0.0
+
+                if slope = 0.0 || Double.IsNaN slope then
+                    start, span / 3.0
+                else
+                    side * exp (sv - slope * su), -1.0 / slope
+
+    /// A shape fitted by `curveWith` from its guess, thrown with its parameters' names if it fails.
+    let private shape
+        (names: string[])
+        (lower: float[])
+        (model: float[] -> float<'ux> -> float<'uy>)
+        (start: float[])
+        (x: Uncertain<'ux>[])
+        (y: Uncertain<'uy>[])
+        : CurveFit<'ux, 'uy> =
+        match curveWith { CurveOptions.Default with Names = names; Lower = lower } model start x y with
+        | Ok fit -> fit
+        | Error failure -> raise (FitFailedException(failure, explain names failure))
+
+    /// The points as numbers, checked, sorted by x, with the units they were read in.
+    let private numbers (what: string) (count: int) (x: Uncertain<'ux>[]) (y: Uncertain<'uy>[]) =
+        let xUnit, xs = LeastSquares.coordinates x
+        let yUnit, ys = LeastSquares.coordinates y
+        LeastSquares.check what count xs ys
+        let xv, yv = Guess.sorted (xs |> Array.map (fun c -> c.Value)) (ys |> Array.map (fun c -> c.Value))
+        xUnit, yUnit, xv, yv
+
+    let private gaussianModel (p: float[]) (x: float) = p.[0] * exp (-0.5 * ((x - p.[1]) / p.[2]) ** 2.0)
+
+    /// **A Gaussian peak**, `A · exp(−½ ((x − centre)/σ)²)`, fitted from start values read off the
+    /// points, weighted as `curveWith` weighs them; σ is held positive. For a peak on a
+    /// background, `gaussianOnLine`. A fit that fails throws `FitFailedException`.
+    let gaussian (x: seq<Uncertain<'ux>>) (y: seq<Uncertain<'uy>>) : GaussianFit<'ux, 'uy> =
+        let x, y = Array.ofSeq x, Array.ofSeq y
+        let xUnit, yUnit, xv, yv = numbers "a Gaussian" 3 x y
+        let a, c, s = Guess.peak xv yv
+        let model (p: float[]) (x: float<'ux>) : float<'uy> = Parts.tag (gaussianModel p (float x))
+        let fit = shape [| "amplitude"; "centre"; "σ" |] [| Double.NegativeInfinity; Double.NegativeInfinity; 0.0 |] model [| a; c; s |] x y
+
+        { Amplitude = fit.Parameter(0, yUnit)
+          Centre = fit.Parameter(1, xUnit)
+          Sigma = fit.Parameter(2, xUnit)
+          Level = None
+          Slope = None
+          Reference = Parts.tag (Guess.mean xv)
+          Curve = fit }
+
+    /// **A Gaussian peak on a straight background**, `A · exp(−½ ((x − centre)/σ)²) + level +
+    /// slope · (x − x̄)`, the background read about the mean x so that its level and the peak's
+    /// centre do not correlate through the origin. The start values are read off the points: the
+    /// background from the window's first and last tenths, the peak from what stands above it. A
+    /// window around one peak, wide enough to show the background either side, fits best. In a
+    /// window with no peak the fit settles on the largest fluctuation, which over many channels is
+    /// often past 3 σ: judge a peak searched for with that in mind (the look-elsewhere effect). A
+    /// fit that fails throws `FitFailedException`.
+    let gaussianOnLine (x: seq<Uncertain<'ux>>) (y: seq<Uncertain<'uy>>) : GaussianFit<'ux, 'uy> =
+        let x, y = Array.ofSeq x, Array.ofSeq y
+        let xUnit, yUnit, xv, yv = numbers "a Gaussian on a line" 5 x y
+        let reference = Guess.mean xv
+        let level, slope = Guess.ends xv yv reference
+        let a, c, s = Guess.peak xv (Array.map2 (fun x y -> y - level - slope * (x - reference)) xv yv)
+
+        let model (p: float[]) (x: float<'ux>) : float<'uy> =
+            Parts.tag (gaussianModel p (float x) + p.[3] + p.[4] * (float x - reference))
+
+        let free = Double.NegativeInfinity
+
+        let fit =
+            shape [| "amplitude"; "centre"; "σ"; "level"; "slope" |] [| free; free; 0.0; free; free |] model [| a; c; s; level; slope |] x y
+
+        { Amplitude = fit.Parameter(0, yUnit)
+          Centre = fit.Parameter(1, xUnit)
+          Sigma = fit.Parameter(2, xUnit)
+          Level = Some(fit.Parameter(3, yUnit))
+          Slope = Some(fit.Parameter(4, U.div yUnit xUnit))
+          Reference = Parts.tag reference
+          Curve = fit }
+
+    /// **An exponential**, `A · exp(−(x − x₀)/τ)`, with x₀ the smallest x, fitted from start values
+    /// read off the points (the straight line through ln y). A negative τ is a growth. For a decay
+    /// onto a background, `exponentialOnConstant`. A fit that fails throws `FitFailedException`.
+    let exponential (x: seq<Uncertain<'ux>>) (y: seq<Uncertain<'uy>>) : ExponentialFit<'ux, 'uy> =
+        let x, y = Array.ofSeq x, Array.ofSeq y
+        let xUnit, yUnit, xv, yv = numbers "an exponential" 2 x y
+        let reference = xv.[0]
+        let a, tau = Guess.exponential xv yv 0.0 reference
+        let model (p: float[]) (x: float<'ux>) : float<'uy> = Parts.tag (p.[0] * exp (-(float x - reference) / p.[1]))
+        let fit = shape [| "amplitude"; "τ" |] [||] model [| a; tau |] x y
+
+        { Amplitude = fit.Parameter(0, yUnit)
+          Tau = fit.Parameter(1, xUnit)
+          Constant = None
+          Reference = Parts.tag reference
+          Curve = fit }
+
+    /// **An exponential onto a constant**, `A · exp(−(x − x₀)/τ) + C`, with x₀ the smallest x:
+    /// a decay over a background, a capacitor charging. The constant's start value is the mean
+    /// of the last tenth of the points, so the points should reach well into the tail. A fit that
+    /// fails throws `FitFailedException`.
+    let exponentialOnConstant (x: seq<Uncertain<'ux>>) (y: seq<Uncertain<'uy>>) : ExponentialFit<'ux, 'uy> =
+        let x, y = Array.ofSeq x, Array.ofSeq y
+        let xUnit, yUnit, xv, yv = numbers "an exponential onto a constant" 3 x y
+        let reference = xv.[0]
+        let constant = Guess.mean yv.[yv.Length - max 1 (yv.Length / 10) ..]
+        let a, tau = Guess.exponential xv yv constant reference
+
+        let model (p: float[]) (x: float<'ux>) : float<'uy> =
+            Parts.tag (p.[0] * exp (-(float x - reference) / p.[1]) + p.[2])
+
+        let fit = shape [| "amplitude"; "τ"; "constant" |] [||] model [| a; tau; constant |] x y
+
+        { Amplitude = fit.Parameter(0, yUnit)
+          Tau = fit.Parameter(1, xUnit)
+          Constant = Some(fit.Parameter(2, yUnit))
+          Reference = Parts.tag reference
+          Curve = fit }
