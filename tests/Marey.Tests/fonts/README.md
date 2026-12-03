@@ -6,14 +6,14 @@ Upstream: <https://github.com/liberationfonts/liberation-fonts>.
 
 ## Why a binary is in the source tree
 
-D62. A PNG whose glyph widths come from whatever face happens to be installed is reproducible on
+A PNG whose glyph widths come from whatever face happens to be installed is reproducible on
 one machine and nowhere else — and this repository's CI runs on `ubuntu-latest` while its author's
 does not. `SkiaTextMeasurer` therefore takes an optional font *file*, and the test suite states
-one, so that every number the M2.5 gates assert is a number any checkout can reproduce.
+one, so that every number the Skia tests assert is a number any checkout can reproduce.
 
 The library does **not** ship a face. `SkiaOptions.FontFile = None` resolves the theme's family
 stack against the machine and reports what it found; bundling a face for every consumer would
-cost package size and a licence to audit, and §5 of the M2.5 plan already accepts that a user's
+cost package size and a licence to audit, and the library accepts instead that a user's
 PNG is reproducible on their machine rather than on everyone's. This directory is the test
 suite's answer to that, not the library's.
 
@@ -26,7 +26,7 @@ is the advance-width table `ApproxTextMeasurer` is built from. Measured on 2026-
 |----------|---------------------------|-----------------|-------------------------|
 | `AVATAR` | 48.0117                   | 48.0117         | 44.5078                 |
 
-The two faces agree to the last digit, so gate 2's comparison isolates exactly one variable.
+The two faces agree to the last digit, so the shaping test's comparison isolates exactly one variable.
 `ApproxTextMeasurer` computes 48.012 for the same string, which means the approximation is *exact*
 against the unshaped face and the entire 7.3% difference is kerning — the thing HarfBuzz was added
 to see. A face with its own metrics (DejaVu Sans, say) would have conflated kerning with a
@@ -43,13 +43,13 @@ CJK JP Regular (Adobe, © 2014–2021), under the SIL Open Font License 1.1
 redistribution of a modified face; this one is renamed to **Marey Test CJK** because it is a
 subset rather than Noto, and because a distinct family name is load-bearing in the tests.
 
-D78's gate 14 has two halves. "An uncovered codepoint reports `.notdef` rather than measuring
+The font-fallback test has two halves. "An uncovered codepoint reports `.notdef` rather than measuring
 silently" needs one face and Liberation Sans is it. "A covered CJK title names the face that
 covered it" needs a face that *has* a CJK codepoint, and neither way of getting one from the
 machine is a gate:
 
 - **Resolve against what is installed.** `ubuntu-latest` has no CJK face, so the assertion would
-  pass on the author's laptop and skip in CI — the vacuous gate the M3 plan warns about by name.
+  pass on the author's laptop and skip in CI, which is a vacuous gate.
 - **Add `fonts-noto-cjk` to the apt list.** 60 MB of download, on both workflows, for a face whose
   metrics are then whatever apt shipped that month. The numbers in `SkiaTests.fs` would not be
   reproducible from a checkout, which is the whole reason this directory exists.

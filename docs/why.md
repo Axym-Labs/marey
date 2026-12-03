@@ -227,8 +227,14 @@ README and the examples.)*
   at run time is checked at run time. No parser can move that check to the compiler.
 - **3D is needed.** Nothing is projected. A figure can be animated, rendered frame by frame and
   encoded to video. In a notebook, a window or a browser page it can carry controls, zoom and a
-  readout, but no datum can be picked yet. [Not in 1.0](not-in-1.0.md) is the current list of what
-  does not exist.
+  readout, but no datum can be picked yet.
+- **It needs something Marey does not do yet.** A twin x axis; equal aspect on log axes; a legend
+  marker for one side of a twin axis with several series; an inset with its own legend or colorbar;
+  TeX in annotations; a raster in a live figure's bytes on the wire; stiff solvers. Mathematics is
+  typeset by `latex` and `dvisvgm`, and without them a formula's plain text is drawn. The
+  storyboard animates figures and their data, not shapes and equations that write, transform and
+  move on a timeline of their own, as manim does. Under Fable a figure compiles in the browser, but
+  more slowly than under .NET.
 - **The host is not .NET.** The argument above rests on F# units of measure, and there is no version
   of this library for a language without them.
 

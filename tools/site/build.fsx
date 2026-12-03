@@ -64,7 +64,6 @@ let pages =
        page "docs/guide/README.md" "guide/index.html" true
        yield! guidePages
        page "docs/compatibility.md" "compatibility.html" false
-       page "docs/not-in-1.0.md" "not-in-1.0.html" false
        page "docs/why.md" "why.html" false
        page "docs/notebooks/README.md" "notebooks.html" false |]
 

@@ -52,5 +52,5 @@ A backend that keeps state implements `IBackend`, a begin, draw and finish over 
 `Chart.renderTo` drives it. What a backend can do is its `Capabilities`, and what it cannot is
 degraded in a stated way: the SVG backend estimates text widths where Skia shapes them.
 
-What Marey does not do yet is on its own page, [Not in 1.0](../not-in-1.0.md), and what a version
-number promises is on [Compatibility](../compatibility.md).
+What Marey does not do yet is under [When not to use Marey](../why.md#when-not-to-use-marey), and
+what a version number promises is on [Compatibility](../compatibility.md).

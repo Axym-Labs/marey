@@ -124,8 +124,8 @@ spring |> Chart.withTheme Theme.tikz |> Chart.toFile TikzBackend.render "spring.
 - **[The site](https://axym-labs.github.io/marey/)**: the guide with its figures drawn in the page and the live one answering its slider, a gallery of every figure, and the API reference of every package.
 - **[The guide](docs/guide/README.md)**, a tour of everything in sixteen sections, every block of it run by the test suite.
 - **[Examples](examples/)**, standalone scripts and a notebook, also run by the test suite.
-- **[Why Marey is like this](docs/why.md)**: the case for a unit witness over a string label, what the other decisions cost, and when not to use the library.
-- **[Compatibility](docs/compatibility.md)** and **[Not in 1.0](docs/not-in-1.0.md)**.
+- **[Why Marey is like this](docs/why.md)**: the case for a unit witness over a string label, what the other decisions cost, and when not to use the library, including what it does not do yet.
+- **[Compatibility](docs/compatibility.md)**: what a version number promises, and what Marey runs on.
 - **[Changelog](CHANGELOG.md)** and **[Contributing](CONTRIBUTING.md)**.
 
 ## Building
