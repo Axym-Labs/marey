@@ -107,25 +107,9 @@ module internal LeastSquares =
           Scatter: float
           FromScatter: bool }
 
-    /// A fit of `Σ aⱼ fⱼ(x)` to the points. `basis x` gives each fⱼ(x), and `slope x h` each
-    /// fⱼ′(x), taken over ± h where it has to be differenced; it is asked only at an x with an
-    /// uncertainty, which `h` is.
-    ///
-    /// The points are weighted by 1/u², with u² the effective variance u(y)² + (f′(x) u(x))², and
-    /// the weights are refined with the curve until the coefficients settle. Every coefficient is
-    /// linear in the y values and, to first order, in the x values, and those sensitivities carry
-    /// each point's inputs into it. Where no point has an uncertainty, the points weigh equally and
-    /// their uncertainty is the scatter about the curve, a type A evaluation with n − p degrees of
-    /// freedom shared by every point (GUM H.3).
-    let solve
-        (what: string)
-        (count: int)
-        (basis: float -> float[])
-        (slope: float -> float -> float[])
-        (yUnit: IUnit)
-        (xs: Coordinate[])
-        (ys: Coordinate[])
-        : Solution =
+    /// The points a fit of `count` parameters can take: as many x values as y values, at least
+    /// `count` of them, and every one a finite number.
+    let check (what: string) (count: int) (xs: Coordinate[]) (ys: Coordinate[]) =
         let n = xs.Length
 
         if ys.Length <> n then
@@ -140,33 +124,13 @@ module internal LeastSquares =
             if not (finite xs.[i].Value && finite ys.[i].Value) then
                 invalidArg "y" (sprintf "Marey: point %d is not a finite number, and a fit drops nothing silently." (i + 1))
 
-        let f = xs |> Array.map (fun x -> basis x.Value)
+    /// Whether the fit takes its uncertainty from the scatter, given each point's effective
+    /// variance at the first estimate: where every point has none. A mixture is refused.
+    let fromScatter (what: string) (variances: float[]) : bool =
+        let none = Array.forall (fun v -> v = 0.0) variances
 
-        let solveWith (w: float[]) =
-            let m = Array.init count (fun j -> Array.init count (fun k -> Array.fold (+) 0.0 (Array.init n (fun i -> w.[i] * f.[i].[j] * f.[i].[k]))))
-            let v = Array.init count (fun j -> Array.fold (+) 0.0 (Array.init n (fun i -> w.[i] * f.[i].[j] * ys.[i].Value)))
-
-            match invert m with
-            | Some inverse -> times inverse v, inverse
-            | None ->
-                invalidArg
-                    "x"
-                    (sprintf "Marey: %s cannot be fitted to these points: at these x values its terms cannot be told apart (for a line, x does not vary)." what)
-
-        let curveSlope (a: float[]) (i: int) =
-            if xs.[i].Standard > 0.0 then dot (slope xs.[i].Value xs.[i].Standard) a else 0.0
-
-        let variances (a: float[]) =
-            Array.init n (fun i ->
-                let m = curveSlope a i
-                ys.[i].Standard * ys.[i].Standard + m * m * xs.[i].Standard * xs.[i].Standard)
-
-        let a0, inverse0 = solveWith (Array.create n 1.0)
-        let v0 = variances a0
-        let fromScatter = Array.forall (fun v -> v = 0.0) v0
-
-        match Array.tryFindIndex (fun v -> v = 0.0) v0 with
-        | Some i when not fromScatter ->
+        match Array.tryFindIndex (fun v -> v = 0.0) variances with
+        | Some i when not none ->
             invalidArg
                 "y"
                 (sprintf
@@ -175,31 +139,35 @@ module internal LeastSquares =
                     what)
         | _ -> ()
 
-        let a, inverse, w =
-            if fromScatter then
-                a0, inverse0, Array.create n 1.0
-            else
-                let anyX = xs |> Array.exists (fun x -> x.Standard > 0.0)
-                let mutable w = Array.map (fun v -> 1.0 / v) v0
-                let mutable a, inverse = solveWith w
-                let mutable go = anyX
-                let mutable rounds = 0
+        none
 
-                // With an uncertain x the weights hang on the curve's slope, and the slope on the
-                // weights: refined until the coefficients stop moving.
-                while go do
-                    w <- Array.map (fun v -> 1.0 / v) (variances a)
-                    let next, nextInverse = solveWith w
-                    let size = next |> Array.map abs |> Array.max
-                    let moved = Array.map2 (fun p q -> abs (p - q)) next a |> Array.max
-                    a <- next
-                    inverse <- nextInverse
-                    rounds <- rounds + 1
-                    go <- moved > 1e-14 * max size 1e-300 && rounds < 200
-
-                a, inverse, w
-
-        let residuals = Array.init n (fun i -> ys.[i].Value - dot f.[i] a)
+    /// The uncertainties of a fit found at the parameters `a`, from its linearisation there.
+    /// `rows.[i]` is ∂f/∂aⱼ at xᵢ, the basis for a fit linear in its coefficients and the Jacobian
+    /// for one that is not; `rowSlope i` is that row's derivative along x and `curveSlope i` the
+    /// curve's, both asked only where xᵢ is uncertain. `inverse` is (JᵀWJ)⁻¹ at the weights `w`,
+    /// and `fitted.[i]` the curve at xᵢ.
+    ///
+    /// Every parameter is, to first order, linear in the y values and the x values about the
+    /// solution, and those sensitivities carry each point's inputs into it. Where no point has an
+    /// uncertainty, their uncertainty is the scatter about the curve, a type A evaluation with
+    /// n − p degrees of freedom shared by every point (GUM H.3).
+    let propagate
+        (what: string)
+        (yUnit: IUnit)
+        (xs: Coordinate[])
+        (ys: Coordinate[])
+        (a: float[])
+        (rows: float[][])
+        (rowSlope: int -> float[])
+        (curveSlope: int -> float)
+        (inverse: float[][])
+        (w: float[])
+        (fromScatter: bool)
+        (fitted: float[])
+        : Solution =
+        let n = xs.Length
+        let count = a.Length
+        let residuals = Array.init n (fun i -> ys.[i].Value - fitted.[i])
         let dof = n - count
 
         if fromScatter && dof < 1 then
@@ -230,8 +198,8 @@ module internal LeastSquares =
         let parts =
             Array.init count (fun j ->
                 [ for i in 0 .. n - 1 do
-                      // ∂a/∂yᵢ = wᵢ M⁻¹ f(xᵢ).
-                      let dy = w.[i] * (times inverse f.[i]).[j]
+                      // ∂a/∂yᵢ = wᵢ M⁻¹ Jᵢ.
+                      let dy = w.[i] * (times inverse rows.[i]).[j]
 
                       for k in 0 .. ys.[i].Inputs.Length - 1 do
                           yield ys.[i].Inputs.[k], dy * ys.[i].Parts.[k]
@@ -239,12 +207,12 @@ module internal LeastSquares =
                       if fromScatter then
                           yield scatterInputs.[i], dy * scatter
 
-                      // ∂a/∂xᵢ = wᵢ M⁻¹ (f′(xᵢ) rᵢ − f(xᵢ) m(xᵢ)), from the normal equations at
+                      // ∂a/∂xᵢ = wᵢ M⁻¹ (∂Jᵢ/∂x rᵢ − Jᵢ m(xᵢ)), from the normal equations at
                       // fixed weights; the second term is a shift along y by the curve's slope.
                       if xs.[i].Standard > 0.0 then
-                          let df = slope xs.[i].Value xs.[i].Standard
-                          let m = dot df a
-                          let g = Array.init count (fun k -> df.[k] * residuals.[i] - f.[i].[k] * m)
+                          let df = rowSlope i
+                          let m = curveSlope i
+                          let g = Array.init count (fun k -> df.[k] * residuals.[i] - rows.[i].[k] * m)
                           let dx = w.[i] * (times inverse g).[j]
 
                           for k in 0 .. xs.[i].Inputs.Length - 1 do
@@ -258,6 +226,77 @@ module internal LeastSquares =
           ChiSquared = (if fromScatter then nan else Array.fold (+) 0.0 (Array.init n (fun i -> w.[i] * residuals.[i] * residuals.[i])))
           Scatter = scatter
           FromScatter = fromScatter }
+
+    /// A fit of `Σ aⱼ fⱼ(x)` to the points. `basis x` gives each fⱼ(x), and `slope x h` each
+    /// fⱼ′(x), taken over ± h where it has to be differenced; it is asked only at an x with an
+    /// uncertainty, which `h` is.
+    ///
+    /// The points are weighted by 1/u², with u² the effective variance u(y)² + (f′(x) u(x))², and
+    /// the weights are refined with the curve until the coefficients settle; `propagate` then
+    /// carries the points' inputs into the coefficients.
+    let solve
+        (what: string)
+        (count: int)
+        (basis: float -> float[])
+        (slope: float -> float -> float[])
+        (yUnit: IUnit)
+        (xs: Coordinate[])
+        (ys: Coordinate[])
+        : Solution =
+        check what count xs ys
+        let n = xs.Length
+        let f = xs |> Array.map (fun x -> basis x.Value)
+
+        let solveWith (w: float[]) =
+            let m = Array.init count (fun j -> Array.init count (fun k -> Array.fold (+) 0.0 (Array.init n (fun i -> w.[i] * f.[i].[j] * f.[i].[k]))))
+            let v = Array.init count (fun j -> Array.fold (+) 0.0 (Array.init n (fun i -> w.[i] * f.[i].[j] * ys.[i].Value)))
+
+            match invert m with
+            | Some inverse -> times inverse v, inverse
+            | None ->
+                invalidArg
+                    "x"
+                    (sprintf "Marey: %s cannot be fitted to these points: at these x values its terms cannot be told apart (for a line, x does not vary)." what)
+
+        let curveSlope (a: float[]) (i: int) =
+            if xs.[i].Standard > 0.0 then dot (slope xs.[i].Value xs.[i].Standard) a else 0.0
+
+        let variances (a: float[]) =
+            Array.init n (fun i ->
+                let m = curveSlope a i
+                ys.[i].Standard * ys.[i].Standard + m * m * xs.[i].Standard * xs.[i].Standard)
+
+        let a0, inverse0 = solveWith (Array.create n 1.0)
+        let v0 = variances a0
+        let fromScatter = fromScatter what v0
+
+        let a, inverse, w =
+            if fromScatter then
+                a0, inverse0, Array.create n 1.0
+            else
+                let anyX = xs |> Array.exists (fun x -> x.Standard > 0.0)
+                let mutable w = Array.map (fun v -> 1.0 / v) v0
+                let mutable a, inverse = solveWith w
+                let mutable go = anyX
+                let mutable rounds = 0
+
+                // With an uncertain x the weights hang on the curve's slope, and the slope on the
+                // weights: refined until the coefficients stop moving.
+                while go do
+                    w <- Array.map (fun v -> 1.0 / v) (variances a)
+                    let next, nextInverse = solveWith w
+                    let size = next |> Array.map abs |> Array.max
+                    let moved = Array.map2 (fun p q -> abs (p - q)) next a |> Array.max
+                    a <- next
+                    inverse <- nextInverse
+                    rounds <- rounds + 1
+                    go <- moved > 1e-14 * max size 1e-300 && rounds < 200
+
+                a, inverse, w
+
+        let rowSlope i = slope xs.[i].Value xs.[i].Standard
+        let fitted = Array.init n (fun i -> dot f.[i] a)
+        propagate what yUnit xs ys a f rowSlope (fun i -> dot (rowSlope i) a) inverse w fromScatter fitted
 
     let range (xs: Coordinate[]) : float * float =
         let values = xs |> Array.map (fun x -> x.Value)
