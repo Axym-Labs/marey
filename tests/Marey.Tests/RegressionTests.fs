@@ -977,3 +977,112 @@ module ``D98 an angle is not a frequency`` =
     let ``a hand-declared compound angular witness is not recognised`` () =
         let declared = U<rad / s>("rad/s", Dim.neg Dim.time, 1.0)
         Assert.Equal(0, U.angleExponentOf declared.Symbol declared.Factors)
+
+// ======================================================================================
+// A unit whose symbol already carries a prefix.
+// ======================================================================================
+
+/// Found drawing a γ-spectrum energy calibration: `U.scaled "keV" 1e3 U.electronvolt` over
+/// 511 … 1332 keV was titled `E [kkeV]` with ticks 0.6 … 1.2. The prefix a unit not coherent
+/// with SI takes is glued to its declared symbol, which is right for `eV` and doubled for `keV`.
+/// `U.parse "kPa"` builds the same kind of witness, and `U.scaled "km" 1e3 U.metre` too.
+module ``a unit whose symbol carries a prefix is not prefixed twice`` =
+
+    let private keV = U.scaled "keV" 1e3 U.electronvolt
+    let private surface = Chart.size 480.0 300.0
+
+    let private labels (a: AxisSpec) = a.Ticks |> Array.map (fun t -> t.Label)
+
+    let private yAxis (fig: Figure) =
+        let m = TextMeasure.approx
+        let shot = Chart.arrangeFor m surface fig
+        (Chart.panelsIn m shot fig).[0].YAxis
+
+    let private calibration () =
+        let channels = [| 1022.0<s>; 1323.4<s>; 2346.4<s>; 2665.0<s> |]
+        Chart.uncertain (Uncertain.exactly (U.second.Of channels)) (Uncertain.exactly (keV.Of [| 511.0<eV>; 661.7<eV>; 1173.2<eV>; 1332.5<eV> |]))
+
+    /// The ticks were already right for MeV; the title now says so. An axis in keV reads exactly
+    /// as an axis in eV over the same energies does, measured and reloaded.
+    [<Fact>]
+    let ``a keV axis over a MeV range reads in MeV`` () =
+        let kev = Scale.linear keV (500.0<eV>, 1400.0<eV>)
+        let ev = Scale.linear U.electronvolt (500e3<eV>, 1400e3<eV>)
+        let measured = Axis.auto Unicode "E" kev
+        let reloaded = Axis.ofErased Unicode "E" (Erase.scale kev)
+        let inEv = Axis.auto Unicode "E" ev
+
+        Assert.Equal("E [MeV]", inEv.Title)
+        Assert.Equal("E [MeV]", measured.Title)
+        Assert.Equal("E [MeV]", reloaded.Title)
+        Assert.Equal<string[]>(labels inEv, labels measured)
+        Assert.Equal<string[]>(labels inEv, labels reloaded)
+
+    /// The figure that found it, as drawn: `MeV`, and `keV` over 600 … 1200 when pinned unprefixed.
+    [<Fact>]
+    let ``the calibration figure is titled in MeV, or in keV when pinned`` () =
+        let auto = yAxis (calibration ())
+        Assert.Equal("MeV", auto.UnitText)
+        Assert.DoesNotContain("kkeV", auto.Title)
+
+        let pinned = yAxis (calibration () |> Chart.withYPrefix Prefix.none)
+        Assert.Equal("keV", pinned.UnitText)
+        Assert.Contains("600", labels pinned)
+        Assert.Contains("1200", labels pinned)
+
+    /// A range that needs no prefix keeps the unit as declared, and a small one goes down from it.
+    [<Fact>]
+    let ``a keV axis keeps keV where the numbers are already near one, and goes down to eV`` () =
+        Assert.Equal("E [keV]", (Axis.auto Unicode "E" (Scale.linear keV (10.0<eV>, 90.0<eV>))).Title)
+        Assert.Equal("E [eV]", (Axis.auto Unicode "E" (Scale.linear keV (0.01<eV>, 0.09<eV>))).Title)
+
+    /// The parser's own prefixed witnesses, and a prefixed metre.
+    [<Fact>]
+    let ``a parsed kPa and a scaled km move to the next prefix`` () =
+        let kPa = U.parse "kPa"
+        Assert.Equal("p [MPa]", (Axis.auto Unicode "p" (Scale.linear kPa (0.0<1>, 5000.0<1>))).Title)
+
+        let km = U.scaled "km" 1e3 U.metre
+        Assert.Equal("x [Mm]", (Axis.auto Unicode "x" (Scale.linear km (0.0<m>, 5000.0<m>))).Title)
+        Assert.Equal("x [km]", (Axis.auto Unicode "x" (Scale.linear km (0.0<m>, 50.0<m>))).Title)
+
+    /// A prefix that names no step of a thousand: the unit stays as declared and takes none.
+    [<Fact>]
+    let ``a centimetre axis stays in centimetres`` () =
+        let cm = U.scaled "cm" 1e-2 U.metre
+        let axis = Axis.auto Unicode "x" (Scale.linear cm (0.0<m>, 5000.0<m>))
+        Assert.Equal("x [cm]", axis.Title)
+        Assert.Equal(0, axis.Prefix.Exponent)
+
+    /// A symbol that reads as a prefix on a known unit but whose scale disagrees is not split, and
+    /// it takes no prefix either: Marey cannot tell which reading the author meant.
+    [<Fact>]
+    let ``a symbol that only looks prefixed takes no prefix`` () =
+        let odd = U.scaled "keV" 1.0 U.electronvolt
+        let axis = Axis.auto Unicode "E" (Scale.linear odd (0.0<eV>, 5000.0<eV>))
+        Assert.Equal("E [keV]", axis.Title)
+        Assert.Equal(0, axis.Prefix.Exponent)
+
+    /// Units whose symbol only begins like a prefix are still themselves: `Pa`, `cd`, `Da`, `pc`.
+    [<Fact>]
+    let ``a unit that begins with a prefix letter is still prefixed as before`` () =
+        Assert.Equal("m [kDa]", (Axis.auto Unicode "m" (Scale.linear U.dalton (0.0<Da>, 5000.0<Da>))).Title)
+        Assert.Equal("d [kpc]", (Axis.auto Unicode "d" (Scale.linear U.parsec (0.0<pc>, 5000.0<pc>))).Title)
+        Assert.Equal("E [keV]", (Axis.auto Unicode "E" (Scale.linear U.electronvolt (0.0<eV>, 5000.0<eV>))).Title)
+
+    /// One quantity written for a reader goes through the same choice, and TeX spells the unit
+    /// under the prefix as the unit it is.
+    [<Fact>]
+    let ``a quantity and a TeX title in keV are prefixed once`` () =
+        Assert.Equal("1.3325 MeV", UnitDisplay.quantity Unicode UnitRegistry.si true string keV 1332.5<eV>)
+
+        let tex = Axis.auto Siunitx "E" (Scale.linear keV (500.0<eV>, 1400.0<eV>))
+        Assert.Equal(Some "\\qty{}{\\mega\\electronvolt}", tex.UnitTextTex)
+
+    /// A pinned prefix on a symbol whose split the scale does not confirm is stated as a power
+    /// of ten rather than glued on.
+    [<Fact>]
+    let ``a prefix pinned on a symbol that only looks prefixed is a power of ten`` () =
+        let odd = U.scaled "keV" 1.0 U.electronvolt
+        Assert.Equal("10³·keV", UnitDisplay.unitText Unicode UnitRegistry.si Prefix.kilo odd)
+        Assert.Equal("MeV", UnitDisplay.unitText Unicode UnitRegistry.si Prefix.kilo keV)

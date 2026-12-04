@@ -365,6 +365,32 @@ module UnitDisplay =
         else
             wrapQty style (prefixText style p + symText style (spellingOf symbol))
 
+    /// A declared symbol under the prefix its axis chose, for a witness whose numbers may
+    /// already be in a prefixed unit. `Prefix.selectForErased` makes the same split, so the two
+    /// agree on what the numbers were divided by.
+    ///
+    /// * **A carried prefix the scale confirms** (`keV`: kilo on eV) is added to the chosen one
+    ///   and the sum written on the unit under it: kilo on `keV` is `MeV`, never `kkeV`. With no
+    ///   prefix chosen this is the symbol again, spelled as the unit it is (`\kilo\electronvolt`).
+    /// * **One the scale does not confirm**, or a sum SI has no name for, states the chosen
+    ///   power of ten in front of the symbol as declared: `10³·keV`, unambiguous where a glued
+    ///   prefix would not be. Selection never chooses one; only a pinned prefix gets here.
+    /// * **No carried prefix** (`eV`, `cal`, `g`) is `renderSymbol`, as it always was.
+    let internal renderDeclared (style: UnitStyle) (p: Prefix) (symbol: string) (toSI: float) =
+        let stated () =
+            if p.Exponent = 0 then
+                renderSymbol style Prefix.none symbol
+            else
+                multiplier style p.Exponent (symText style (spellingOf symbol))
+
+        match Prefix.carried symbol toSI with
+        | Prefix.Carried.Bare -> renderSymbol style p symbol
+        | Prefix.Carried.Verified(c, unit) ->
+            match Prefix.ofExponent (c.Exponent + p.Exponent) with
+            | Some sum -> renderSymbol style sum unit
+            | None -> stated ()
+        | Prefix.Carried.Unverified -> stated ()
+
     /// Dimensionless units whose declared symbol is still worth printing. `rad` and `sr` have
     /// `Dim.zero` — angle is dimensionless in SI — so `render` would return empty for them, and
     /// an unlabelled angle axis is a regression from a labelled one. Same policy-table pattern
@@ -397,8 +423,10 @@ module UnitDisplay =
         (toSI: float)
         (offsetSI: float)
         =
-        if offsetSI <> 0.0 || toSI <> 1.0 then
+        if offsetSI <> 0.0 then
             renderSymbol style p symbol
+        elif toSI <> 1.0 then
+            renderDeclared style p symbol toSI
         elif Dim.isDimensionless dim then
             if angleSymbols.Contains symbol then
                 renderSymbol style Prefix.none symbol

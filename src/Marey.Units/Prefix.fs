@@ -234,6 +234,80 @@ module Prefix =
               U.degreeFahrenheit.Symbol
               U.degree.Symbol ]
 
+    /// Every witness Marey declares, by its symbol. `U.parse` reads a symbol against this list
+    /// and `carried` splits one against it, so the two agree on what a symbol names.
+    let internal declared: (string * U<1>) list =
+        let of' (u: U<'u>) = u.Symbol, U.erase u
+
+        [ of' U.metre; of' U.kilogram; of' U.second; of' U.ampere; of' U.kelvin; of' U.mole
+          of' U.candela; of' U.gram
+          of' U.hertz; of' U.newton; of' U.pascal; of' U.joule; of' U.watt
+          of' U.coulomb; of' U.volt; of' U.farad; of' U.ohm; of' U.siemens
+          of' U.weber; of' U.tesla; of' U.henry; of' U.lumen; of' U.lux
+          of' U.becquerel; of' U.gray; of' U.sievert; of' U.katal
+          of' U.radian; of' U.steradian; of' U.degree
+          of' U.electronvolt; of' U.calorie; of' U.angstrom; of' U.astronomicalUnit
+          of' U.lightYear; of' U.parsec; of' U.barn; of' U.litre; of' U.bar
+          of' U.atmosphere; of' U.minute; of' U.hour; of' U.day; of' U.year
+          of' U.dalton; of' U.gauss; of' U.degreeCelsius; of' U.degreeFahrenheit ]
+
+    let private declaredSymbols = declared |> List.map fst |> set
+
+    // The units a prefix may be glued to, by the policy above: not the kilogram (the gram takes
+    // it), not an affine unit, and nothing in `nonMetric`.
+    let private prefixBases =
+        declared
+        |> List.filter (fun (s, u) -> u.OffsetSI = 0.0 && s <> U.kilogram.Symbol && not (nonMetric.Contains s))
+        |> dict
+
+    // Longest first, so `da` is tried before `d`; the ASCII `u` for micro beside `µ`.
+    let private spellings =
+        all
+        |> Array.filter (fun p -> p.Exponent <> 0)
+        |> Array.collect (fun p -> if p.Ascii <> p.Symbol then [| p.Symbol, p; p.Ascii, p |] else [| p.Symbol, p |])
+        |> Array.sortByDescending (fun (s, _) -> s.Length)
+
+    /// What a declared symbol already says about its own prefix.
+    [<RequireQualifiedAccess>]
+    type internal Carried =
+        /// No prefix in the symbol: `eV`, `g`, `Pa`, `Da`, `furlong`.
+        | Bare
+        /// A prefix on a unit Marey knows, and the witness is at that unit's scale times the
+        /// prefix: `keV` at 10³ eV. The prefix, and the unit's symbol under it.
+        | Verified of Prefix * string
+        /// A symbol that reads as a prefix on a unit Marey knows, at some other scale. Which
+        /// reading its author meant cannot be told, so it is neither split nor prefixed.
+        | Unverified
+
+    /// Split a witness's symbol into the prefix it carries and the unit under it.
+    ///
+    /// `U.scaled "keV" 1e3 U.electronvolt` and `U.parse "kPa"` are witnesses whose numbers are
+    /// already in a prefixed unit. Gluing the axis's own prefix onto their symbol wrote `kkeV`.
+    /// The split is checked against the scale, not read off the string alone: a symbol that is
+    /// a declared unit (`Pa`, `cd`, `Da`, `min`) is that unit first, as `U.parse` has it, and a
+    /// prefix is only believed when `toSI` is the prefix times the unit's own.
+    let internal carried (symbol: string) (toSI: float) : Carried =
+        if System.String.IsNullOrEmpty symbol || declaredSymbols.Contains symbol then
+            Carried.Bare
+        else
+            spellings
+            |> Array.tryPick (fun (spelling, p) ->
+                if symbol.Length > spelling.Length && symbol.StartsWith(spelling, System.StringComparison.Ordinal) then
+                    let rest = symbol.Substring spelling.Length
+
+                    match prefixBases.TryGetValue rest with
+                    | true, u ->
+                        let expected = p.Factor * u.ToSI
+
+                        if abs (toSI - expected) <= 1e-9 * abs expected then
+                            Some(Carried.Verified(p, rest))
+                        else
+                            Some Carried.Unverified
+                    | _ -> None
+                else
+                    None)
+            |> Option.defaultValue Carried.Bare
+
     /// Whether this *witness* may be prefixed. The witness knows two things the `Dim` does not,
     /// and both of them are disqualifying:
     ///
@@ -245,6 +319,14 @@ module Prefix =
     ///   `Dim` path would happily produce `kJ` for data that is in `keV` — off by 10¹⁹. Such a
     ///   unit is prefixed against its own *declared* symbol instead (see
     ///   `UnitDisplay.unitText`), gated by `nonMetric`.
+    ///
+    /// **A symbol that already carries a prefix** (`keV`, `kPa`, `km`; see `carried`) takes the
+    /// prefix the numbers select as before, and the renderer adds the two: 1332 in `keV` is
+    /// 1.332 `MeV`, not `kkeV`. The returned prefix is still the one the numbers are divided by.
+    /// It is bounded so the sum is a prefix SI names. A carried prefix that is not a step of a
+    /// thousand (`cm`) or a split the scale does not confirm takes none: the numbers stay in the
+    /// unit as declared.
+    ///
     /// The same policy, stated over the *erased* witness metadata rather than a `U<'u>`.
     ///
     /// This exists because a reloaded figure has no measure left — reloading gives you
@@ -256,7 +338,13 @@ module Prefix =
     let internal selectForErased (symbol: string) (dim: Dim) (toSI: float) (offsetSI: float) (range: float * float) : Prefix =
         if offsetSI <> 0.0 then none
         elif toSI <> 1.0 then
-            if nonMetric.Contains symbol then none else select range
+            match carried symbol toSI with
+            | Carried.Bare -> if nonMetric.Contains symbol then none else select range
+            | Carried.Verified(c, _) when c.Exponent % 3 = 0 ->
+                let e = (select range).Exponent |> min (30 - c.Exponent) |> max (-30 - c.Exponent)
+                ofExponent e |> Option.defaultValue none
+            | Carried.Verified _
+            | Carried.Unverified -> none
         else
             selectFor dim range
 

@@ -41,21 +41,9 @@ open System
 module UnitParsing =
 
     // The witnesses a symbol can name. Declared ones only: a composite such as `m/s` is
-    // something the syntax composes, not something it looks up.
-    let private declared: (string * U<1>) list =
-        let of' (u: U<'u>) = u.Symbol, U.erase u
-
-        [ of' U.metre; of' U.kilogram; of' U.second; of' U.ampere; of' U.kelvin; of' U.mole
-          of' U.candela; of' U.gram
-          of' U.hertz; of' U.newton; of' U.pascal; of' U.joule; of' U.watt
-          of' U.coulomb; of' U.volt; of' U.farad; of' U.ohm; of' U.siemens
-          of' U.weber; of' U.tesla; of' U.henry; of' U.lumen; of' U.lux
-          of' U.becquerel; of' U.gray; of' U.sievert; of' U.katal
-          of' U.radian; of' U.steradian; of' U.degree
-          of' U.electronvolt; of' U.calorie; of' U.angstrom; of' U.astronomicalUnit
-          of' U.lightYear; of' U.parsec; of' U.barn; of' U.litre; of' U.bar
-          of' U.atmosphere; of' U.minute; of' U.hour; of' U.day; of' U.year
-          of' U.dalton; of' U.gauss; of' U.degreeCelsius; of' U.degreeFahrenheit ]
+    // something the syntax composes, not something it looks up. The list is `Prefix.declared`,
+    // which is also what an axis splits a prefixed symbol against.
+    let private declared: (string * U<1>) list = Prefix.declared
 
     let private aliases =
         [ "deg", "°"; "degC", "°C"; "deg_C", "°C"; "celsius", "°C"; "degF", "°F"; "deg_F", "°F"
