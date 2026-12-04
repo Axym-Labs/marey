@@ -164,6 +164,63 @@ type Uncertainty =
     static member FitExponentialOnConstant(x: IEnumerable<Uncertain<1>>, y: IEnumerable<Uncertain<1>>) : ExponentialFit<1, 1> =
         Fit.exponentialOnConstant x y
 
+    /// The stretch of x from `low` to `high`, both included, for `exclude`. See `Range.between`.
+    static member RangeBetween(low: float, high: float) : Range<1> = Range.between low high
+
+    /// Everything of x up to `high`, included. See `Range.below`.
+    static member RangeBelow(high: float) : Range<1> = Range.below high
+
+    /// Everything of x from `low`, included. See `Range.above`.
+    static member RangeAbove(low: float) : Range<1> = Range.above low
+
+    static member private PeakOptions
+        (search: bool, guesses: float[], exclude: Range<1>[], constantBackground: bool, window: float, minSignificance: float, maxRounds: int)
+        : PeakOptions<1> =
+        { PeakOptions.Default with
+            Search = search
+            Guesses = (if isNull guesses then [] else List.ofArray guesses)
+            Exclude = (if isNull exclude then [] else List.ofArray exclude)
+            Background = (if constantBackground then PeakBackground.Constant else PeakBackground.Line)
+            Window = window
+            MinSignificance = minSignificance
+            MaxRounds = maxRounds }
+
+    /// Every peak of a spectrum, found by the search and fitted, in order of position, with any
+    /// `guesses` fitted too and the `exclude` ranges left out: `width` is a rough FWHM in x's
+    /// unit. Each result is a `PeakFit`, or (for a guess) the `PeakFailure` that says why there
+    /// is none. See `Fit.peaksWith`.
+    static member FitPeaks
+        (
+            x: IEnumerable<Uncertain<1>>,
+            y: IEnumerable<Uncertain<1>>,
+            width: float,
+            [<Optional; DefaultParameterValue(null: Range<1>[])>] exclude: Range<1>[],
+            [<Optional; DefaultParameterValue(null: float[])>] guesses: float[],
+            [<Optional; DefaultParameterValue(false)>] constantBackground: bool,
+            [<Optional; DefaultParameterValue(2.5)>] window: float,
+            [<Optional; DefaultParameterValue(3.0)>] minSignificance: float,
+            [<Optional; DefaultParameterValue(10)>] maxRounds: int
+        ) : Result<PeakFit<1, 1>, PeakFailure>[] =
+        let options = Uncertainty.PeakOptions(true, guesses, exclude, constantBackground, window, minSignificance, maxRounds)
+        Fit.peaksWith options x y width |> Array.ofList
+
+    /// Peaks fitted from rough positions, with no search: one result per guess, in their order.
+    /// See `FitPeaks` and `Fit.peaksAt`.
+    static member FitPeaksAt
+        (
+            x: IEnumerable<Uncertain<1>>,
+            y: IEnumerable<Uncertain<1>>,
+            width: float,
+            guesses: float[],
+            [<Optional; DefaultParameterValue(null: Range<1>[])>] exclude: Range<1>[],
+            [<Optional; DefaultParameterValue(false)>] constantBackground: bool,
+            [<Optional; DefaultParameterValue(2.5)>] window: float,
+            [<Optional; DefaultParameterValue(3.0)>] minSignificance: float,
+            [<Optional; DefaultParameterValue(10)>] maxRounds: int
+        ) : Result<PeakFit<1, 1>, PeakFailure>[] =
+        let options = Uncertainty.PeakOptions(false, guesses, exclude, constantBackground, window, minSignificance, maxRounds)
+        Fit.peaksWith options x y width |> Array.ofList
+
     // ---- The Monte Carlo check -----------------------------------------------------------
 
     /// A model of one argument, for `Check`. See `MonteCarlo.model`.
