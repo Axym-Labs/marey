@@ -231,12 +231,18 @@ module ``svg path data`` =
     /// `Z` takes no numbers, so a number after it is malformed. It used to be read as a repeat
     /// of `Z`, which consumed nothing and repeated forever. Reported by review on the 0.3.0 PR;
     /// run on a worker with a deadline so a regression fails this test instead of hanging the
-    /// suite.
+    /// suite. The worker is a thread of its own, not a pool thread: on a loaded CI runner a
+    /// pooled task can sit queued behind the slow tests past any short deadline, and the loop
+    /// it guards against never returns, so a generous deadline costs nothing.
     [<Fact>]
     let ``a number after Z is refused rather than looped over`` () =
-        let work = System.Threading.Tasks.Task.Run(fun () -> SvgPathData.parse "M0 0 Z 1")
+        let work =
+            System.Threading.Tasks.Task.Factory.StartNew(
+                (fun () -> SvgPathData.parse "M0 0 Z 1"),
+                System.Threading.Tasks.TaskCreationOptions.LongRunning
+            )
 
-        Assert.True(work.Wait 5000, "parsing 'M0 0 Z 1' did not return")
+        Assert.True(work.Wait 30000, "parsing 'M0 0 Z 1' did not return")
 
         match work.Result with
         | Error why -> Assert.Contains("'Z'", why)
