@@ -46,6 +46,8 @@ of them.
 
 ## [Unreleased]
 
+## [1.2.0] — 2026-12-04
+
 ### Added
 
 - **Drawing a figure on.** `Storyboard.drawOn` and `drawOnWith lag` reveal every layer a handle
@@ -121,7 +123,6 @@ of them.
   because its twist is what it shows.
 - `Storyboard.fadeIn` drops what earlier steps left standing on its key before fading it in, so a
   subtree faded out comes back.
-
 - **What a minor release may add.** Any public record may gain a field, and any public union may
   gain a case unless its doc comment calls it closed; 1.0.0 named the few records and unions that
   could. Code that builds a record from a published value with `with`, and keeps a wildcard case in
@@ -275,6 +276,7 @@ of them.
 The first stable release. Its notes, and the history before it back to 0.1.0-rc.1, are in the
 [changelog at `v1.0.0`](https://github.com/Axym-Labs/marey/blob/v1.0.0/CHANGELOG.md).
 
-[Unreleased]: https://github.com/Axym-Labs/marey/compare/v1.1.0...HEAD
+[Unreleased]: https://github.com/Axym-Labs/marey/compare/v1.2.0...HEAD
+[1.2.0]: https://github.com/Axym-Labs/marey/compare/v1.1.0...v1.2.0
 [1.1.0]: https://github.com/Axym-Labs/marey/compare/v1.0.0...v1.1.0
 [1.0.0]: https://github.com/Axym-Labs/marey/releases/tag/v1.0.0
