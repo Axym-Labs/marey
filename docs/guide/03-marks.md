@@ -99,13 +99,12 @@ are named, and the rule is not.
 ## Groups, stacks, edges and hatching
 
 `Chart.Category.barsBy keys groups values` puts a bar per key and group side by side in the key's
-band, one colour and one legend entry per group; a group missing a key leaves its slot empty, so
-the others stay put. `addErrorbarsBy` puts error bars on the same slots. `stackedBy` stacks the
-groups' parts instead, negative parts down from zero, and `Chart.horizontal` lays a panel on its
-side. `withEdge` outlines filled marks, `withHollow` drops their fill, and `withHatch` draws lines
-over them, clipped to each mark: the three a page printed in grey needs. `hatchByKey` and
-`hollowByKey` do the last two by a category. `addBarLabels` writes
-each bar's value by it.
+band, one colour and one legend entry per group. A group missing a key leaves its slot empty, so the
+others stay put. `addErrorbarsBy` puts error bars on the same slots. `stackedBy` stacks the groups'
+parts instead, negative parts down from zero, and `Chart.horizontal` lays a panel on its side.
+`withEdge` outlines filled marks, `withHollow` drops their fill, and `withHatch` draws lines over
+them, clipped to each mark: the three a page printed in grey needs. `hatchByKey` and `hollowByKey`
+do the last two by a category. `addBarLabels` writes each bar's value by it.
 
 These verbs act on the last layer, and grouped and stacked bars are a layer per group, named by
 the group. `Chart.onLayer name f` runs a last-layer verb on the group of that name, and

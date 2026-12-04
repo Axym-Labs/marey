@@ -51,25 +51,26 @@ of them.
 ### Added
 
 - **Drawing a figure on.** `Storyboard.drawOn` and `drawOnWith lag` reveal every layer a handle
-  covers, each the way its kind of mark is drawn: a line or a step in data order, cut at the point
-  interpolated where the reveal has travelled along x; an area or a ribbon uncovered across x; points,
-  stems, error bars and labels one by one, each whole; bars grown from their baselines; contours,
-  streamlines, segments and rules along their length; rectangles and polygons by their borders, then
-  their fills; anything else faded in. `lag` staggers the bars and lines of a layer. A finished reveal
-  leaves nothing behind, so the frame after it is the figure as drawn on its own, and the layout is
-  the figure's throughout. `Storyboard.fadeOut` fades a subtree out and leaves it hidden.
+  covers, each the way its kind of mark is drawn. A line or a step goes in data order, cut at the
+  point interpolated where the reveal has got to along x, and an area or a ribbon is uncovered across
+  x. Points, stems, error bars and labels come one by one, each whole, and bars grow from their
+  baselines. Contours, streamlines, segments and rules are drawn along their length, rectangles and
+  polygons by their borders and then their fills, and anything else fades in. `lag` staggers the bars
+  and lines of a layer. A finished reveal leaves nothing behind, so the frame after it is the figure
+  as drawn on its own, and the layout is the figure's throughout. `Storyboard.fadeOut` fades a
+  subtree out and leaves it hidden.
 - **Trimming a path along its length.** `PathSeg.length`, and `PathSeg.trim (u0, u1)`, which keeps the
-  part of a path between two fractions of its arc length, splitting a cubic at the parameter that has
-  that much of its length behind it, so the part kept is the original curve; every backend draws it as
-  it draws any curve. `Scene.trim` does it to every path under a node, and `Scene.trimBy` to each line
-  on its own, with fractions of its own: a staggered reveal, or a stretch travelling along each
-  streamline. A trim agrees with Node to the bit.
+  part of a path between two fractions of its arc length. A cubic is split at the parameter that has
+  that much of its length behind it, so the part kept is the original curve, and every backend draws
+  it as it draws any curve. `Scene.trim` does it to every path under a node, and `Scene.trimBy` to
+  each line on its own, with fractions of its own: a staggered reveal, or a stretch travelling along
+  each streamline. A trim agrees with Node to the bit.
 - **Interpolating paint and stroke.** `Interpolate` has `Paint` and `Stroke` members (`PaintInterp`), so
-  `Anim.tween` takes them: two paints of one kind stop by stop, a solid and a gradient as that gradient
-  in the solid's colour, and a stroke's width, dashes and offset smoothly, its caps and joins changing
-  halfway. Their colours keep their chroma (`PaintInterp.colour`): the hue turns the shorter way and
-  the chroma runs straight from one end's to the other's, shrinking only where sRGB cannot show it, so
-  blue to yellow does not grey halfway as it does through `Color.mix`.
+  `Anim.tween` takes them. Two paints of one kind blend stop by stop, and a solid and a gradient as
+  that gradient in the solid's colour. A stroke's width, dashes and offset change smoothly, and its
+  caps and joins switch halfway. Their colours keep their chroma (`PaintInterp.colour`). The hue turns
+  the shorter way and the chroma runs straight from one end's to the other's, shrinking only where
+  sRGB cannot show it, so blue to yellow does not grey halfway as it does through `Color.mix`.
 - **Start alignment in a morph.** `MorphOptions.AlignStarts`, on in `Morph.defaults`: a closed target
   ring starts at its point nearest the source's start, measured from each ring's centre, and runs the
   same way round, so a square becomes a circle without twisting.
@@ -79,31 +80,31 @@ of them.
 - `examples/draw-on.fsx`: a measured step response drawn on, its model over it and its residuals as
   bars below, staggered.
 - **Curves nonlinear in their parameters** (Axym-Labs/marey#73). `Fit.curve model start x y` fits
-  `y = f(p, x)` by Levenberg–Marquardt and returns a `CurveFit`, whose `Parameters` are uncertain
-  values carrying every point's inputs through the curve's linearisation at the minimum, as
-  `Fit.linear`'s coefficients do: weighted by the points' uncertainties, an uncertain x by its
-  effective variance, or from the scatter where no point has one. `fit.At x` and `Chart.fitBand`
-  carry the parameters' correlations; `fit.Parameter(j, unit)` states a parameter's unit.
-  `Fit.curveWith options` takes bounds, a gradient, names and a step limit (`CurveOptions`), and
-  returns `Error` with a `FitFailure` (no convergence, parameters the points cannot tell apart, a
-  parameter on a bound, a model not finite at the start); `Fit.curve` throws `FitFailedException`
-  naming it. Checked against NIST's 21 reference problems for nonlinear regression from both
-  starts: 39 of 42 runs agree to six digits or more in every parameter, standard deviation and
-  residual sum of squares, and the other three stop with a failure, never with wrong numbers.
+  `y = f(p, x)` by Levenberg–Marquardt and returns a `CurveFit`. Its `Parameters` are uncertain values
+  that carry every point's inputs through the curve's linearisation at the minimum, as `Fit.linear`'s
+  coefficients do. The points weigh by their uncertainties, an uncertain x by its effective variance,
+  and where no point has an uncertainty the fit takes it from the scatter. `fit.At x` and
+  `Chart.fitBand` carry the parameters' correlations; `fit.Parameter(j, unit)` states a parameter's
+  unit. `Fit.curveWith options` takes bounds, a gradient, names and a step limit (`CurveOptions`), and
+  returns `Error` with a `FitFailure`: no convergence, parameters the points cannot tell apart, a
+  parameter on a bound, or a model not finite at the start. `Fit.curve` throws `FitFailedException`
+  and names the failure. Checked against NIST's 21 reference problems for nonlinear regression from both
+  starts, 39 of 42 runs agree to six digits or more in every parameter, standard deviation and
+  residual sum of squares. The other three stop with a failure, never with wrong numbers.
 - **Peaks and decays.** `Fit.gaussian` and `Fit.gaussianOnLine` (a Gaussian on a straight
   background) return a `GaussianFit` with its amplitude, centre, σ, background, `Area` and `Fwhm`;
   `Fit.exponential` and `Fit.exponentialOnConstant` an `ExponentialFit` with its amplitude, τ,
   constant and `HalfLife`. Each reads its start values off the points, and its fields are typed
   views of one fit's correlated parameters.
 - **Peaks found and fitted on a spectrum** (Axym-Labs/marey#76). `Fit.peaks x y width` searches
-  the spectrum and fits every peak it finds; `Fit.peaksAt x y width guesses` fits peaks from rough
-  positions read off the graph; `Fit.peaksWith options` does either or both, with `x` ranges left
-  out (`PeakOptions.Exclude`, `Range.between`, `below`, `above`) and the background, window and
-  threshold chosen. Peaks within three widths of each other are fitted as one group, Gaussians on
+  the spectrum and fits every peak it finds, and `Fit.peaksAt x y width guesses` fits peaks from
+  rough positions read off the graph. `Fit.peaksWith options` does either or both, with `x` ranges
+  left out (`PeakOptions.Exclude`, `Range.between`, `below`, `above`) and the background, window
+  and threshold chosen. Peaks within three widths of each other are fitted as one group, Gaussians on
   a shared background, in a window moved to them until they settle, so a doublet's parameters keep
   their correlations. Each result is a `PeakFit` (centre, σ, area, FWHM, the group's `CurveFit`,
-  where it started and whether it was given or found) or a `PeakFailure` that names the guess and
-  why: no peak there, a centre that ran off, a peak lost to a neighbour that was not given, an
+  where it started and whether it was given or found) or a `PeakFailure`. A failure names the guess
+  and why: no peak there, a centre that ran off, a peak lost to a neighbour that was not given, an
   excluded range, too few points. The search filters the points by a Gaussian's second
   derivative, which a straight background passes as zero.
 - `Uncertain.counts label unit n`: the bins of a histogram, each its own input with Poisson's √N and
@@ -133,7 +134,7 @@ of them.
 
 - **A unit whose symbol already carries a prefix is not prefixed again.** An axis over
   `U.scaled "keV" 1e3 U.electronvolt` from 511 to 1332 keV was titled `E [kkeV]` over ticks 0.6 …
-  1.2; it is titled `E [MeV]`, as an electronvolt axis over the same energies is, and
+  1.2. It is now titled `E [MeV]`, as an electronvolt axis over the same energies is, and
   `Chart.withYPrefix Prefix.none` keeps `keV` over 600 … 1200. The same held for `U.parse "kPa"`
   (`kkPa`) and `U.scaled "km" 1e3 U.metre` (`kkm`), and for a quantity written with
   `UnitDisplay.quantity`. A prefix is believed only when the witness's scale is that prefix on the

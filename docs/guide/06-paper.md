@@ -23,13 +23,13 @@ panel, its plot at those fractions of the host's plot, and `withInsetZoom` marks
 on the host. `withPanelLetters LetterParen` letters the panels `(a)`, `(b)`, … in reading order
 when the figure is drawn.
 
-**Themes.** A theme is a record of resolved values: `Theme.modern`, the default, for a screen;
-`Theme.publication`, serif, framed, with ticks inside on all four sides, as physics journals print
-a figure; `Theme.tikz`, the same for a LaTeX document, with `siunitx` units; `Theme.notebook`,
-`Theme.presentation` and `Theme.dark`. They are adjusted rather than forked, `Theme.modern |>
-Theme.withPalette … |> Theme.scaleType 1.15`, and each can be measured for contrast. The default
-palette is Okabe and Ito's, reordered; `Palette.validate` simulates three kinds of colour blindness
-and reports the worst separation and contrast against a background.
+**Themes.** A theme is a record of resolved values. `Theme.modern`, the default, is for a screen,
+and `Theme.publication` is serif and framed, with ticks inside on all four sides, as physics
+journals print a figure. `Theme.tikz` is the same for a LaTeX document, with `siunitx` units, and
+there are `Theme.notebook`, `Theme.presentation` and `Theme.dark`. They are adjusted rather than
+forked, `Theme.modern |> Theme.withPalette … |> Theme.scaleType 1.15`, and each can be measured for
+contrast. The default palette is Okabe and Ito's, reordered; `Palette.validate` simulates three
+kinds of colour blindness and reports the worst separation and contrast against a background.
 
 ```fsharp
 for theme in [ Theme.modern; Theme.publication; Theme.dark ] do
@@ -126,13 +126,13 @@ printfn "oscillator.pdf: %d bytes" (System.IO.FileInfo "oscillator.pdf").Length
 
 ## Dense layers
 
-A scatter of 10⁵ points is 10⁵ paths in a PDF, 16 MB of them. `Chart.withRasterized 300.0` draws
-the last layer as one image at 300 dots per inch inside the vector figure, as matplotlib's
-`rasterized=True` does: the same scatter is about 1 MB, and the axes, the text and every other
+A scatter of 10⁵ points is 10⁵ paths in a PDF, 16 MB of them. `Chart.withRasterized 300.0` draws the
+last layer as one image at 300 dots per inch inside the vector figure, as matplotlib's
+`rasterized=True` does. The same scatter is then about 1 MB, and the axes, the text and every other
 layer stay vector. The Skia backend's PDF does it by itself. An SVG or TikZ figure goes through
-`SkiaBackend.rasterizeMarked` before its renderer, in .NET; an SVG embeds the image uncompressed,
-so a lower resolution suits it better. Under Fable, and through any other path, the layer is drawn
-as vectors.
+`SkiaBackend.rasterizeMarked` before its renderer, in .NET; an SVG embeds the image uncompressed, so
+a lower resolution suits it better. Under Fable, and through any other path, the layer is drawn as
+vectors.
 
 ```fsharp
 let denseX = Array.init 20000 (fun i -> float (i % 199) / 199.0 * 1.0<m>)

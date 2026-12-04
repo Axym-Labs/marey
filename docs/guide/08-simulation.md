@@ -100,9 +100,9 @@ steps hard discs with every contact resolved exactly in time order.
 
 ## A double pendulum
 
-Released from rest at θ₁ = 2 rad and θ₂ = 2.5 rad, the second bob's path over the first 20 s; the
-energy's relative drift over 300 s; and a Poincaré section, the second arm's angle and speed each
-time the first swings forward through the vertical:
+The pendulum is released from rest at θ₁ = 2 rad and θ₂ = 2.5 rad. The panels show the second bob's
+path over the first 20 s, the energy's relative drift over 300 s, and a Poincaré section, the second
+arm's angle and speed each time the first swings forward through the vertical.
 
 ```fsharp output=double-pendulum size=980x420
 let wrapAngle (a: float<rad>) = (float a - 2.0 * System.Math.PI * round (float a / (2.0 * System.Math.PI))) * 1.0<rad>

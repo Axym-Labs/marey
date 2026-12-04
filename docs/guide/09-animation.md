@@ -18,11 +18,11 @@ halfway. A shape's paint keeps it (below).
 
 ## Composing
 
-`Anim.map2` runs two animations side by side, for the longer of their durations, the shorter
-holding its last value; `Anim.andThen` runs one after the other, for the sum. `Anim.map` turns the
-values into something else, `Anim.stretch` scales the duration, and `Anim.ease` reparameterises
-the clock with one of the twenty-eight easings in `Ease`: quad, cubic, quart, sine, expo, circ,
-back, elastic and bounce, each in, out and in-out, and linear.
+`Anim.map2` runs two animations side by side, for the longer of their durations, the shorter holding
+its last value; `Anim.andThen` runs one after the other, for the sum. `Anim.map` turns the values
+into something else and `Anim.stretch` scales the duration. `Anim.ease` reparameterises the clock
+with one of the twenty-eight easings in `Ease`: quad, cubic, quart, sine, expo, circ, back, elastic
+and bounce, each in, out and in-out, and linear.
 
 ```fsharp
 let upAndDown = Anim.andThen climb (Anim.tween 1.0<s> 100.0<m> 0.0<m>)
@@ -107,10 +107,10 @@ square written from a corner becomes a circle written from three o'clock without
 
 `Anim.tween` interpolates a `Paint` and a `Stroke` as well. Two paints of one kind meet stop by
 stop, and a solid meets a gradient as that gradient in the solid's colour, so a paint opaque at both
-ends is opaque throughout. Their colours keep their chroma: the hue turns the shorter way round,
-the chroma runs straight from one end's to the other's, and it shrinks only where sRGB cannot show
-it, so a paint from blue to yellow passes through a teal, not a grey. A stroke's width, dashes and
-offset change smoothly, and its caps and joins change halfway.
+ends is opaque throughout. Their colours keep their chroma. The hue turns the shorter way round, and
+the chroma runs straight from one end's to the other's, shrinking only where sRGB cannot show it, so
+a paint from blue to yellow passes through a teal, not a grey. A stroke's width, dashes and offset
+change smoothly, and its caps and joins change halfway.
 
 `Film.ofScene extent frames` films an animation of nodes that has no figure behind it. Here is
 manim's first scene: a square drawn on, turned into a pink circle, and faded out.

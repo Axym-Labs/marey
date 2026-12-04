@@ -126,9 +126,9 @@ printfn "panels: %d, sharing their axes" byPeriod.Panels.Length
 A block with no `layer` is a scatter, and every layer of a block is one series, so `layer GeomLine`
 beside `layer GeomPoint` is a line with markers. `histogram`, `density` and `ecdf` take `x` alone
 and produce y. `facetWrap` draws one panel per level over shared axes, so a difference between
-panels is a difference in the data; anything that must agree across them, the colours, a colorbar,
-a histogram's bins, is computed before the split. The block returns a `Figure`, and every verb of
-the earlier sections applies to it.
+panels is a difference in the data. Anything that must agree across them (the colours, a colorbar, a
+histogram's bins) is computed before the split. The block returns a `Figure`, and every verb of the
+earlier sections applies to it.
 
 ## Warming against CO₂
 
