@@ -844,6 +844,190 @@ type ExponentialFit<[<Measure>] 'ux, [<Measure>] 'uy> =
         member f.XWitness = f.Curve.XUnit
         member f.YWitness = f.Curve.YUnit
 
+/// **A stretch of an axis, both ends included**, in the axis's unit: `Range.between 14.0 16.5`,
+/// `Range.below 2.0`, `Range.above 30.0`. An open end is infinite. Made by the functions of
+/// `Range`, which refuse an end that is not a number and a low end above the high one.
+type Range<[<Measure>] 'u> =
+    internal
+        { Lo: float<'u>
+          Hi: float<'u> }
+
+    /// The low end; −∞ for `Range.below`.
+    member r.Low: float<'u> = r.Lo
+
+    /// The high end; ∞ for `Range.above`.
+    member r.High: float<'u> = r.Hi
+
+    /// Whether `x` lies in the range, ends included.
+    member r.Contains(x: float<'u>) : bool = r.Lo <= x && x <= r.Hi
+
+    override r.ToString() =
+        let lo, hi = float r.Lo, float r.Hi
+
+        if Double.IsNegativeInfinity lo && Double.IsPositiveInfinity hi then "everywhere"
+        elif Double.IsNegativeInfinity lo then sprintf "below %g" hi
+        elif Double.IsPositiveInfinity hi then sprintf "above %g" lo
+        else sprintf "%g to %g" lo hi
+
+/// Ranges of an axis: what `PeakOptions.Exclude` leaves out of a peak search and its fits.
+[<RequireQualifiedAccess; CompilationRepresentation(CompilationRepresentationFlags.ModuleSuffix)>]
+module Range =
+
+    /// From `low` to `high`, both included. Either end may be infinite; neither may be NaN, and
+    /// `low` may not be above `high`.
+    let between (low: float<'u>) (high: float<'u>) : Range<'u> =
+        if Double.IsNaN(float low) || Double.IsNaN(float high) then
+            invalidArg "low" "Marey: a range's end is not a number."
+
+        if low > high then
+            invalidArg "high" (sprintf "Marey: a range from %g to %g runs backwards; give its low end first." (float low) (float high))
+
+        { Lo = low; Hi = high }
+
+    /// Everything up to `high`, included.
+    let below (high: float<'u>) : Range<'u> = between (LanguagePrimitives.FloatWithMeasure Double.NegativeInfinity) high
+
+    /// Everything from `low`, included.
+    let above (low: float<'u>) : Range<'u> = between low (LanguagePrimitives.FloatWithMeasure Double.PositiveInfinity)
+
+    /// Whether `x` lies in `range`, ends included.
+    let contains (x: float<'u>) (range: Range<'u>) : bool = range.Contains x
+
+/// The background under a group of peaks in `Fit.peaksWith`.
+[<RequireQualifiedAccess>]
+type PeakBackground =
+    /// A level: `level`.
+    | Constant
+    /// A straight line, `level + slope · (x − reference)`. The default.
+    | Line
+
+/// Where a fitted peak's start came from.
+[<RequireQualifiedAccess>]
+type PeakSource =
+    /// One of the positions the caller gave.
+    | Guessed
+    /// The search proposed it.
+    | Found
+
+/// **Why a peak was not fitted**, said of the position it started from (`Guess`), in x's numbers.
+[<RequireQualifiedAccess>]
+type PeakFailure =
+    /// Nothing stands above the background there: the fitted height is under the
+    /// `MinSignificance` standard uncertainties it needed (its height over its uncertainty is
+    /// `significance`; zero where the height fell to zero).
+    | NoPeak of guess: float * significance: float
+    /// The centre ended far from where it started, at `centre`: past one width from the guess,
+    /// or at the window's edge. Most often a neighbour that was not given pulled it away.
+    | RanOff of guess: float * centre: float
+    /// The points show a peak there (filtered as the search filters them, it stands `significance`
+    /// standard uncertainties above zero), but the fit could not hold it: its height fell to zero
+    /// or its width to nothing.
+    /// Most often a stronger neighbour that was not given took the window.
+    | Lost of guess: float * significance: float
+    /// The guess, or the centre the fit found for it, lies in a range `Exclude` leaves out.
+    | Excluded of guess: float * low: float * high: float
+    /// After the exclusions, the window around the guess's group has `points` points, and its
+    /// fit needs more than its `needed` parameters.
+    | TooFewPoints of guess: float * points: int * needed: int
+    /// The group's fit failed for this reason, which `message` says in words.
+    | FitFailed of guess: float * failure: FitFailure * message: string
+
+    /// The position the peak started from.
+    member f.Guess: float =
+        match f with
+        | NoPeak(g, _)
+        | RanOff(g, _)
+        | Lost(g, _)
+        | Excluded(g, _, _)
+        | TooFewPoints(g, _, _)
+        | FitFailed(g, _, _) -> g
+
+    /// Why, in a sentence that names the guess.
+    member f.Message: string =
+        match f with
+        | NoPeak(g, s) -> sprintf "near %g: no peak above the background (its height is %.2g of its standard uncertainties)" g s
+        | RanOff(g, c) -> sprintf "near %g: the centre ran off to %g; is there a neighbour that was not given?" g c
+        | Lost(g, z) -> sprintf "near %g: the points show a peak (%.2g standard uncertainties), but the fit lost it to its window; is there a stronger neighbour that was not given?" g z
+        | Excluded(g, lo, hi) -> sprintf "near %g: inside the excluded range %O" g { Lo = lo; Hi = hi }
+        | TooFewPoints(g, n, p) -> sprintf "near %g: the window has %d points left, too few for a fit of %d parameters" g n p
+        | FitFailed(g, _, m) -> sprintf "near %g: %s" g m
+
+    override f.ToString() = f.Message
+
+/// How `Fit.peaksWith` finds and fits peaks. Build it from `PeakOptions.Default` with `with`.
+[<NoEquality; NoComparison>]
+type PeakOptions<[<Measure>] 'ux> =
+    { /// Whether to search the spectrum for peaks. Where `Guesses` are given too, they are fitted
+      /// as well, and a peak found within half a width of one is left to it.
+      Search: bool
+      /// Rough positions of peaks, read off the graph, in x's unit.
+      Guesses: float<'ux> list
+      /// Ranges of x left out of everything: their points count for neither the search nor any
+      /// fit.
+      Exclude: Range<'ux> list
+      /// The background under each group of peaks.
+      Background: PeakBackground
+      /// How far each window reaches past its outermost peaks, in their FWHMs.
+      Window: float
+      /// The height, in its standard uncertainties, a fitted peak needs to count; also the
+      /// significance a peak the search proposes needs to be fitted at all.
+      MinSignificance: float
+      /// The most times a group is fitted again in a window moved to its fitted peaks.
+      MaxRounds: int }
+
+    /// Search, no guesses, nothing excluded, a straight background, windows 2.5 FWHM past their
+    /// peaks, peaks of 3 standard uncertainties or more, ten rounds at most.
+    static member Default: PeakOptions<'ux> =
+        { Search = true
+          Guesses = []
+          Exclude = []
+          Background = PeakBackground.Line
+          Window = 2.5
+          MinSignificance = 3.0
+          MaxRounds = 10 }
+
+/// **One peak of a spectrum fitted with its neighbours**: a Gaussian, `A · exp(−½ ((x − Centre)/σ)²)`,
+/// fitted in one model with every peak of its group (those within about three widths of each other)
+/// on a shared background, `Level + Slope · (x − Reference)`. `Curve` is that group's fit, so the
+/// parameters of a doublet keep their correlations: a ratio of two areas comes out right.
+[<NoEquality; NoComparison>]
+type PeakFit<[<Measure>] 'ux, [<Measure>] 'uy> =
+    { /// The peak's height above the background.
+      Amplitude: Uncertain<'uy>
+      Centre: Uncertain<'ux>
+      /// The standard deviation, positive.
+      Sigma: Uncertain<'ux>
+      /// The group's background at `Reference`.
+      Level: Uncertain<'uy>
+      /// The group's background slope; `None` for `PeakBackground.Constant`.
+      Slope: Uncertain<'uy / 'ux> option
+      /// Where the background's level is read: the middle of the window fitted.
+      Reference: float<'ux>
+      /// The group's fit: every peak's parameters (amplitude, centre, σ for each, in order of
+      /// centre), then the background's.
+      Curve: CurveFit<'ux, 'uy>
+      /// The position the fit started from.
+      Guess: float<'ux>
+      /// Whether the position was given or found.
+      Source: PeakSource
+      /// The height over its standard uncertainty.
+      Significance: float }
+
+    /// The area under the peak above the background, A σ √(2π).
+    member f.Area: Uncertain<'uy * 'ux> = f.Amplitude * f.Sigma * sqrt (2.0 * Math.PI)
+
+    /// The full width at half maximum, 2 √(2 ln 2) σ.
+    member f.Fwhm: Uncertain<'ux> = f.Sigma * (2.0 * sqrt (2.0 * log 2.0))
+
+    /// The group's curve at `x`: every peak of the group and the background, with its uncertainty.
+    member f.At(x: float<'ux>) : Uncertain<'uy> = f.Curve.At x
+
+    interface IFittedCurve<'ux, 'uy> with
+        member f.ValueAt x = f.Curve.At x
+        member f.Span = f.Curve.XRange
+        member f.XWitness = f.Curve.XUnit
+        member f.YWitness = f.Curve.YUnit
+
 /// Least-squares fits to uncertain points, weighted by their uncertainties, whose coefficients
 /// are uncertain values.
 [<RequireQualifiedAccess>]
@@ -1257,3 +1441,452 @@ module Fit =
           Constant = Some(fit.Parameter(2, yUnit))
           Reference = Parts.tag reference
           Curve = fit }
+
+    /// The search for peaks and the fits of their groups, on numbers in the axes' units.
+    module private Peaks =
+
+        let fwhmPerSigma = 2.0 * sqrt (2.0 * log 2.0)
+
+        /// A peak to fit: where it starts, whether it was given or found, and, for a given one,
+        /// its place among the guesses.
+        type Seed =
+            { StartsAt: float
+              Origin: PeakSource
+              Rank: int }
+
+        let seed (at: float) (origin: PeakSource) (rank: int) : Seed = { StartsAt = at; Origin = origin; Rank = rank }
+
+        let median (v: float[]) =
+            let s = Array.sort v
+            let n = s.Length
+            if n = 0 then nan elif n % 2 = 1 then s.[n / 2] else 0.5 * (s.[n / 2 - 1] + s.[n / 2])
+
+        /// **The points filtered for peaks** of FWHM about `width`: `px`, `py` sorted by x, each
+        /// with the standard uncertainty `pu`, convolved with the second derivative of a Gaussian
+        /// of that width (a Mexican hat, the filter of Mariscotti's search), the kernel at each
+        /// point made orthogonal to a constant and a slope about it so that a straight background
+        /// filters to zero. Each point's filtered value, and that value over its standard
+        /// uncertainty. Where no point has an uncertainty, each is taken as the scatter of
+        /// neighbouring points' differences.
+        let filter (px: float[]) (py: float[]) (pu: float[]) (width: float) : float[] * float[] =
+            let n = px.Length
+            let response = Array.zeroCreate<float> n
+            let significance = Array.zeroCreate<float> n
+
+            if n >= 5 then
+                let pu =
+                    if Array.exists (fun u -> u > 0.0) pu then
+                        pu
+                    else
+                        let noise = median (Array.init (n - 1) (fun i -> abs (py.[i + 1] - py.[i]))) / (0.6745 * sqrt 2.0)
+                        Array.create n (if noise > 0.0 then noise else 1.0)
+
+                let s = width / fwhmPerSigma
+                let reach = 4.0 * s
+                let mutable lo = 0
+                let mutable hi = 0
+
+                for i in 0 .. n - 1 do
+                    while px.[lo] < px.[i] - reach do
+                        lo <- lo + 1
+
+                    while hi < n - 1 && px.[hi + 1] <= px.[i] + reach do
+                        hi <- hi + 1
+
+                    let m = hi - lo + 1
+                    let d = Array.init m (fun k -> px.[lo + k] - px.[i])
+
+                    let k =
+                        d
+                        |> Array.map (fun d ->
+                            let t = d / s
+                            (1.0 - t * t) * exp (-0.5 * t * t))
+
+                    // Less the straight line that fits the kernel best (unweighted), so that a
+                    // constant and a slope under the peak filter to zero.
+                    let sd = Array.sum d
+                    let sdd = Array.sumBy (fun d -> d * d) d
+                    let sk = Array.sum k
+                    let sdk = Array.fold2 (fun a d k -> a + d * k) 0.0 d k
+                    let det = float m * sdd - sd * sd
+
+                    let a, b =
+                        if m >= 2 && det > 0.0 then (sk * sdd - sd * sdk) / det, (float m * sdk - sd * sk) / det
+                        else sk / float m, 0.0
+
+                    let k = Array.init m (fun j -> k.[j] - a - b * d.[j])
+                    let r = Array.init m (fun j -> k.[j] * py.[lo + j]) |> Array.sum
+                    let v = Array.init m (fun j -> k.[j] * k.[j] * pu.[lo + j] * pu.[lo + j]) |> Array.sum
+                    response.[i] <- r
+                    significance.[i] <- if v > 0.0 then r / sqrt v else 0.0
+
+            response, significance
+
+        /// **Candidate peaks**: the local maxima of the filtered points that stand `threshold`
+        /// standard uncertainties above zero, with that significance. A shoulder on a strong
+        /// peak is a maximum of the filter of its own. Maxima closer than half a width are one
+        /// peak's, and the most significant stays.
+        let candidates (px: float[]) (response: float[], significance: float[]) (width: float) (threshold: float) : (float * float) list =
+            let n = px.Length
+
+            let maxima =
+                [ for i in 0 .. n - 1 do
+                      let left = i = 0 || response.[i] >= response.[i - 1]
+                      let right = i = n - 1 || response.[i] > response.[i + 1]
+
+                      if left && right && response.[i] > 0.0 && significance.[i] >= threshold then
+                          yield px.[i], significance.[i] ]
+
+            let merged = ResizeArray<float * float>()
+
+            for x, z in maxima do
+                if merged.Count > 0 && x - fst merged.[merged.Count - 1] < 0.5 * width then
+                    if z > snd merged.[merged.Count - 1] then
+                        merged.[merged.Count - 1] <- (x, z)
+                else
+                    merged.Add(x, z)
+
+            List.ofSeq merged
+
+        /// The most significant filtered value within half a width of `at`; zero where no point is.
+        let near (px: float[]) (significance: float[]) (width: float) (at: float) : float =
+            let mutable best = 0.0
+
+            for i in 0 .. px.Length - 1 do
+                if abs (px.[i] - at) <= 0.5 * width && significance.[i] > best then
+                    best <- significance.[i]
+
+            best
+
+        /// The seeds in order of position, in groups of those closer than three widths: further apart, the window of
+        /// one ends halfway to the next, where a neighbour of the same height has fallen below a
+        /// five-hundredth of it.
+        let groups (width: float) (seeds: Seed list) : Seed list list =
+            let sorted = seeds |> List.sortBy (fun s -> s.StartsAt)
+
+            let rec go (current: Seed list) (acc: Seed list list) (rest: Seed list) =
+                match rest, current with
+                | [], [] -> List.rev acc
+                | [], _ -> List.rev (List.rev current :: acc)
+                | s :: tail, [] -> go [ s ] acc tail
+                | s :: tail, last :: _ when s.StartsAt - last.StartsAt < 3.0 * width -> go (s :: current) acc tail
+                | s :: tail, _ -> go [ s ] (List.rev current :: acc) tail
+
+            go [] [] sorted
+
+    /// One group of peaks fitted together in a window that follows them, and each seed's result.
+    /// `left` and `right` are as far as the window may reach: halfway to the neighbouring groups.
+    let private fitGroup
+        (options: PeakOptions<'ux>)
+        (x: Uncertain<'ux>[])
+        (y: Uncertain<'uy>[])
+        (xv: float[])
+        (yv: float[])
+        (kept: int[])
+        (exclude: (float * float)[])
+        (localSignificance: float -> float)
+        (width: float)
+        (left: float)
+        (right: float)
+        (group: Peaks.Seed list)
+        : (Peaks.Seed * Result<PeakFit<'ux, 'uy>, PeakFailure>) list =
+        let line = options.Background = PeakBackground.Line
+        let nb = if line then 2 else 1
+        let sigma0 = width / Peaks.fwhmPerSigma
+
+        // The points inside [lo, hi] that are kept, in order of x.
+        let inside (lo: float) (hi: float) = kept |> Array.filter (fun i -> lo <= xv.[i] && xv.[i] <= hi)
+
+        let rec attempt (seeds: Peaks.Seed list) (failed: (Peaks.Seed * Result<PeakFit<'ux, 'uy>, PeakFailure>) list) =
+            match seeds with
+            | [] -> failed
+            | _ ->
+                let seeds = Array.ofList seeds
+                let n = seeds.Length
+                let count = 3 * n + nb
+                let guess = seeds |> Array.map (fun s -> s.StartsAt)
+
+                let names =
+                    Array.append
+                        (seeds
+                         |> Array.collect (fun s -> [| sprintf "amplitude near %g" s.StartsAt; sprintf "centre near %g" s.StartsAt; sprintf "σ near %g" s.StartsAt |]))
+                        (if line then [| "level"; "slope" |] else [| "level" |])
+
+                let drop (j: int) (why: PeakFailure) =
+                    attempt (seeds |> Array.indexed |> Array.filter (fun (i, _) -> i <> j) |> Array.map snd |> List.ofArray) ((seeds.[j], Error why) :: failed)
+
+                let all (why: Peaks.Seed -> PeakFailure) =
+                    (seeds |> Array.map (fun s -> s, Error(why s)) |> List.ofArray) @ failed
+
+                // A centre that ran off from where nothing stands out was not pulled by a
+                // neighbour: there is no peak there.
+                let ranOff (g: float) (c: float) =
+                    let z = localSignificance g
+                    if z < options.MinSignificance then PeakFailure.NoPeak(g, z) else PeakFailure.RanOff(g, c)
+
+                let lost (g: float) =
+                    let z = localSignificance g
+                    if z < options.MinSignificance then PeakFailure.NoPeak(g, 0.0) else PeakFailure.Lost(g, z)
+
+                // One round: the window around the centres and σs given, the fit in it from `start`
+                // (`None`: read off the window's points).
+                let rec round (k: int) (centres: float[]) (sigmas: float[]) (previous: (float[] * float) option) (lastWindow: int[]) =
+                    let reach j = options.Window * (min (4.0 * width) (max (0.25 * width) (Peaks.fwhmPerSigma * sigmas.[j])))
+                    let lo = max left (Array.init n (fun j -> centres.[j] - reach j) |> Array.min)
+                    let hi = min right (Array.init n (fun j -> centres.[j] + reach j) |> Array.max)
+                    let window = inside lo hi
+
+                    if window.Length <= count then
+                        all (fun s -> PeakFailure.TooFewPoints(s.StartsAt, window.Length, count))
+                    else
+                        let wx = window |> Array.map (fun i -> xv.[i])
+                        let wy = window |> Array.map (fun i -> yv.[i])
+                        let reference = 0.5 * (wx.[0] + wx.[wx.Length - 1])
+                        let level0, slope0 = Guess.ends wx wy reference
+                        let level0, slope0 = if line then level0, slope0 else Guess.mean [| level0 + slope0 * (wx.[0] - reference); level0 + slope0 * (wx.[wx.Length - 1] - reference) |], 0.0
+                        let size = (wy |> Array.map abs |> Array.max) + 1e-300
+
+                        let start =
+                            match previous with
+                            | Some(p, oldReference) ->
+                                let p = Array.copy p
+                                // The level, read at the old reference, moved to the new one.
+                                if line then p.[3 * n] <- p.[3 * n] + p.[3 * n + 1] * (reference - oldReference)
+                                p
+                            | None ->
+                                Array.append
+                                    (Array.init n (fun j ->
+                                        let c = guess.[j]
+                                        let nearest = wx |> Array.mapi (fun i v -> i, abs (v - c)) |> Array.minBy snd |> fst
+                                        let h = wy.[nearest] - (level0 + slope0 * (wx.[nearest] - reference))
+                                        [| max h (1e-3 * size); c; sigma0 |])
+                                     |> Array.concat)
+                                    (if line then [| level0; slope0 |] else [| level0 |])
+
+                        // Centres held inside the window, heights and σs above zero.
+                        for j in 0 .. n - 1 do
+                            start.[3 * j] <- max start.[3 * j] (1e-3 * size)
+                            start.[3 * j + 1] <- min wx.[wx.Length - 1] (max wx.[0] start.[3 * j + 1])
+                            start.[3 * j + 2] <- max start.[3 * j + 2] (1e-3 * sigma0)
+
+                        let lower = Array.init count (fun k -> if k < 3 * n then (if k % 3 = 1 then wx.[0] else 0.0) else Double.NegativeInfinity)
+                        let upper = Array.init count (fun k -> if k < 3 * n && k % 3 = 1 then wx.[wx.Length - 1] else Double.PositiveInfinity)
+
+                        let value (p: float[]) (x: float) =
+                            let mutable s = p.[3 * n] + (if line then p.[3 * n + 1] * (x - reference) else 0.0)
+
+                            for j in 0 .. n - 1 do
+                                let t = (x - p.[3 * j + 1]) / p.[3 * j + 2]
+                                s <- s + p.[3 * j] * exp (-0.5 * t * t)
+
+                            s
+
+                        let gradient (p: float[]) (x: float) =
+                            let g = Array.zeroCreate<float> count
+
+                            for j in 0 .. n - 1 do
+                                let a, c, s = p.[3 * j], p.[3 * j + 1], p.[3 * j + 2]
+                                let t = (x - c) / s
+                                let e = exp (-0.5 * t * t)
+                                g.[3 * j] <- e
+                                g.[3 * j + 1] <- a * e * t / s
+                                g.[3 * j + 2] <- a * e * t * t / s
+
+                            g.[3 * n] <- 1.0
+                            if line then g.[3 * n + 1] <- x - reference
+                            g
+
+                        let model (p: float[]) (x: float<'ux>) : float<'uy> = Parts.tag (value p (float x))
+
+                        let curveOptions =
+                            { CurveOptions.Default with
+                                Lower = lower
+                                Upper = upper
+                                Gradient = Some gradient
+                                Names = names }
+
+                        match curveWith curveOptions model start (window |> Array.map (fun i -> x.[i])) (window |> Array.map (fun i -> y.[i])) with
+                        | Error(FitFailure.AtBound(k, bound)) when k < 3 * n ->
+                            let j = k / 3
+
+                            match k % 3 with
+                            | 0 -> drop j (lost guess.[j])
+                            | 1 -> drop j (ranOff guess.[j] bound)
+                            | _ -> drop j (lost guess.[j])
+                        | Error failure -> all (fun s -> PeakFailure.FitFailed(s.StartsAt, failure, explain names failure))
+                        | Ok fit ->
+                            let p = fit.Parameters |> Array.map (fun q -> float q.Value)
+                            let c = Array.init n (fun j -> p.[3 * j + 1])
+                            let s = Array.init n (fun j -> p.[3 * j + 2])
+                            let away = Array.init n (fun j -> abs (c.[j] - guess.[j]))
+                            let far = Array.init n id |> Array.maxBy (fun j -> away.[j])
+
+                            if away.[far] > width then
+                                drop far (ranOff guess.[far] c.[far])
+                            else
+                                let settled =
+                                    window = lastWindow
+                                    || (Array.forall2 (fun a b -> abs (a - b) <= 0.02 * width) c centres
+                                        && Array.forall2 (fun a b -> abs (a / b - 1.0) <= 0.1) s sigmas)
+
+                                if not settled && k < options.MaxRounds then
+                                    round (k + 1) c s (Some(p, reference)) window
+                                else
+                                    let z = Array.init n (fun j -> let a = fit.Parameters.[3 * j] in float a.Value / float a.Uncertainty)
+                                    let weakest = Array.init n id |> Array.minBy (fun j -> z.[j])
+
+                                    let outside =
+                                        Array.init n id
+                                        |> Array.tryPick (fun j ->
+                                            exclude |> Array.tryFind (fun (lo, hi) -> lo <= c.[j] && c.[j] <= hi) |> Option.map (fun r -> j, r))
+
+                                    if not (z.[weakest] >= options.MinSignificance) then
+                                        drop weakest (PeakFailure.NoPeak(guess.[weakest], z.[weakest]))
+                                    else
+                                        match outside with
+                                        | Some(j, (lo, hi)) -> drop j (PeakFailure.Excluded(guess.[j], lo, hi))
+                                        | None ->
+                                            let xUnit, yUnit = fit.XUnit, fit.YUnit
+
+                                            let fits =
+                                                seeds
+                                                |> Array.mapi (fun j seed ->
+                                                    seed,
+                                                    Ok
+                                                        { Amplitude = fit.Parameter(3 * j, yUnit)
+                                                          Centre = fit.Parameter(3 * j + 1, xUnit)
+                                                          Sigma = fit.Parameter(3 * j + 2, xUnit)
+                                                          Level = fit.Parameter(3 * n, yUnit)
+                                                          Slope = (if line then Some(fit.Parameter(3 * n + 1, U.div yUnit xUnit)) else None)
+                                                          Reference = Parts.tag reference
+                                                          Curve = fit
+                                                          Guess = Parts.tag seed.StartsAt
+                                                          Source = seed.Origin
+                                                          Significance = z.[j] })
+                                                |> List.ofArray
+
+                                            fits @ failed
+
+                round 1 guess (Array.create n sigma0) None [||]
+
+        attempt group []
+
+    /// **Peaks fitted on a spectrum**, found by a search, started from rough positions, or both,
+    /// as `options` say: each peak a Gaussian, fitted in one model with the peaks within about three
+    /// widths of it on a shared background (`PeakFit`). `width` is a rough FWHM of the peaks in x's
+    /// unit, as read off the graph; the fit finds each peak's own.
+    ///
+    /// Points in a range of `options.Exclude` are left out first, of the search and of every fit.
+    /// Each group is fitted in a window reaching `options.Window` FWHMs past its outermost peaks
+    /// (and no further than halfway to the next group), moved to the fitted centres and fitted
+    /// again until the centres move by under a fiftieth of a width and the σs by under a tenth,
+    /// or `options.MaxRounds` times. A peak whose height is under `options.MinSignificance`
+    /// standard uncertainties, whose centre ends more than a width from where it started or in an
+    /// excluded range, is taken out and its group fitted again without it.
+    ///
+    /// The search (`options.Search`) filters the points by the second derivative of a Gaussian of
+    /// the width given, which a straight background passes as zero, and proposes each maximum
+    /// that stands `options.MinSignificance` standard uncertainties above zero; a given guess
+    /// within half a width of one takes its place. A peak the search proposed that the fit then
+    /// rejects is left out of the results; a guess that fails is reported, with why.
+    ///
+    /// Each guess has its result in the guesses' order where there is no search, and every result
+    /// is in order of position where there is one. The points may have uncertainties (Poisson
+    /// counts, net counts with a stated uncertainty) or none (the uncertainty is then the scatter,
+    /// as in `curveWith`). Bad input (no search and no guesses, a width that is not positive, a
+    /// mixture of points with and without an uncertainty) throws `ArgumentException`.
+    let peaksWith
+        (options: PeakOptions<'ux>)
+        (x: seq<Uncertain<'ux>>)
+        (y: seq<Uncertain<'uy>>)
+        (width: float<'ux>)
+        : Result<PeakFit<'ux, 'uy>, PeakFailure> list =
+        let x, y = Array.ofSeq x, Array.ofSeq y
+        let width = float width
+
+        if not (width > 0.0) || Double.IsInfinity width then
+            invalidArg "width" (sprintf "Marey: the peaks' width is %g; give a rough FWHM above zero, in x's unit." width)
+
+        if not options.Search && List.isEmpty options.Guesses then
+            invalidArg "options" "Marey: with no search and no guesses there are no peaks to fit. Search, or give rough positions."
+
+        if not (options.Window > 0.0) then
+            invalidArg "options" (sprintf "Marey: PeakOptions.Window is %g FWHMs; it must be above zero." options.Window)
+
+        if options.MaxRounds < 1 then
+            invalidArg "options" "Marey: PeakOptions.MaxRounds must be one or more."
+
+        for g in options.Guesses do
+            if Double.IsNaN(float g) || Double.IsInfinity(float g) then
+                invalidArg "options" "Marey: a guess is not a finite number."
+
+        let _, xs = LeastSquares.coordinates x
+        let _, ys = LeastSquares.coordinates y
+        LeastSquares.check "the peaks" 1 xs ys
+        LeastSquares.fromScatter "the peaks" (ys |> Array.map (fun c -> c.Standard * c.Standard)) |> ignore
+        let xv = xs |> Array.map (fun c -> c.Value)
+        let yv = ys |> Array.map (fun c -> c.Value)
+
+        let exclude =
+            options.Exclude |> List.map (fun r -> float r.Low, float r.High) |> Array.ofList
+
+        let excludedAt (v: float) = exclude |> Array.tryFind (fun (lo, hi) -> lo <= v && v <= hi)
+
+        let kept =
+            Array.init xv.Length id
+            |> Array.filter (fun i -> (excludedAt xv.[i]).IsNone)
+            |> Array.sortBy (fun i -> xv.[i])
+
+        let given =
+            options.Guesses |> List.mapi (fun i g -> Peaks.seed (float g) PeakSource.Guessed i)
+
+        let refused, seeded =
+            given
+            |> List.partition (fun s -> (excludedAt s.StartsAt).IsSome)
+
+        let refused =
+            refused
+            |> List.map (fun s ->
+                let lo, hi = (excludedAt s.StartsAt).Value
+                s, Error(PeakFailure.Excluded(s.StartsAt, lo, hi)))
+
+        let px = kept |> Array.map (fun i -> xv.[i])
+        let filtered = Peaks.filter px (kept |> Array.map (fun i -> yv.[i])) (kept |> Array.map (fun i -> ys.[i].Standard)) width
+
+        let found =
+            if not options.Search then
+                []
+            else
+                Peaks.candidates px filtered width options.MinSignificance
+                |> List.filter (fun (c, _) -> seeded |> List.forall (fun s -> abs (s.StartsAt - c) >= 0.5 * width))
+                |> List.map (fun (c, _) -> Peaks.seed c PeakSource.Found -1)
+
+        let groups = Peaks.groups width (seeded @ found) |> Array.ofList
+
+        let results =
+            groups
+            |> Array.mapi (fun k group ->
+                let first = (List.head group).StartsAt
+                let last = (List.last group).StartsAt
+                let left = if k = 0 then Double.NegativeInfinity else 0.5 * ((List.last groups.[k - 1]).StartsAt + first)
+                let right = if k = groups.Length - 1 then Double.PositiveInfinity else 0.5 * (last + (List.head groups.[k + 1]).StartsAt)
+                fitGroup options x y xv yv kept exclude (Peaks.near px (snd filtered) width) width left right group)
+            |> List.concat
+            |> List.append refused
+            |> List.filter (fun (s, r) -> s.Origin = PeakSource.Guessed || Result.isOk r)
+
+        if options.Search then
+            results |> List.sortBy (fun (s, _) -> s.StartsAt) |> List.map snd
+        else
+            results |> List.sortBy (fun (s, _) -> s.Rank) |> List.map snd
+
+    /// **Every peak of a spectrum, found and fitted**: `Fit.peaks channels counts 4.0` for peaks
+    /// about four channels wide (FWHM). See `peaksWith`, whose defaults it uses with the search on;
+    /// the results are in order of position, and only peaks that held are among them.
+    let peaks (x: seq<Uncertain<'ux>>) (y: seq<Uncertain<'uy>>) (width: float<'ux>) : Result<PeakFit<'ux, 'uy>, PeakFailure> list =
+        peaksWith { PeakOptions.Default with Search = true } x y width
+
+    /// **Peaks fitted from rough positions**, read off the graph, with no search: one result per
+    /// guess, in the guesses' order, a fit or why there is none. See `peaksWith`.
+    let peaksAt (x: seq<Uncertain<'ux>>) (y: seq<Uncertain<'uy>>) (width: float<'ux>) (guesses: seq<float<'ux>>) : Result<PeakFit<'ux, 'uy>, PeakFailure> list =
+        peaksWith { PeakOptions.Default with Search = false; Guesses = List.ofSeq guesses } x y width

@@ -106,6 +106,44 @@ let private curves () : string list =
       yield! close "r(amplitude, σ)" 1e-9 -0.5809370802434078 (Uncertain.correlation peak.Amplitude peak.Sigma)
       yield! close "χ²" 1e-9 30.531718870756542 peak.Curve.ChiSquared ]
 
+/// Peaks found by the search and fitted under JavaScript as under .NET: a doublet and a lone line
+/// on a sloping background with a wobble, a range left out, and the words of two failures.
+let private peaks () : string list =
+    let close (name: string) (relative: float) (expected: float) (actual: float) =
+        if abs (expected - actual) <= relative * abs expected then []
+        else [ sprintf "%s: expected %.17g, got %.17g" name expected actual ]
+
+    let c = Array.init 160 float
+    let g a m w x = a * exp (-0.5 * ((x - m) / (w / 2.3548200450309493)) ** 2.0)
+
+    let n =
+        c |> Array.map (fun c -> Math.Round(g 600.0 40.3 5.0 c + g 300.0 47.1 5.0 c + g 200.0 110.6 5.0 c + 50.0 - 0.1 * c + 6.0 * sin (1.7 * c)))
+
+    let x = Uncertain.exactly (U.one.Of c)
+    let y = Uncertain.counts "Counts" U.one n
+    let found = Fit.peaksWith { PeakOptions.Default with Exclude = [ Range.above 140.0 ] } x y 5.0 |> List.choose (function Ok p -> Some p | Error _ -> None)
+
+    let expected =
+        [ 40.292492229301992, 0.069496150894508696, 3194.7129271064264, 86.316168588822336
+          47.089905551988771, 0.12207902466696671, 1608.3391859138258, 76.972139647642337
+          110.59425596568592, 0.089138914549916473, 1067.8740243450382, 44.286030379460534 ]
+
+    let messages =
+        Fit.peaksAt x y 5.0 [ 80.0; 150.0 ] |> List.map (function Ok _ -> "a peak" | Error e -> e.Message)
+
+    [ if found.Length <> 3 then
+          yield sprintf "peaks: expected 3 found, got %d" found.Length
+      else
+          for k, (p, (centre, uc, area, ua)) in List.indexed (List.zip found expected) do
+              yield! close (sprintf "peak %d centre" k) 1e-9 centre (float p.Centre.Value)
+              yield! close (sprintf "peak %d u(centre)" k) 1e-8 uc (float p.Centre.Uncertainty)
+              yield! close (sprintf "peak %d area" k) 1e-9 area (float p.Area.Value)
+              yield! close (sprintf "peak %d u(area)" k) 1e-8 ua (float p.Area.Uncertainty)
+      if messages
+         <> [ "near 80: no peak above the background (its height is 0.041 of its standard uncertainties)"
+              "near 150: no peak above the background (its height is 0.17 of its standard uncertainties)" ] then
+          yield sprintf "peaks: the failures read %A" messages ]
+
 /// Monte Carlo checks drawn under JavaScript as .NET draws them: the generator, every shape of
 /// input, the t's gamma draw and the correlated normals give the same values to the last bits a
 /// sum and a sort can move.
@@ -178,4 +216,5 @@ let check () : string list =
       yield! reports ()
       yield! fit ()
       yield! curves ()
+      yield! peaks ()
       yield! monteCarlo () ]

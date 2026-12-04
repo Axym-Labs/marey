@@ -509,6 +509,115 @@ namespace Marey
 
         member HalfLife: Uncertain<'ux>
 
+    type Range<[<Measure>] 'u> =
+
+        member Contains: x: float<'u> -> bool
+
+        override ToString: unit -> string
+
+        member High: float<'u>
+
+        member Low: float<'u>
+
+    [<RequireQualifiedAccess;
+      CompilationRepresentation (enum<CompilationRepresentationFlags> (4))>]
+    module Range =
+
+        val between: low: float<'u> -> high: float<'u> -> Range<'u>
+
+        val below: high: float<'u> -> Range<'u>
+
+        val above: low: float<'u> -> Range<'u>
+
+        val contains: x: float<'u> -> range: Range<'u> -> bool
+
+    [<RequireQualifiedAccess>]
+    type PeakBackground =
+
+        | Constant
+
+        | Line
+
+    [<RequireQualifiedAccess>]
+    type PeakSource =
+
+        | Guessed
+
+        | Found
+
+    [<RequireQualifiedAccess>]
+    type PeakFailure =
+
+        | NoPeak of guess: float * significance: float
+
+        | RanOff of guess: float * centre: float
+
+        | Lost of guess: float * significance: float
+
+        | Excluded of guess: float * low: float * high: float
+
+        | TooFewPoints of guess: float * points: int * needed: int
+
+        | FitFailed of guess: float * failure: FitFailure * message: string
+
+        override ToString: unit -> string
+
+        member Guess: float
+
+        member Message: string
+
+    [<NoEquality; NoComparison>]
+    type PeakOptions<[<Measure>] 'ux> =
+        {
+
+          Search: bool
+
+          Guesses: float<'ux> list
+
+          Exclude: Range<'ux> list
+
+          Background: PeakBackground
+
+          Window: float
+
+          MinSignificance: float
+
+          MaxRounds: int
+        }
+
+        static member Default: PeakOptions<'ux>
+
+    [<NoEquality; NoComparison>]
+    type PeakFit<[<Measure>] 'ux,[<Measure>] 'uy> =
+        {
+
+          Amplitude: Uncertain<'uy>
+          Centre: Uncertain<'ux>
+
+          Sigma: Uncertain<'ux>
+
+          Level: Uncertain<'uy>
+
+          Slope: Uncertain<'uy/'ux> option
+
+          Reference: float<'ux>
+
+          Curve: CurveFit<'ux,'uy>
+
+          Guess: float<'ux>
+
+          Source: PeakSource
+
+          Significance: float
+        }
+        interface IFittedCurve<'ux,'uy>
+
+        member At: x: float<'ux> -> Uncertain<'uy>
+
+        member Area: Uncertain<'ux 'uy>
+
+        member Fwhm: Uncertain<'ux>
+
     [<RequireQualifiedAccess>]
     module Fit =
 
@@ -548,6 +657,23 @@ namespace Marey
         val exponentialOnConstant:
           x: Uncertain<'ux> seq ->
             y: Uncertain<'uy> seq -> ExponentialFit<'ux,'uy>
+
+        val peaksWith:
+          options: PeakOptions<'ux> ->
+            x: Uncertain<'ux> seq ->
+            y: Uncertain<'uy> seq ->
+            width: float<'ux> -> Result<PeakFit<'ux,'uy>,PeakFailure> list
+
+        val peaks:
+          x: Uncertain<'ux> seq ->
+            y: Uncertain<'uy> seq ->
+            width: float<'ux> -> Result<PeakFit<'ux,'uy>,PeakFailure> list
+
+        val peaksAt:
+          x: Uncertain<'ux> seq ->
+            y: Uncertain<'uy> seq ->
+            width: float<'ux> ->
+            guesses: float<'ux> seq -> Result<PeakFit<'ux,'uy>,PeakFailure> list
 
 namespace Marey
 
@@ -839,6 +965,51 @@ namespace Marey.CSharp
                        Marey.LinearFit<1,1>
 
         static member
+          FitPeaks: x: System.Collections.Generic.IEnumerable<Marey.Uncertain<1>> *
+                    y: System.Collections.Generic.IEnumerable<Marey.Uncertain<1>> *
+                    width: float *
+                    [<System.Runtime.InteropServices.Optional;
+                      System.Runtime.InteropServices.DefaultParameterValue
+                      ((null :> obj))>] exclude: Marey.Range<1> array *
+                    [<System.Runtime.InteropServices.Optional;
+                      System.Runtime.InteropServices.DefaultParameterValue
+                      ((null :> obj))>] guesses: float array *
+                    [<System.Runtime.InteropServices.Optional;
+                      System.Runtime.InteropServices.DefaultParameterValue
+                      ((false :> obj))>] constantBackground: bool *
+                    [<System.Runtime.InteropServices.Optional;
+                      System.Runtime.InteropServices.DefaultParameterValue
+                      ((2.5 :> obj))>] window: float *
+                    [<System.Runtime.InteropServices.Optional;
+                      System.Runtime.InteropServices.DefaultParameterValue
+                      ((3.0 :> obj))>] minSignificance: float *
+                    [<System.Runtime.InteropServices.Optional;
+                      System.Runtime.InteropServices.DefaultParameterValue
+                      ((10 :> obj))>] maxRounds: int ->
+                      Result<Marey.PeakFit<1,1>,Marey.PeakFailure> array
+
+        static member
+          FitPeaksAt: x: System.Collections.Generic.IEnumerable<Marey.Uncertain<1>> *
+                      y: System.Collections.Generic.IEnumerable<Marey.Uncertain<1>> *
+                      width: float * guesses: float array *
+                      [<System.Runtime.InteropServices.Optional;
+                        System.Runtime.InteropServices.DefaultParameterValue
+                        ((null :> obj))>] exclude: Marey.Range<1> array *
+                      [<System.Runtime.InteropServices.Optional;
+                        System.Runtime.InteropServices.DefaultParameterValue
+                        ((false :> obj))>] constantBackground: bool *
+                      [<System.Runtime.InteropServices.Optional;
+                        System.Runtime.InteropServices.DefaultParameterValue
+                        ((2.5 :> obj))>] window: float *
+                      [<System.Runtime.InteropServices.Optional;
+                        System.Runtime.InteropServices.DefaultParameterValue
+                        ((3.0 :> obj))>] minSignificance: float *
+                      [<System.Runtime.InteropServices.Optional;
+                        System.Runtime.InteropServices.DefaultParameterValue
+                        ((10 :> obj))>] maxRounds: int ->
+                        Result<Marey.PeakFit<1,1>,Marey.PeakFailure> array
+
+        static member
           Model: f: System.Func<Marey.Uncertain<1>,Marey.Uncertain<1>> *
                  a: Marey.Uncertain<1> -> Marey.MonteCarloModel<1>
 
@@ -872,6 +1043,12 @@ namespace Marey.CSharp
                         System.Runtime.InteropServices.DefaultParameterValue
                         ((null :> obj))>] unit: Marey.IUnit ->
                         Marey.Uncertain<1>
+
+        static member RangeAbove: low: float -> Marey.Range<1>
+
+        static member RangeBelow: high: float -> Marey.Range<1>
+
+        static member RangeBetween: low: float * high: float -> Marey.Range<1>
 
         static member
           Rectangular: label: string * value: float * halfWidth: float *

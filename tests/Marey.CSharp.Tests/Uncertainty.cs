@@ -147,6 +147,29 @@ public class UncertaintyFromCSharp
     }
 
     [Fact]
+    public void PeaksFoundAndFromGuesses()
+    {
+        var channels = Enumerable.Range(0, 200).Select(i => (double)i).ToArray();
+        double Peak(double a, double c, double x) => a * Math.Exp(-0.5 * Math.Pow((x - c) / 2.0, 2));
+        var counts = channels.Select(x => Math.Round(Peak(900.0, 50.0, x) + Peak(400.0, 120.0, x) + 60.0)).ToArray();
+        var x = Uncertainty.Exactly(channels);
+        var y = Uncertainty.Counts("Counts", counts);
+
+        var found = Uncertainty.FitPeaks(x, y, 4.7);
+        Assert.Equal(2, found.Length);
+        Assert.Equal(50.0, found[0].ResultValue.Centre.Value, 1);
+        Assert.Equal(PeakSource.Found, found[1].ResultValue.Source);
+
+        var some = Uncertainty.FitPeaks(x, y, 4.7, exclude: new[] { Uncertainty.RangeAbove(100.0) });
+        Assert.Single(some);
+
+        var guessed = Uncertainty.FitPeaksAt(x, y, 4.7, new[] { 121.0, 85.0, 150.0 }, exclude: new[] { Uncertainty.RangeBetween(140.0, 160.0) });
+        Assert.Equal(120.0, guessed[0].ResultValue.Centre.Value, 1);
+        Assert.True(guessed[1].IsError && guessed[1].ErrorValue.IsNoPeak);
+        Assert.StartsWith("near 150: inside the excluded range 140 to 160", guessed[2].ErrorValue.Message);
+    }
+
+    [Fact]
     public void AMonteCarloCheck()
     {
         var a = Uncertainty.Standard("a", 1.0, 0.1);

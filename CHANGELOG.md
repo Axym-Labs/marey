@@ -93,10 +93,22 @@ of them.
   `Fit.exponential` and `Fit.exponentialOnConstant` an `ExponentialFit` with its amplitude, τ,
   constant and `HalfLife`. Each reads its start values off the points, and its fields are typed
   views of one fit's correlated parameters.
+- **Peaks found and fitted on a spectrum** (Axym-Labs/marey#76). `Fit.peaks x y width` searches
+  the spectrum and fits every peak it finds; `Fit.peaksAt x y width guesses` fits peaks from rough
+  positions read off the graph; `Fit.peaksWith options` does either or both, with `x` ranges left
+  out (`PeakOptions.Exclude`, `Range.between`, `below`, `above`) and the background, window and
+  threshold chosen. Peaks within three widths of each other are fitted as one group, Gaussians on
+  a shared background, in a window moved to them until they settle, so a doublet's parameters keep
+  their correlations. Each result is a `PeakFit` (centre, σ, area, FWHM, the group's `CurveFit`,
+  where it started and whether it was given or found) or a `PeakFailure` that names the guess and
+  why: no peak there, a centre that ran off, a peak lost to a neighbour that was not given, an
+  excluded range, too few points. The search filters the points by a Gaussian's second
+  derivative, which a straight background passes as zero.
 - `Uncertain.counts label unit n`: the bins of a histogram, each its own input with Poisson's √N and
   1 for an empty bin, so a counted peak's budget names the bins it rests on.
 - The C# surface has `Uncertainty.FitCurve` (its options as optional arguments), `FitGaussian`,
-  `FitGaussianOnLine`, `FitExponential`, `FitExponentialOnConstant` and `Counts`.
+  `FitGaussianOnLine`, `FitExponential`, `FitExponentialOnConstant`, `FitPeaks`, `FitPeaksAt`,
+  `RangeBetween`, `RangeBelow`, `RangeAbove` and `Counts`.
 - `examples/gamma-calibration.fsx`: a γ spectrum's peaks, a quadratic energy calibration through
   four of them, and a fifth line's energy with the budget of every channel counted; the guide's
   chapter on uncertainty has the same analysis.

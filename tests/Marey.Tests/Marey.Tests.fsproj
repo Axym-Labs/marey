@@ -76,6 +76,7 @@
     <Compile Include="UncertaintyFitTests.fs" />
     <Compile Include="UncertaintyCurveTests.fs" />
     <Compile Include="UncertaintyShapeTests.fs" />
+    <Compile Include="UncertaintyPeakTests.fs" />
     <Compile Include="UncertaintyMonteCarloTests.fs" />
     <Compile Include="FacetTests.fs" />
     <Compile Include="CompositionTests.fs" />
