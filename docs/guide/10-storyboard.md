@@ -80,9 +80,9 @@ swingFilm
 
 ## Drawing on
 
-`drawOn h` draws on every layer the handle covers, each the way its kind of mark is drawn. A line
-is drawn in data order, as far along x as the reveal has gone, and cut at the point interpolated
-there, so a time series grows in time and a steep stretch takes no longer than its share of the
+`drawOn h` draws on every layer the handle covers, each the way its kind of mark is drawn. A line is
+drawn in data order, as far along x as the reveal has gone, and cut at the point interpolated there.
+A time series therefore grows in time, and a steep stretch takes no longer than its share of the
 axis. A band is uncovered across x the same way. Points, stems, error bars and labels appear one by
 one in data order, each whole. Bars grow from their baseline. Contours, streamlines, segments and
 rules are drawn along their length, with their heads, labels and fills fading in over the last
@@ -113,8 +113,8 @@ Film.ofStory 8 (Chart.size 720.0 450.0) resonanceDrawnOn
 
 ## Frames and video
 
-`Frames.write` renders a film's frames, on every core, to numbered files at a frame rate, and
-reports any file of the same pattern it did not write: a frame left from a longer render would
+`Frames.write` renders a film's frames, on every core, to numbered files at a frame rate. It reports
+any file of the same pattern it did not write, since a frame left from a longer render would
 otherwise be read on into the video. `Marey.Tools.Video` encodes the frames with `ffmpeg`, found on
 `PATH`; a missing `ffmpeg` is an outcome that says what to install, and the frames stay on disk.
 `Video.args` is the command as a value, and `Video.inspect` reads the result back with `ffprobe`.

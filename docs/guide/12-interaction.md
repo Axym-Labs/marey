@@ -1,8 +1,8 @@
 # 12. Interaction
 
-`interact` puts controls on a figure. In a notebook the cell becomes a live figure: the reader moves
-a slider, the kernel runs the view again with the new value, and the figure that comes back is
-drawn by the same code as every other figure in this guide.
+`interact` puts controls on a figure. In a notebook the cell becomes a live figure. The reader moves
+a slider, the kernel runs the view again with the new value, and the figure that comes back is drawn
+by the same code as every other figure in this guide.
 
 | | The view receives | The label reads |
 |---|---|---|
@@ -63,10 +63,10 @@ explorer
 ![The driven pendulum's Poincaré section at a drive of 0.9 rad/s², a single point: a periodic orbit. On the site, the slider above it walks the drive to 1.5 rad/s²](../figures/driven-pendulum-live.svg)
 
 In Verso, `explorer` as a cell's value is the live figure: drag the slider and the section is
-recomputed for that drive. On the figure, a drag zooms onto a box (on a polar panel, onto the
-sector around it, drawn at its own angles), shift-drag pans, a double-click returns to the view's
-own domains, and the pointer's position is read out in the axes' units. The page formats no
-number; every label and reading is written by the kernel.
+recomputed for that drive. On the figure, a drag zooms onto a box (on a polar panel, onto the sector
+around it, drawn at its own angles) and shift-drag pans. A double-click returns to the view's own
+domains, and the pointer's position is read out in the axes' units. The page formats no number;
+every label and reading is written by the kernel.
 
 ## A live figure is a value
 
@@ -86,13 +86,12 @@ printfn "a message for no control changes nothing: %b" (obj.ReferenceEquals(Live
 The figure is laid out once, against the states its controls reach at their extremes, so the plot
 area holds still while the reader drags.
 
-A time axis (§4) zooms as any other, down to a microsecond: seconds since 1970 are ten digits
-before the point, so the guard that keeps nine significant digits on other axes is absolute here.
-Its ticks step down the calendar as it narrows, from days to hours to the seconds' decimals, and
-the pointer reads an instant in the axis's zone to what one pixel resolves, `t = 2026-06-09
-14:03 [UTC+01:00]`, with seconds and their decimals as the zoom deepens. In a film, a pan through
-midnight keeps one title: what every frame's ticks share is read from the whole shot, as the
-prefix of a quantity is.
+A time axis (§4) zooms as any other, down to a microsecond: seconds since 1970 are ten digits before
+the point, so the guard that keeps nine significant digits on other axes is absolute here. Its ticks
+step down the calendar as it narrows, from days to hours to the seconds' decimals. The pointer reads
+an instant in the axis's zone to what one pixel resolves, `t = 2026-06-09 14:03 [UTC+01:00]`, with
+seconds and their decimals as the zoom deepens. In a film, a pan through midnight keeps one title,
+because what every frame's ticks share is read from the whole shot, as the prefix of a quantity is.
 
 ## Recorded
 

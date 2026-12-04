@@ -37,11 +37,11 @@ printfn "E is sampled at %d × %d nodes" electricField.Xs.Length electricField.Y
 
 A scalar field draws as `Field.heatmap`, `Field.contours` (at the levels its range would be ticked
 at, or `contoursAt` stated ones) and `Field.bands`, each with a colorbar in the field's unit. A
-vector field draws as `Field.quiver`, an arrow per node with a key saying what one length means;
-`Field.streamlines`, evenly spaced on the page, the same lines for the same field; and `Field.lic`,
-a line-integral convolution that shows the flow at every pixel as a seeded raster. Each is computed
-against the panel's final scales, so the marks line up with one another, on a log axis as on a
-linear one. `Chart.overlay` puts one figure's layers over another's panel.
+vector field draws as `Field.quiver`, an arrow per node with a key saying what one length means.
+`Field.streamlines` are evenly spaced on the page, the same lines for the same field, and
+`Field.lic` is a line-integral convolution that shows the flow at every pixel as a seeded raster.
+Each is computed against the panel's final scales, so the marks line up with one another, on a log
+axis as on a linear one. `Chart.overlay` puts one figure's layers over another's panel.
 
 ## A dipole
 
@@ -108,13 +108,13 @@ animation of figures, and §9 films one.
 
 Not every field comes on an even grid. A grid uneven on its axis, depths of 0, 1, 2, 5, 10 … 500 m,
 draws as cells whose edges lie midway between the nodes, so each row covers the depths it stands
-for; `Chart.meshIn` takes the edges themselves. Values measured at scattered probes are joined
-into triangles by `TriMesh.delaunay`, and `Field.tribands`, `tricontours`, `tripcolor` and `triplot`
-draw them; the field is linear across each triangle, so nothing is invented between the probes,
-and `TriMesh.withoutLongerThan` drops the long triangles a concave layout grows. `TriMesh.interpolate`
-samples a mesh onto a grid for every other mark. `ScalarGrid.ofPixels` reads a 2-D array as an
-image over an extent, row 0 at the top or the bottom, and `Chart.hist2d` counts points into
-rectangles, leaving the empty ones blank.
+for; `Chart.meshIn` takes the edges themselves. Values measured at scattered probes are joined into
+triangles by `TriMesh.delaunay`, and `Field.tribands`, `tricontours`, `tripcolor` and `triplot` draw
+them. The field is linear across each triangle, so nothing is invented between the probes, and
+`TriMesh.withoutLongerThan` drops the long triangles a concave layout grows. `TriMesh.interpolate`
+samples a mesh onto a grid for every other mark. `ScalarGrid.ofPixels` reads a 2-D array as an image
+over an extent, row 0 at the top or the bottom, and `Chart.hist2d` counts points into rectangles,
+leaving the empty ones blank.
 
 ```fsharp output=probes size=720x300
 let probeRng = System.Random 3

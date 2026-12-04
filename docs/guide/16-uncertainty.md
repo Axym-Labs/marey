@@ -245,13 +245,13 @@ printfn "c₁ = %s, c₂ = %s, r = %.2f" (Uncertain.report cobaltPair.Parameters
 ```
 
 The parameters are `Uncertain<1>`, numbers in whatever unit the model reads them in;
-`cobaltPair.Parameter(1, U.one)` states one. The centres come out as `854.63(17)` and
-`969.50(19)`, tighter than the separate fits gave, because one background over the wider window is
-better determined than two, and correlated at 0.19 through it. A fit that does not converge, ends
-with a parameter on a bound, or cannot tell two parameters apart is an `Error` naming which; the
-minimum is found by Levenberg–Marquardt, and the uncertainties are the curve's linearisation there,
-as NIST certifies its reference fits. Weighting by √N, as `Uncertain.counts` does, pulls a weak
-peak's area low; for a few counts a channel, wider channels are the remedy.
+`cobaltPair.Parameter(1, U.one)` states one. The centres come out as `854.63(17)` and `969.50(19)`,
+tighter than the separate fits gave, because one background over the wider window is better
+determined than two, and correlated at 0.19 through it. A fit that does not converge, ends with a
+parameter on a bound, or cannot tell two parameters apart is an `Error` naming which. The minimum is
+found by Levenberg–Marquardt, and the uncertainties are the curve's linearisation there, as NIST
+certifies its reference fits. Weighting by √N, as `Uncertain.counts` does, pulls a weak peak's area
+low; for a few counts a channel, wider channels are the remedy.
 
 ```fsharp output=gamma-cobalt size=720x420
 Chart.uncertain channels.[800..1023] spectrum.[800..1023]

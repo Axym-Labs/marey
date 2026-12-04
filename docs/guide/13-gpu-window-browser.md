@@ -8,10 +8,10 @@ differs between them.
 ## On the GPU
 
 `GpuRenderer` draws with the Skia backend's code on an OpenGL 3.3 context, so text, gradients and
-clips come out as they do in a PNG, except that a marker batch is one instanced draw, each mark's
-shape computed in a shader. A million points take milliseconds. `GpuBackend.probe ()` names the
-driver a renderer would get, or says why there is none; on Linux without a GPU, `xvfb-run` and
-Mesa's software driver provide one.
+clips come out as they do in a PNG. The exception is a marker batch, which is one instanced draw
+with each mark's shape computed in a shader. A million points take milliseconds. `GpuBackend.probe
+()` names the driver a renderer would get, or says why there is none; on Linux without a GPU,
+`xvfb-run` and Mesa's software driver provide one.
 
 ```fsharp
 #r "nuget: Marey.Backend.Gpu"
@@ -64,11 +64,11 @@ let scene = Chart.toSceneWith measured.Measurer extent figure
 CanvasBackend.draw measured.Measurer ctx extent scene
 ```
 
-The compiler is the same F#, so the browser lays a figure out as a kernel does: the test suite's
-46 SVG baselines are reproduced byte for byte under Node. The canvas measures text in the font it
-draws with, and `WebText.measurerNow ()` says whether the page's web fonts have arrived. A batch of
-2000 marks or more is drawn by WebGL2, composited in place. `Marey.Sim` compiles under Fable too, so
-a simulation runs in the page from the same source; a chaotic one diverges from .NET's after some
+The compiler is the same F#, so the browser lays a figure out as a kernel does: the test suite's 46
+SVG baselines are reproduced byte for byte under Node. The canvas measures text in the font it draws
+with, and `WebText.measurerNow ()` says whether the page's web fonts have arrived. A batch of 2000
+marks or more is drawn by WebGL2, composited in place. `Marey.Sim` compiles under Fable too, so a
+simulation runs in the page from the same source. A chaotic one diverges from .NET's after some
 seconds, because JavaScript's `sin` and `exp` differ in the last bit. `examples/web/` is a page with
 two sliders and a cloud of up to a million points.
 

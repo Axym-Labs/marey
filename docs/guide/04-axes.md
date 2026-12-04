@@ -3,11 +3,11 @@
 An axis is linear unless it is told otherwise, and its domain, ticks, prefix and title come from
 the data and the unit. Each can be stated instead.
 
-**Scales.** `withXLog` and `withYLog` put an axis on a base-10 log scale; `withXScaleKind` takes
+**Scales.** `withXLog` and `withYLog` put an axis on a base-10 log scale. `withXScaleKind` takes
 any of the others: `ScaleKind.Log b`, `ScaleKind.Symlog (b, linthresh)` for data that crosses zero,
-`ScaleKind.Power p` and `ScaleKind.Reciprocal`; `withYLogit`, `withYAsinh` and `withXTime` take the
-three below the Bode plot, probabilities, signed decades and instants. A scale belongs to the axis, so a layer added
-afterwards is drawn on it too. `withXDomain` and `withYDomain` pin a domain.
+`ScaleKind.Power p` and `ScaleKind.Reciprocal`. `withYLogit`, `withYAsinh` and `withXTime` take the
+three below the Bode plot, for probabilities, signed decades and instants. A scale belongs to the
+axis, so a layer added afterwards is drawn on it too. `withXDomain` and `withYDomain` pin a domain.
 A log axis that spans three decades or fewer is ticked in plain numbers under an SI prefix; a wider
 one is ticked in powers of ten, `10⁻⁸`, and takes no prefix.
 
@@ -32,7 +32,7 @@ printfn "ticked every 50 nm: %b" (spectrumSvg.Contains ">450<" && spectrumSvg.Co
 **Numbers and titles.** `withXPrefix` writes an axis in a prefix of your choosing, `Prefix.none`
 for plain metres. `withXTickFormat` takes `FormatFixed n`, `FormatPercent`, `FormatScientific` or
 `TickFormat.custom`. An axis no prefix can carry, a dimensionless one or one with no unit stated,
-takes a power of ten into its title once its ticks reach 10⁶ or fall to 10⁻⁵: counts up to
+takes a power of ten into its title once its ticks reach 10⁶ or fall to 10⁻⁵. Counts up to
 4×10⁹ read `y [10⁹]` over ticks of `0` to `4`. `withXPrefix Prefix.none` keeps the digits.
 `withXReversed` runs an axis from its high end, for a depth or a magnitude.
 `withXLabel` replaces the quantity in the title and keeps the unit, and `withUnitStyle` spells the
@@ -47,9 +47,9 @@ right's. A second axis that reads the *same* quantity in other numbers is
 
 ## A Bode plot
 
-The response of a second-order low-pass filter with a cutoff of 1 kHz and damping ratio 0.15: its
-gain on a log axis, against frequency over four decades, and its phase on the right, ticked at the
-multiples of π/2 it passes through.
+The response of a second-order low-pass filter with a cutoff of 1 kHz and a damping ratio of 0.15.
+Its gain is on a log axis against four decades of frequency, and its phase is on the right, ticked
+at the multiples of π/2 it passes through.
 
 ```fsharp output=bode
 let cutoff = 1000.0<Hz>
@@ -119,8 +119,8 @@ labWeek
 
 A `DateTime` of kind `Unspecified`, which is what parsing a logger's CSV gives, is read as UTC, as
 matplotlib reads it; so is `logStart` above. A log written in a zone's wall clock is read with
-`Time.inZone zone`, which moves a time that the change to summer time skips forward by the gap,
-and takes the earlier of the two instants a change back reads twice. `TimeZone.utc`,
+`Time.inZone zone`. It moves a time that the change to summer time skips forward by the gap, and
+takes the earlier of the two instants a change back reads twice. `TimeZone.utc`,
 `TimeZone.offset (1, 0)` and `TimeZone.named "Europe/Berlin"` are the zones; a named one takes its
 offsets from the machine's tz data, so `TimeZone.local`, the machine's own, gives a figure that
 depends on where it was drawn.
@@ -147,8 +147,8 @@ Under `open Marey` the instants are `Time.seconds stamps`, a `float[]`:
 
 ## Logit and asinh
 
-`withYLogit` reads a probability on `ln(p / (1 − p))`: the decades toward 0 and toward 1 are
-equally far apart, and the axis is ticked `0.001 0.01 0.1 0.5 0.9 0.99 0.999` as far as its domain
+`withYLogit` reads a probability on `ln(p / (1 − p))`, so the decades toward 0 and toward 1 are
+equally far apart. The axis is ticked `0.001 0.01 0.1 0.5 0.9 0.99 0.999` as far as its domain
 reaches, and `1−10⁻⁴` past three nines. The axis must be dimensionless. A value at 0, at 1 or
 outside cannot be drawn on it, and the panel counts those it leaves out. `withYAsinh U.ampere
 1.0<A>` reads `asinh(I / 1 A)`, linear within about an ampere of zero and logarithmic beyond,
