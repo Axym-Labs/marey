@@ -2431,6 +2431,21 @@ module Chart =
     /// one it has no background either, so it does not mask the data under it.
     let withLegendFrame (framed: bool) (fig: Figure) = mapLast (fun p -> { p with LegendFrame = Some framed }) fig
 
+    let private mapNamed (name: string) (f: Layer -> Layer) (fig: Figure) =
+        { fig with
+            Panels =
+                fig.Panels
+                |> Array.map (fun p -> { p with Layers = p.Layers |> Array.map (fun l -> if l.Name = name then f l else l) }) }
+
+    /// **Rename a legend entry**, by the text it shows now, on every panel: the statement a fit
+    /// band or error bars put there, `Chart.renameLegendEntry "standard uncertainty of the fit"
+    /// "1σ band"`, or any series' name. An entry of another text is left as it is.
+    let renameLegendEntry (from: string) (into: string) (fig: Figure) = mapNamed from (fun l -> { l with Name = into }) fig
+
+    /// **Take an entry out of the legend**, by the text it shows, on every panel. What it names is
+    /// still drawn: `Chart.hideLegendEntry "standard uncertainty of the fit"` keeps the band.
+    let hideLegendEntry (name: string) (fig: Figure) = mapNamed name (fun l -> { l with ShowInLegend = false }) fig
+
     /// **One legend for the whole figure**, beside or below its panels, gathering every
     /// panel's entries once each, in place of the panels' own. Applied when the figure is drawn,
     /// so panels added afterwards are gathered too.

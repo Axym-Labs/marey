@@ -192,6 +192,14 @@ type FigureExtensions =
     [<Extension>]
     static member WithLegendFrame(fig: Figure, framed: bool) = Chart.withLegendFrame framed fig
 
+    /// Rename a legend entry by the text it shows now. See `Chart.renameLegendEntry`.
+    [<Extension>]
+    static member RenameLegendEntry(fig: Figure, from: string, into: string) = Chart.renameLegendEntry from into fig
+
+    /// Take an entry out of the legend, still drawn. See `Chart.hideLegendEntry`.
+    [<Extension>]
+    static member HideLegendEntry(fig: Figure, name: string) = Chart.hideLegendEntry name fig
+
     [<Extension>]
     static member WithFigureLegend(fig: Figure, placement: FigureLegend) = Chart.withFigureLegend placement fig
 

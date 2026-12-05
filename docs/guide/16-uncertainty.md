@@ -148,6 +148,11 @@ y, and the legend says what a bar spans. `Chart.uncertainWith (ErrorBars.Coverag
 each with its own factor. The `plot` block takes uncertain values too, with `xUncertain` and
 `yUncertain`.
 
+The band is the uncertainty of the fitted curve, from its coefficients, so it stays when the x
+values are exact (`Uncertain.exactly`). Its legend entry is renamed by the text it shows,
+`Chart.renameLegendEntry "standard uncertainty of the fit" "1σ band"`, or taken out with
+`Chart.hideLegendEntry`, which leaves the band drawn. Both work on any entry, error bars' too.
+
 ## Peaks on a spectrum, and a calibration through them
 
 A γ spectrometer counts pulses into channels, and a line shows as a Gaussian peak on a continuum.

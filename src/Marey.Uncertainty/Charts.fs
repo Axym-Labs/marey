@@ -234,7 +234,8 @@ module UncertaintyCharts =
 
         /// **A fitted curve with the band of its standard uncertainty** over the x its points
         /// spanned, `Chart.fitBand (Fit.line t x)`. The band is the uncertainty of the curve at each
-        /// x, from all its coefficients together, and the legend says so.
+        /// x, from all its coefficients together, and the legend says so: `Chart.renameLegendEntry`
+        /// words it otherwise, `Chart.hideLegendEntry` takes it out.
         let fitBand (fit: IFittedCurve<'ux, 'uy>) : Figure = fitBandWith ErrorBars.Standard fit
 
         /// **What a Monte Carlo check found, drawn**: a histogram of the model's values, the law
