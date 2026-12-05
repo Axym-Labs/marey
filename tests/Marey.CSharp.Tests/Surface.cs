@@ -172,6 +172,8 @@ public class Surface
         Assert.Contains("measured", Svg(one.WithLegend(LegendPlacement.LegendOutsideBottom).WithLegendColumns(2).WithLegendFrame(false)));
         Assert.Contains("measured", Svg(one.WithLegend(LegendPlacement.LegendBest)));
         Assert.Contains("measured", Svg(one.Beside(one).WithFigureLegend(FigureLegend.FigureLegendRight)));
+        Assert.Contains("data", Svg(one.RenameLegendEntry("measured", "data")));
+        Assert.DoesNotContain("aria-label=\"measured\" data-series=\"measured\" data-color", Svg(one.HideLegendEntry("measured")));
     }
 
     [Fact]

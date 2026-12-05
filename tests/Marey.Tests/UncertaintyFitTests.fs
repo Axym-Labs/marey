@@ -346,3 +346,15 @@ let ``a band added to error bars states its own uncertainty beside theirs`` () =
     let fig = UncertaintyScenes.fitted ()
     let named = fig.Panels.[0].Layers |> Array.filter (fun l -> l.ShowInLegend) |> Array.map (fun l -> l.Name)
     Assert.Equal<string[]>([| "standard uncertainty"; "standard uncertainty of the fit" |], named)
+
+[<Fact>]
+let ``the band's legend entry is renamed or taken out, and the band stays drawn`` () =
+    let fig = UncertaintyScenes.fitted ()
+    let legend (f: Figure) = f.Panels.[0].Layers |> Array.filter (fun l -> l.ShowInLegend) |> Array.map (fun l -> l.Name)
+
+    let renamed = fig |> Chart.renameLegendEntry "standard uncertainty of the fit" "1σ band"
+    Assert.Equal<string[]>([| "standard uncertainty"; "1σ band" |], legend renamed)
+
+    let hidden = fig |> Chart.hideLegendEntry "standard uncertainty of the fit"
+    Assert.Equal<string[]>([| "standard uncertainty" |], legend hidden)
+    Assert.Equal(fig.Panels.[0].Layers.Length, hidden.Panels.[0].Layers.Length)

@@ -1392,6 +1392,11 @@ namespace Marey
 
         val withLegendFrame: framed: bool -> fig: Figure -> Figure
 
+        val renameLegendEntry:
+          from: string -> into: string -> fig: Figure -> Figure
+
+        val hideLegendEntry: name: string -> fig: Figure -> Figure
+
         val withFigureLegend: placement: FigureLegend -> fig: Figure -> Figure
 
         val withCoord: c: Coord -> fig: Figure -> Figure
@@ -3237,6 +3242,10 @@ namespace Marey.CSharp
 
         [<System.Runtime.CompilerServices.Extension>]
         static member
+          HideLegendEntry: fig: Marey.Figure * name: string -> Marey.Figure
+
+        [<System.Runtime.CompilerServices.Extension>]
+        static member
           HollowByKey: fig: Marey.Figure * keys: 'k seq -> Marey.Figure
                          when 'k: equality
 
@@ -3256,6 +3265,11 @@ namespace Marey.CSharp
         [<System.Runtime.CompilerServices.Extension>]
         static member
           Overlay: fig: Marey.Figure * top: Marey.Figure -> Marey.Figure
+
+        [<System.Runtime.CompilerServices.Extension>]
+        static member
+          RenameLegendEntry: fig: Marey.Figure * from: string * into: string ->
+                               Marey.Figure
 
         [<System.Runtime.CompilerServices.Extension>]
         static member
