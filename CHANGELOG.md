@@ -48,6 +48,14 @@ of them.
 
 ### Added
 
+- **An uncertain value times or over a number with a measure.** `Uncertain<'u>` takes a `float<'v>` on
+  either side of `*` and `/`, so `fraction / 4.0<s>` and `k * activity`, with `k` a
+  `float<Sv m^2/(h Bq)>`, need no `Uncertain.exact`. The number carries no witness, so the result
+  names no unit, and its number is in SI: the uncertain operand is read in SI by its own witness
+  first, so 2 kBq counts as 2000 Bq. A plain `float` keeps the witness as before, and a `Quantity`
+  in place of the number keeps the unit. The new operators are compiled as `op_MultiplyMeasured`
+  and `op_DivisionMeasured`, because a measure is erased and the plain ones already take a
+  `double`. (#83)
 - **`Chart.addPeakFits` draws the fits of `Fit.peaks`, `peaksAt` or `peaksWith` as one series**
   ([#84](https://github.com/Axym-Labs/marey/issues/84)): every group's curve and the band of its
   standard uncertainty in one colour, under one legend entry, "standard uncertainty of the peak

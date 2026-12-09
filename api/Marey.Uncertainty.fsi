@@ -93,6 +93,14 @@ namespace Marey
         static member
           ( * ) : a: Uncertain<'u> * b: Quantity<'v> -> Uncertain<'u 'v>
 
+        [<CompiledName ("op_MultiplyMeasured")>]
+        static member
+          ( * ) : k: float<'v> * a: Uncertain<'u> -> Uncertain<'u 'v>
+
+        [<CompiledName ("op_MultiplyMeasured")>]
+        static member
+          ( * ) : a: Uncertain<'u> * k: float<'v> -> Uncertain<'u 'v>
+
         static member ( * ) : k: float * a: Uncertain<'u> -> Uncertain<'u>
 
         static member ( * ) : a: Uncertain<'u> * k: float -> Uncertain<'u>
@@ -121,6 +129,12 @@ namespace Marey
 
         static member
           (/) : a: Uncertain<'u> * b: Quantity<'v> -> Uncertain<'u/'v>
+
+        [<CompiledName ("op_DivisionMeasured")>]
+        static member (/) : k: float<'v> * a: Uncertain<'u> -> Uncertain<'v/'u>
+
+        [<CompiledName ("op_DivisionMeasured")>]
+        static member (/) : a: Uncertain<'u> * k: float<'v> -> Uncertain<'u/'v>
 
         static member (/) : k: float * a: Uncertain<'u> -> Uncertain</'u>
 

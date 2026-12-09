@@ -67,7 +67,9 @@ printfn "%s" (Uncertain.reportWith { Uncertain.reportFormat with Style = Siunitx
 `(9.823 ± 0.041) m·s⁻² (k = 2.23, 95 %, ν = 10)`. The difference from standard gravity,
 `(0.016 ± 0.041) m·s⁻²`, is well inside its interval. `Constants.Quantities.standardGravity` is
 exact, and an `Uncertain` takes a `Quantity` or a `float<'u>` in its arithmetic as it takes
-another `Uncertain`. For a paper, `Siunitx` writes `\qty{9.823(18)}{\metre\per\second\squared}`,
+another `Uncertain`. A number with a measure of its own multiplies and divides as well, `t / 3.6<s>`
+or `k * activity` for a `float<Sv m^2/(h Bq)>`, but it carries no witness, so the result is in SI
+and names no unit; a `Quantity` in its place keeps the unit. For a paper, `Siunitx` writes `\qty{9.823(18)}{\metre\per\second\squared}`,
 and `Budget.latex` the budget as a `tabular`.
 
 The measured physical constants carry their uncertainties as `Uncertain.Constants`:

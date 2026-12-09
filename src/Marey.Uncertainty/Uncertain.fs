@@ -281,6 +281,10 @@ module internal Parts =
         else
             struct (U.convert b a x, b.ToSI / a.ToSI)
 
+    /// The factor that reads a number in this witness as a number in SI: 1 for a witness that
+    /// states nothing, whose numbers are taken as they are.
+    let toSI<[<Measure>] 'u> (u: U<'u>) : float = if u.Stated then u.ToSI else 1.0
+
     /// The witness a sum reports: the left one's, unless only the right one states a unit.
     let either<[<Measure>] 'u> (a: U<'u>) (b: U<'u>) : U<'u> = if a.Stated || not b.Stated then a else b
 
@@ -364,6 +368,47 @@ type Uncertain<[<Measure>] 'u> internal (value: float<'u>, unit: U<'u>, inputs: 
     static member (/)(k: float, a: Uncertain<'u>) : Uncertain<1 / 'u> =
         let q = k / a.Value
         Uncertain(q, U.recip a.Unit, a.Inputs, Parts.scale (-float q / float a.Value) a.Parts)
+
+    // A number with a measure of its own, `r / 3.6<s>` or `k * A`, where `k` is a
+    // `float<Sv m^2/(h Bq)>`. It carries no witness, so the result states no unit, and its number
+    // is in SI: the uncertain operand is read in SI first, by its own witness. A plain `float`
+    // takes the overloads above and keeps the witness. On .NET the two cannot share a compiled
+    // name, because a measure is erased and both take a `double`. Fable keeps the measure in its
+    // overload names and resolves an operator by its compiled name, so there they keep theirs.
+
+    /// `a · k` for a number with a measure: the product in SI, stating no unit.
+#if !FABLE_COMPILER
+    [<CompiledName("op_MultiplyMeasured")>]
+#endif
+    static member (*)(a: Uncertain<'u>, k: float<'v>) : Uncertain<'u * 'v> =
+        let s = Parts.toSI a.Unit
+        Uncertain(Parts.tag (s * float a.Value * float k), Parts.unstated (), a.Inputs, Parts.scale (s * float k) a.Parts)
+
+    /// `k · a` for a number with a measure: the product in SI, stating no unit.
+#if !FABLE_COMPILER
+    [<CompiledName("op_MultiplyMeasured")>]
+#endif
+    static member (*)(k: float<'v>, a: Uncertain<'u>) : Uncertain<'v * 'u> =
+        let s = Parts.toSI a.Unit
+        Uncertain(Parts.tag (float k * s * float a.Value), Parts.unstated (), a.Inputs, Parts.scale (float k * s) a.Parts)
+
+    /// `a / k` for a number with a measure: the quotient in SI, stating no unit.
+#if !FABLE_COMPILER
+    [<CompiledName("op_DivisionMeasured")>]
+#endif
+    static member (/)(a: Uncertain<'u>, k: float<'v>) : Uncertain<'u / 'v> =
+        let s = Parts.toSI a.Unit
+        Uncertain(Parts.tag (s * float a.Value / float k), Parts.unstated (), a.Inputs, Parts.scale (s / float k) a.Parts)
+
+    /// `k / a` for a number with a measure: the quotient in SI, stating no unit.
+#if !FABLE_COMPILER
+    [<CompiledName("op_DivisionMeasured")>]
+#endif
+    static member (/)(k: float<'v>, a: Uncertain<'u>) : Uncertain<'v / 'u> =
+        let s = Parts.toSI a.Unit
+        let x = s * float a.Value
+        let q = float k / x
+        Uncertain(Parts.tag q, Parts.unstated (), a.Inputs, Parts.scale (-q / x * s) a.Parts)
 
     static member (*)(a: Uncertain<'u>, b: Quantity<'v>) : Uncertain<'u * 'v> =
         Uncertain(a.Value * b.Value, U.mul a.Unit b.Unit, a.Inputs, Parts.scale (float b.Value) a.Parts)
