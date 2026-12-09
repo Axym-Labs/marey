@@ -46,6 +46,14 @@ of them.
 
 ## [Unreleased]
 
+### Fixed
+
+- **A decimal half rounds away from zero in a report even when the double sits a hair below it.**
+  `0.69 - 0.135` is `0.5549999999999999`, and was reported as `0.55(23)` where `0.56(23)` was
+  meant; the same quantity could also round differently in Sv/h and after `Uncertain.convert` to
+  µSv/h, so a budget and a result disagreed in the last digit. A fraction within half a unit of the
+  fifteenth significant digit of one half now counts as one half, under .NET and Fable alike (#85).
+
 ## [1.2.0] — 2026-12-04
 
 ### Added
