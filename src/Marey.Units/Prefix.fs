@@ -304,13 +304,23 @@ module Prefix =
         /// reading its author meant cannot be told, so it is neither split nor prefixed.
         | Unverified
 
+    /// The first factor of a compound symbol: `Sv` of `Sv/h`, `m` of `m²` and of `m·s⁻¹`.
+    let private leadingFactor (symbol: string) =
+        let ends (c: char) = "/·⋅.*^ ()⁰¹²³⁴⁵⁶⁷⁸⁹⁻".IndexOf c >= 0 || System.Char.IsDigit c
+
+        match Seq.tryFindIndex ends symbol with
+        | Some i -> symbol.Substring(0, i)
+        | None -> symbol
+
     /// Split a witness's symbol into the prefix it carries and the unit under it.
     ///
     /// `U.scaled "keV" 1e3 U.electronvolt` and `U.parse "kPa"` are witnesses whose numbers are
     /// already in a prefixed unit. Gluing the axis's own prefix onto their symbol wrote `kkeV`.
     /// The split is checked against the scale, not read off the string alone: a symbol that is
     /// a declared unit (`Pa`, `cd`, `Da`, `min`) is that unit first, as `U.parse` has it, and a
-    /// prefix is only believed when `toSI` is the prefix times the unit's own.
+    /// prefix is only believed when `toSI` is the prefix times the unit's own. A prefix on the
+    /// first factor of a compound (`µSv/h`, `km/h`, `cm²`) cannot be checked that way, and is
+    /// `Unverified`: gluing another prefix onto it wrote `mµSv/h`.
     let internal carried (symbol: string) (toSI: float) : Carried =
         if System.String.IsNullOrEmpty symbol || declaredSymbols.Contains symbol then
             Carried.Bare
@@ -328,6 +338,7 @@ module Prefix =
                             Some(Carried.Verified(p, rest))
                         else
                             Some Carried.Unverified
+                    | _ when prefixBases.ContainsKey(leadingFactor rest) -> Some Carried.Unverified
                     | _ -> None
                 else
                     None)

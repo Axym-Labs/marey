@@ -10,8 +10,10 @@ namespace Marey
 /// **Note the `mm` collision.** Marey.Core already owns `mm` — *millimetres of physical
 /// output*, a typography measure. It is not 10⁻³ m and it must not be treated as one. Prefixed
 /// SI lengths in this library are never new measures; they are a runtime factor on `U<m>`
-/// (see `Prefix` and `U.scaled`). `float<m>` is metres, always, and the prefix is a
+/// (see `Prefix` and `U.scaled`). A `float<m>` on its own is metres, and the prefix is a
 /// presentation decision made at the axis. That is the whole point of prefixes as a runtime factor.
+/// A `float<m>` handed in beside a witness is in that witness's unit: `Chart.lineIn cm …` reads
+/// its numbers in centimetres, as `U.toSI` does (see `U.scaled`).
 ///
 /// **These seven are abbreviations of `FSharp.Data.UnitSystems.SI.UnitNames`, not fresh
 /// primitives.** F# measures are nominal, so declared fresh they would not unify with

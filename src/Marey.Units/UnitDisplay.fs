@@ -408,6 +408,18 @@ module UnitDisplay =
     /// * otherwise — SI-coherent, so the `Dim` **is** the unit, and the rule applies with
     ///   full force. Anything built by `U.mul`/`U.div` out of coherent parts lands here, which
     ///   is precisely the case where the composed `Symbol` is junk.
+    /// The registry with a declared witness's own name first, where the registry holds that name
+    /// for the witness's dimension: `U.becquerel` reads `Bq` and `U.sievert` `Sv`, though `si`
+    /// names those dimensions `Hz` and `Gy`. The unit a value was made with is the one it is
+    /// written in. A composed witness, or a symbol the registry does not hold, changes nothing.
+    let private declaredFirst (registry: UnitRegistry) (symbol: string) (factors: (string * int) list) (dim: Dim) =
+        if not (List.isEmpty factors) || System.String.IsNullOrEmpty symbol then
+            registry
+        else
+            match registry.Entries |> Array.tryFind (fun (d, us) -> d = dim && (us.Unicode = symbol || us.Ascii = symbol)) with
+            | Some(d, us) when registry.TryCanonical d <> Some us -> UnitRegistry.add d us registry
+            | _ -> registry
+
     /// The same rendering decision, stated over the *erased* witness metadata rather than a
     /// `U<'u>`. See `Prefix.selectForErased` for why this pair exists: a reloaded figure has
     /// only `IScaleErased`, and the `ToSI <> 1.0` test is what makes an electronvolt axis read
@@ -433,7 +445,7 @@ module UnitDisplay =
             else
                 ""
         else
-            renderPrefixedWith style registry factors p dim
+            renderPrefixedWith style (declaredFirst registry symbol factors dim) factors p dim
 
     /// The factorless form, kept because most callers have no witness to hand — a bare
     /// `Symbol`/`Dim`/`ToSI` triple still renders exactly as it did before `U.Factors` existed.

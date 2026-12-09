@@ -81,6 +81,7 @@
     <InternalsVisibleTo Include="Marey.Toolchain" />
     <InternalsVisibleTo Include="Marey.Tools.Tex" />
     <InternalsVisibleTo Include="Marey.Tools.Video" />
+    <InternalsVisibleTo Include="Marey.Uncertainty" />
     <InternalsVisibleTo Include="Marey.Units" />
     <InternalsVisibleTo Include="Marey.Verso" />
     <InternalsVisibleTo Include="Marey.Witnesses" />

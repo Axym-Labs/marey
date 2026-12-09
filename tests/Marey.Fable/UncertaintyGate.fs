@@ -46,6 +46,16 @@ let private reports () : string list =
       yield! same "budget" budget (Budget.text (Uncertain.budget g))
       yield! same "a constant" "9.1093837139(28) × 10⁻³¹ kg" (Uncertain.report Uncertain.Constants.me)
       yield! same "constants correlated" "1836.152673422(37)" (Uncertain.report (Uncertain.Constants.mp / Uncertain.Constants.me))
+      // A declared becquerel is written as one, and a ratio whose dimensions cancel is a number.
+      yield! same "a becquerel" "1200(30) Bq" (Uncertain.report (Uncertain.standard "A" U.becquerel 1200.0<Bq> 30.0<Bq>))
+      yield!
+          same
+              "an efficiency"
+              "0.01600(67)"
+              (Uncertain.report (
+                  Uncertain.standard "r" U.perSecond 40.0</s> 0.5</s>
+                  / Uncertain.standard "A" (U.scaled "kBq" 1e3 U.becquerel) 2.5<Bq> 0.1<Bq>
+              ))
       // A plain number keeps the witness and a number with a measure states none, reading the
       // value in SI: two overloads of one operator that JavaScript must keep apart.
       yield! same "times a number" "200.04294(70) g" (Uncertain.report (mass * 2.0))

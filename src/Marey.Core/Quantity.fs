@@ -13,9 +13,15 @@ type Quantity<[<Measure>] 'u>(value: float<'u>, unit: U<'u>) =
 
     member _.Unit = unit
 
-    static member (*)(a: Quantity<'u>, b: Quantity<'v>) : Quantity<'u * 'v> = Quantity(a.Value * b.Value, U.mul a.Unit b.Unit)
+    /// The product, a plain number where the dimensions cancel (see `U.plain`).
+    static member (*)(a: Quantity<'u>, b: Quantity<'v>) : Quantity<'u * 'v> =
+        let struct (u, k) = U.plain (U.mul a.Unit b.Unit)
+        Quantity(a.Value * b.Value * k, u)
 
-    static member (/)(a: Quantity<'u>, b: Quantity<'v>) : Quantity<'u / 'v> = Quantity(a.Value / b.Value, U.div a.Unit b.Unit)
+    /// The quotient, a plain number where the dimensions cancel: metres over kilometres is a ratio.
+    static member (/)(a: Quantity<'u>, b: Quantity<'v>) : Quantity<'u / 'v> =
+        let struct (u, k) = U.plain (U.div a.Unit b.Unit)
+        Quantity(a.Value / b.Value * k, u)
 
     static member (*)(a: Quantity<'u>, k: float) : Quantity<'u> = Quantity(a.Value * k, a.Unit)
 
@@ -62,19 +68,29 @@ type Q<[<Measure>] 'u> internal (unit: U<'u>, values: float<'u>[]) =
 
     static member (*)(a: Q<'u>, b: Q<'v>) : Q<'u * 'v> =
         pairwise "the product" a.Raw b.Raw
-        Q(U.mul a.Unit b.Unit, Array.map2 (*) a.Raw b.Raw)
+        let struct (u, k) = U.plain (U.mul a.Unit b.Unit)
+        Q(u, Array.map2 (fun x y -> x * y * k) a.Raw b.Raw)
 
     static member (/)(a: Q<'u>, b: Q<'v>) : Q<'u / 'v> =
         pairwise "the quotient" a.Raw b.Raw
-        Q(U.div a.Unit b.Unit, Array.map2 (/) a.Raw b.Raw)
+        let struct (u, k) = U.plain (U.div a.Unit b.Unit)
+        Q(u, Array.map2 (fun x y -> x / y * k) a.Raw b.Raw)
 
-    static member (*)(a: Q<'u>, b: Quantity<'v>) : Q<'u * 'v> = Q(U.mul a.Unit b.Unit, a.Raw |> Array.map (fun x -> x * b.Value))
+    static member (*)(a: Q<'u>, b: Quantity<'v>) : Q<'u * 'v> =
+        let struct (u, k) = U.plain (U.mul a.Unit b.Unit)
+        Q(u, a.Raw |> Array.map (fun x -> x * b.Value * k))
 
-    static member (*)(a: Quantity<'v>, b: Q<'u>) : Q<'v * 'u> = Q(U.mul a.Unit b.Unit, b.Raw |> Array.map (fun x -> a.Value * x))
+    static member (*)(a: Quantity<'v>, b: Q<'u>) : Q<'v * 'u> =
+        let struct (u, k) = U.plain (U.mul a.Unit b.Unit)
+        Q(u, b.Raw |> Array.map (fun x -> a.Value * x * k))
 
-    static member (/)(a: Q<'u>, b: Quantity<'v>) : Q<'u / 'v> = Q(U.div a.Unit b.Unit, a.Raw |> Array.map (fun x -> x / b.Value))
+    static member (/)(a: Q<'u>, b: Quantity<'v>) : Q<'u / 'v> =
+        let struct (u, k) = U.plain (U.div a.Unit b.Unit)
+        Q(u, a.Raw |> Array.map (fun x -> x / b.Value * k))
 
-    static member (/)(a: Quantity<'v>, b: Q<'u>) : Q<'v / 'u> = Q(U.div a.Unit b.Unit, b.Raw |> Array.map (fun x -> a.Value / x))
+    static member (/)(a: Quantity<'v>, b: Q<'u>) : Q<'v / 'u> =
+        let struct (u, k) = U.plain (U.div a.Unit b.Unit)
+        Q(u, b.Raw |> Array.map (fun x -> a.Value / x * k))
 
     static member (*)(a: Q<'u>, k: float) : Q<'u> = Q(a.Unit, a.Raw |> Array.map (fun x -> x * k))
 

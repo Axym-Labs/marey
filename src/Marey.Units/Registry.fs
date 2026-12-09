@@ -148,10 +148,11 @@ module UnitRegistry =
     /// give:
     ///
     /// * `Bq` is registered before `Hz`, so **Hz wins** s⁻¹. A frequency axis is far more
-    ///   common than an activity axis, and a becquerel axis mislabelled `Hz` is at least the
-    ///   right dimension. Add `Bq` back with `add` if you are plotting radioactivity.
+    ///   common than an activity axis. A witness *declared* as one of the two keeps its own
+    ///   name (`U.becquerel` reads `Bq`); the tie-break names a witness composed to that
+    ///   dimension. Add `Bq` with `add` to make it win outright.
     /// * `Sv` is registered before `Gy`, so **Gy wins** J·kg⁻¹ — absorbed dose is the physical
-    ///   quantity, equivalent dose is a weighted derived one.
+    ///   quantity, equivalent dose is a weighted derived one. `U.sievert` still reads `Sv`.
     /// * `lm` is **omitted entirely**: lumen and candela have the same dimension (`J=1`, sr
     ///   being dimensionless), so registering it would relabel every candela axis `lm`. That
     ///   is not a tie-break, it is a bug, and the base-unit fallback gets `cd` right.
