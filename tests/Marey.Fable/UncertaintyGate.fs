@@ -44,7 +44,12 @@ let private reports () : string list =
       yield! same "siunitx" "\\qty{9.804(59)}{\\metre\\per\\second\\squared}" (Uncertain.reportWith { Uncertain.reportFormat with Style = Siunitx } g)
       yield! same "budget" budget (Budget.text (Uncertain.budget g))
       yield! same "a constant" "9.1093837139(28) × 10⁻³¹ kg" (Uncertain.report Uncertain.Constants.me)
-      yield! same "constants correlated" "1836.152673422(37)" (Uncertain.report (Uncertain.Constants.mp / Uncertain.Constants.me)) ]
+      yield! same "constants correlated" "1836.152673422(37)" (Uncertain.report (Uncertain.Constants.mp / Uncertain.Constants.me))
+      // A plain number keeps the witness and a number with a measure states none, reading the
+      // value in SI: two overloads of one operator that JavaScript must keep apart.
+      yield! same "times a number" "200.04294(70) g" (Uncertain.report (mass * 2.0))
+      yield! same "over a number with a measure" "0.05001074(18)" (Uncertain.report (mass / 2.0<s>))
+      yield! same "a number with a measure over" "19.995707(70)" (Uncertain.report (2.0<kg s> / mass)) ]
 
 /// GUM H.3's thermometer line, from the scatter of eleven exact points, as .NET fits it.
 let private fit () : string list =
