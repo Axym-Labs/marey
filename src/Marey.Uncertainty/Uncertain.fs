@@ -346,14 +346,20 @@ type Uncertain<[<Measure>] 'u> internal (value: float<'u>, unit: U<'u>, inputs: 
 
     // ---- products and quotients ----
 
+    /// The product, a plain number where the dimensions cancel: an activity in kBq times a time
+    /// in seconds is a count.
     static member (*)(a: Uncertain<'u>, b: Uncertain<'v>) : Uncertain<'u * 'v> =
-        let struct (inputs, parts) = Parts.combine a.Inputs a.Parts (float b.Value) b.Inputs b.Parts (float a.Value)
-        Uncertain(a.Value * b.Value, U.mul a.Unit b.Unit, inputs, parts)
+        let struct (u, k) = U.plain (U.mul a.Unit b.Unit)
+        let struct (inputs, parts) = Parts.combine a.Inputs a.Parts (k * float b.Value) b.Inputs b.Parts (k * float a.Value)
+        Uncertain(a.Value * b.Value * k, u, inputs, parts)
 
+    /// The quotient, a plain number where the dimensions cancel: a count rate over an activity in
+    /// kBq is an efficiency, not a number of s⁻¹·kBq⁻¹.
     static member (/)(a: Uncertain<'u>, b: Uncertain<'v>) : Uncertain<'u / 'v> =
+        let struct (u, k) = U.plain (U.div a.Unit b.Unit)
         let q = a.Value / b.Value
-        let struct (inputs, parts) = Parts.combine a.Inputs a.Parts (1.0 / float b.Value) b.Inputs b.Parts (-float q / float b.Value)
-        Uncertain(q, U.div a.Unit b.Unit, inputs, parts)
+        let struct (inputs, parts) = Parts.combine a.Inputs a.Parts (k / float b.Value) b.Inputs b.Parts (-k * float q / float b.Value)
+        Uncertain(q * k, u, inputs, parts)
 
     static member (*)(a: Uncertain<'u>, k: float) : Uncertain<'u> = Uncertain(a.Value * k, a.Unit, a.Inputs, Parts.scale k a.Parts)
 
@@ -366,17 +372,21 @@ type Uncertain<[<Measure>] 'u> internal (value: float<'u>, unit: U<'u>, inputs: 
         Uncertain(q, U.recip a.Unit, a.Inputs, Parts.scale (-float q / float a.Value) a.Parts)
 
     static member (*)(a: Uncertain<'u>, b: Quantity<'v>) : Uncertain<'u * 'v> =
-        Uncertain(a.Value * b.Value, U.mul a.Unit b.Unit, a.Inputs, Parts.scale (float b.Value) a.Parts)
+        let struct (u, k) = U.plain (U.mul a.Unit b.Unit)
+        Uncertain(a.Value * b.Value * k, u, a.Inputs, Parts.scale (k * float b.Value) a.Parts)
 
     static member (*)(a: Quantity<'v>, b: Uncertain<'u>) : Uncertain<'v * 'u> =
-        Uncertain(a.Value * b.Value, U.mul a.Unit b.Unit, b.Inputs, Parts.scale (float a.Value) b.Parts)
+        let struct (u, k) = U.plain (U.mul a.Unit b.Unit)
+        Uncertain(a.Value * b.Value * k, u, b.Inputs, Parts.scale (k * float a.Value) b.Parts)
 
     static member (/)(a: Uncertain<'u>, b: Quantity<'v>) : Uncertain<'u / 'v> =
-        Uncertain(a.Value / b.Value, U.div a.Unit b.Unit, a.Inputs, Parts.scale (1.0 / float b.Value) a.Parts)
+        let struct (u, k) = U.plain (U.div a.Unit b.Unit)
+        Uncertain(a.Value / b.Value * k, u, a.Inputs, Parts.scale (k / float b.Value) a.Parts)
 
     static member (/)(a: Quantity<'v>, b: Uncertain<'u>) : Uncertain<'v / 'u> =
+        let struct (u, k) = U.plain (U.div a.Unit b.Unit)
         let q = a.Value / b.Value
-        Uncertain(q, U.div a.Unit b.Unit, b.Inputs, Parts.scale (-float q / float b.Value) b.Parts)
+        Uncertain(q * k, u, b.Inputs, Parts.scale (-k * float q / float b.Value) b.Parts)
 
     // ---- the functions FSharp.Core's `sqrt`, `abs`, `exp`, `sin`, `**` … resolve to ----
 

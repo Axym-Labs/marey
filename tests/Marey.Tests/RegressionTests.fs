@@ -1086,3 +1086,94 @@ module ``a unit whose symbol carries a prefix is not prefixed twice`` =
         let odd = U.scaled "keV" 1.0 U.electronvolt
         Assert.Equal("10³·keV", UnitDisplay.unitText Unicode UnitRegistry.si Prefix.kilo odd)
         Assert.Equal("MeV", UnitDisplay.unitText Unicode UnitRegistry.si Prefix.kilo keV)
+
+/// Issues #80, #81 and #82: a scaled witness says which unit its numbers are in, everywhere one
+/// is taken, and what the numbers were made in is what they are written in.
+module ``a scaled witness is read and written as one unit`` =
+
+    let private kBq: U<Bq> = U.scaled "kBq" 1e3 U.becquerel
+    let private sievertPerHour = U.div U.sievert U.hour
+    let private uSvh = U.scaled "µSv/h" 1e-6 sievertPerHour
+    let private km = U.scaled "km" 1e3 U.metre
+
+    /// `µSv/h` carries a prefix on a compound, which cannot be checked against the unit under
+    /// it: the axis keeps it, where it wrote `mµSv/h`. `km/h` and `cm²` likewise.
+    [<Fact>]
+    let ``a prefix on a compound symbol is not prefixed again`` () =
+        let small = Axis.auto Unicode "H" (Scale.linear uSvh (0.2<Sv / h>, 0.9<Sv / h>))
+        Assert.Equal("H [µSv/h]", small.Title)
+        Assert.Equal(0, small.Prefix.Exponent)
+        Assert.Equal("H [µSv/h]", (Axis.auto Unicode "H" (Scale.linear uSvh (2000.0<Sv / h>, 9000.0<Sv / h>))).Title)
+        Assert.Equal("H [µSv/h]", (Axis.ofErased Unicode "H" (Erase.scale (Scale.linear uSvh (0.2<Sv / h>, 0.9<Sv / h>)))).Title)
+
+        let kmh = U.div km U.hour
+        Assert.Equal("v [km/h]", (Axis.auto Unicode "v" (Scale.linear kmh (0.0<m / h>, 5000.0<m / h>))).Title)
+
+        let cm2 = U.scaled "cm²" 1e-4 U.squareMetre
+        Assert.Equal("A [cm²]", (Axis.auto Unicode "A" (Scale.linear cm2 (0.0<m^2>, 5000.0<m^2>))).Title)
+
+        // An SI compound with no prefix of its own still takes one on its leading factor.
+        Assert.Equal("H [nSv/h]", (Axis.auto Unicode "H" (Scale.linear sievertPerHour (2e-7<Sv / h>, 9e-7<Sv / h>))).Title)
+
+    /// A prefix the scale confirms still adds to the axis's, as 1.2.0 made it: 2000 kBq is 2 MBq.
+    [<Fact>]
+    let ``a kBq axis over thousands reads MBq`` () =
+        Assert.Equal("A [MBq]", (Axis.auto Unicode "A" (Scale.linear kBq (2000.0<Bq>, 9000.0<Bq>))).Title)
+        Assert.Equal("A [kBq]", (Axis.auto Unicode "A" (Scale.linear kBq (2.0<Bq>, 9.0<Bq>))).Title)
+
+    /// One rule: the number beside a witness is in its unit, for a value, a chart, a constant and
+    /// an uncertain input alike, and `convert` moves between two.
+    [<Fact>]
+    let ``every reader takes a number in the witness beside it`` () =
+        Assert.Equal(2500.0, U.toSI kBq 2.5<Bq>)
+        Assert.Equal(2500.0, U.toSI kBq (kBq.Of 2.5<Bq>).Value)
+
+        let a = Uncertain.standard "A" kBq 2.5<Bq> 0.1<Bq>
+        Assert.Equal(2500.0, U.toSI a.Unit a.Value)
+        Assert.Equal(2500.0<Bq>, (Uncertain.convert U.becquerel a).Value)
+        Assert.Equal(2.5<Bq>, (Uncertain.convert kBq (Uncertain.standard "A" U.becquerel 2500.0<Bq> 100.0<Bq>)).Value)
+        Assert.Equal(2.5<Bq>, (Q.convert kBq (U.becquerel.Of [| 2500.0<Bq> |])).[0])
+
+    /// A count rate over an activity in kBq is an efficiency, a plain number, the same whichever
+    /// witness the activity was made in.
+    [<Fact>]
+    let ``a quotient whose dimensions cancel is a plain number`` () =
+        let rate = Uncertain.standard "r" U.perSecond 40.0</s> 0.5</s>
+        let inKBq = rate / Uncertain.standard "A" kBq 2.5<Bq> 0.1<Bq>
+        let inBq = rate / Uncertain.standard "A" U.becquerel 2500.0<Bq> 100.0<Bq>
+        Assert.Equal(0.016, float inKBq.Value, 15)
+        Assert.Equal(float inBq.Uncertainty, float inKBq.Uncertainty, 15)
+        Assert.Equal("0.01600(67)", Uncertain.report inKBq)
+        Assert.Equal(Uncertain.report inBq, Uncertain.report inKBq)
+
+        // A count is an activity times a time, whatever the activity's prefix.
+        let counts = Uncertain.standard "A" kBq 2.5<Bq> 0.1<Bq> * Uncertain.exact U.second 4.0<s>
+        Assert.Equal("10000(400)", Uncertain.report counts)
+
+        // The same for a value and a series.
+        Assert.Equal(0.25, float (U.metre.Of 500.0<m> / km.Of 2.0<m>).Value, 15)
+        Assert.Equal(0.25, float (U.metre.Of [| 500.0<m> |] / km.Of [| 2.0<m> |]).[0], 15)
+        Assert.Equal(0.25, float (U.metre.Of [| 500.0<m> |] / km.Of 2.0<m>).[0], 15)
+
+        // A dimensionless unit alone keeps its witness, and so does an angle over a frequency.
+        let percent = U.scaled "%" 0.01 U.one
+        Assert.Equal(0.01, (percent.Of 5.0 * U.one.Of 2.0).Unit.ToSI)
+        Assert.Equal(10.0, float (percent.Of 5.0 * U.one.Of 2.0).Value)
+        let kHz = U.scaled "kHz" 1e3 U.hertz
+        let perCycle = (U.div U.radian U.second).Of 6.0<rad / s> / kHz.Of 1.0<Hz>
+        Assert.Equal(6.0<rad>, perCycle.Value)
+        Assert.Equal(1e-3, perCycle.Unit.ToSI, 15)
+
+    /// A value made with a becquerel is written in becquerels, and one made with a sievert in
+    /// sieverts, though the registry names those dimensions `Hz` and `Gy`.
+    [<Fact>]
+    let ``a declared witness is written by its own name`` () =
+        let a = Uncertain.standard "A" U.becquerel 1200.0<Bq> 30.0<Bq>
+        Assert.Equal("1200(30) Bq", Uncertain.report a)
+        Assert.Contains("Bq", Budget.text (Uncertain.budget (a * 2.0)))
+        Assert.DoesNotContain("Hz", Budget.text (Uncertain.budget (a * 2.0)))
+        Assert.Equal("Hz", UnitDisplay.unitText Unicode UnitRegistry.si Prefix.none U.hertz)
+        Assert.Equal("Sv", UnitDisplay.unitText Unicode UnitRegistry.si Prefix.none U.sievert)
+        Assert.Equal("Gy", UnitDisplay.unitText Unicode UnitRegistry.si Prefix.none U.gray)
+        Assert.Equal("A [kBq]", (Axis.auto Unicode "A" (Scale.linear U.becquerel (2000.0<Bq>, 9000.0<Bq>))).Title)
+        Assert.Equal("\\qty{}{\\becquerel}", UnitDisplay.unitText Siunitx UnitRegistry.si Prefix.none U.becquerel)

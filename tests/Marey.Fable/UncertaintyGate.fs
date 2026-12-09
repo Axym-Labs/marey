@@ -44,7 +44,17 @@ let private reports () : string list =
       yield! same "siunitx" "\\qty{9.804(59)}{\\metre\\per\\second\\squared}" (Uncertain.reportWith { Uncertain.reportFormat with Style = Siunitx } g)
       yield! same "budget" budget (Budget.text (Uncertain.budget g))
       yield! same "a constant" "9.1093837139(28) × 10⁻³¹ kg" (Uncertain.report Uncertain.Constants.me)
-      yield! same "constants correlated" "1836.152673422(37)" (Uncertain.report (Uncertain.Constants.mp / Uncertain.Constants.me)) ]
+      yield! same "constants correlated" "1836.152673422(37)" (Uncertain.report (Uncertain.Constants.mp / Uncertain.Constants.me))
+      // A declared becquerel is written as one, and a ratio whose dimensions cancel is a number.
+      yield! same "a becquerel" "1200(30) Bq" (Uncertain.report (Uncertain.standard "A" U.becquerel 1200.0<Bq> 30.0<Bq>))
+      yield!
+          same
+              "an efficiency"
+              "0.01600(67)"
+              (Uncertain.report (
+                  Uncertain.standard "r" U.perSecond 40.0</s> 0.5</s>
+                  / Uncertain.standard "A" (U.scaled "kBq" 1e3 U.becquerel) 2.5<Bq> 0.1<Bq>
+              )) ]
 
 /// GUM H.3's thermometer line, from the scatter of eleven exact points, as .NET fits it.
 let private fit () : string list =

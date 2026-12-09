@@ -237,6 +237,31 @@ module U =
             a.Stated
         )
 
+    /// The witness a product or quotient is written in, and the factor its numbers take. Where the
+    /// dimensions cancel and a scale is left, `s⁻¹·kBq⁻¹` or `m·km⁻¹`, the result is a plain
+    /// number: its witness is dimensionless and coherent, and its numbers are multiplied by the
+    /// scale. A count rate over an activity made in kBq is `0.0042`, not `4.2 s⁻¹·kBq⁻¹`. A ratio
+    /// that keeps an angle (`rad·s⁻¹·Hz⁻¹`) and a dimensionless unit standing alone (`%`) keep
+    /// their witness, and so does anything else, with a factor of 1.
+    let internal plain<[<Measure>] 'u> (u: U<'u>) : struct (U<'u> * float) =
+        let composed =
+            match u.Factors with
+            | []
+            | [ (_, 1) ] -> false
+            | _ -> true
+
+        if
+            u.Stated
+            && composed
+            && u.ToSI <> 1.0
+            && u.OffsetSI = 0.0
+            && Dim.isDimensionless u.Dim
+            && angleExponentOf u.Symbol u.Factors = 0
+        then
+            struct (U<'u>("", Dim.zero, 1.0, 0.0), u.ToSI)
+        else
+            struct (u, 1.0)
+
     /// The dimensionless unit. `float = float<1>`, which is why this is also what a ratio,
     /// a count and a probability all get.
     let one: U<1> = U<1>("", Dim.zero, 1.0, 0.0)
@@ -270,6 +295,13 @@ module U =
     /// Rescale a unit by a numeric factor, keeping the dimension. This is how prefixes are
     /// built: `scaled "km" 1000.0 metre`. The measure is *unchanged*, which is correct —
     /// kilometres and metres are the same measure, and the difference is a runtime factor.
+    ///
+    /// **A number handed in beside a witness is in that witness's unit.** The measure cannot say
+    /// whether a `float<m>` counts metres or kilometres, so the witness does, everywhere one is
+    /// taken: `toSI`, `Of`, `Chart.lineIn`, `Uncertain.standard`. With `km = scaled "km" 1000.0
+    /// metre`, `km.Of 2.0<m>` is 2 km. A number with no witness beside it is in the SI unit of its
+    /// measure, and `convert` (or `Q.convert`, `Uncertain.convert`) moves numbers between two
+    /// witnesses.
     let scaled<[<Measure>] 'a> (newSymbol: string) (factor: float) (a: U<'a>) : U<'a> =
         U<'a>(newSymbol, a.Dim, a.ToSI * factor, a.OffsetSI, [], a.Stated)
 

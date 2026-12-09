@@ -46,6 +46,34 @@ of them.
 
 ## [Unreleased]
 
+### Changed
+
+- **One rule for scaled witnesses, stated.** A number handed in beside a witness is in that
+  witness's unit, everywhere one is taken: `U.toSI`, `Of`, `Chart.lineIn`, `Uncertain.standard`,
+  `Uncertain.exact`. With `kBq = U.scaled "kBq" 1e3 U.becquerel`, `Uncertain.standard "A" kBq 2.5<Bq> …`
+  is 2.5 kBq, as `Chart.lineIn … kBq` and `kBq.Of` always read it. A `float<Bq>` with no witness
+  beside it is in becquerels, and `Uncertain.convert` and `Q.convert` move between witnesses. The
+  guide's chapter 2 has a section on it, and `U.scaled` says so. Nothing read numbers otherwise; the
+  documentation of `Si.fs` said a `float<m>` was metres "always", which it is only on its own. (#81)
+
+### Fixed
+
+- **A product or quotient whose dimensions cancel is a plain number.** A count rate over an activity
+  made in kBq was `4.17(13) 1/s/kBq` under an `Uncertain<1>`; it is now `0.00417(13)`, the same as
+  over one made in Bq. The same holds for `Quantity` and `Q`: metres over kilometres is a ratio. An
+  angle over a frequency keeps its witness, and so does a dimensionless unit standing alone, such as
+  a percentage. (#81)
+- **A prefix on a compound symbol is not prefixed again.** An axis in `U.scaled "µSv/h" …` was titled
+  `mµSv/h`; one in `U.div km U.hour` or `U.scaled "cm²" …` took a second prefix the same way. Such a
+  prefix cannot be checked against the unit under it, so the axis keeps the unit as declared. A
+  prefix the scale confirms still adds to the axis's, as in 1.2.0: 2000 to 9000 in `kBq` reads 2
+  to 9 `MBq`. (#80)
+- **A value made with a becquerel is written in becquerels.** `U.becquerel` read `Hz` and
+  `U.sievert` `Gy`, in a report, a budget and an axis title, because the SI registry names each of
+  those dimensions by the other. A declared witness that the registry holds by name is now written
+  by its own, so `Budget.text` says `Bq` and an axis `kBq`. `U.hertz` and `U.gray` are unchanged, and a
+  witness composed to those dimensions still reads `Hz` and `Gy`. (#82)
+
 ## [1.2.0] — 2026-12-04
 
 ### Added

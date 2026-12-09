@@ -78,6 +78,35 @@ constant in that arithmetic, as `gCarried` is. What arithmetic does not reach go
 sequence of its values, so it goes wherever one does. Each chart's form with witnesses, for
 values that carry none, has the same name with `In`: `Chart.lineIn U.second U.metre ts xs`.
 
+## Scaled units
+
+`U.scaled "kBq" 1e3 U.becquerel` is a witness for numbers in kilobecquerels. Its measure is still
+`Bq`: kilobecquerels and becquerels are one measure, and F# cannot tell them apart. So the witness
+says which unit the numbers are in, and Marey keeps to one rule: **a number handed in beside a
+witness is in that witness's unit.** `Chart.lineIn kBq …`, `kBq.Of xs`, `U.toSI kBq x`,
+`Uncertain.standard "A" kBq a u` and `Uncertain.exact kBq a` all read 2.5 as 2.5 kBq. A
+`float<Bq>` with no witness beside it is in becquerels, its measure's SI unit. Numbers you hold in
+SI go in with the SI witness, and `Q.convert` or `Uncertain.convert` writes them in another.
+
+```fsharp
+let kBq = U.scaled "kBq" 1e3 U.becquerel
+let activity = kBq.Of 2.5<Bq>
+let countRate = U.perSecond.Of 40.0</s>
+
+printfn "2.5 kBq is %g Bq" (U.toSI kBq activity.Value)
+printfn "the counting efficiency is %g" (float (countRate / activity).Value)
+printfn "a becquerel reads %s, a hertz %s" (unitText U.becquerel) (unitText U.hertz)
+```
+
+A product or quotient whose dimensions cancel is a plain number in SI: counts per second over
+kilobecquerels is an efficiency of 0.016, not 16 s⁻¹·kBq⁻¹. A witness is written by its own name
+where SI has two for one dimension, so a becquerel reads `Bq` and a sievert `Sv`, not `Hz` and `Gy`.
+
+An axis takes a prefix as it does for any unit, added to the one the symbol carries: 2000 to 9000
+in `kBq` is ticked 2 to 9 `MBq`. A prefix on a compound symbol, such as `µSv/h` or `km/h`, cannot be
+checked against the unit under it, so such an axis keeps the unit as declared. `Chart.withYPrefix
+Prefix.none` keeps any axis in its witness's unit.
+
 ## Units read from text
 
 A unit known only at run time, from a file's header or a netCDF attribute, is read in the syntax
