@@ -358,3 +358,30 @@ let ``the band's legend entry is renamed or taken out, and the band stays drawn`
     let hidden = fig |> Chart.hideLegendEntry "standard uncertainty of the fit"
     Assert.Equal<string[]>([| "standard uncertainty" |], legend hidden)
     Assert.Equal(fig.Panels.[0].Layers.Length, hidden.Panels.[0].Layers.Length)
+
+[<Fact>]
+let ``the peaks' fits are one series: one colour, one legend entry, one curve a group`` () =
+    let fig = UncertaintyScenes.peaks ()
+    let layers = fig.Panels.[0].Layers
+    let named = layers |> Array.filter (fun l -> l.ShowInLegend) |> Array.map (fun l -> l.Name)
+    Assert.Equal<string[]>([| "standard uncertainty"; "standard uncertainty of the peak fits" |], named)
+
+    // The points' bars and points, then two bands and two curves: the doublet's group is drawn once.
+    let added = layers.[2..]
+    Assert.Equal(4, added.Length)
+    Assert.Equal(1, added |> Array.map (fun l -> l.Style.Color) |> Array.distinct |> Array.length)
+    Assert.NotEqual(layers.[0].Style.Color, added.[0].Style.Color)
+
+[<Fact>]
+let ``peak fits with no band are curves under one name, and no fits leave the figure as it was`` () =
+    let c = Array.init 100 float
+    let n = c |> Array.map (fun c -> System.Math.Round(400.0 * exp (-0.5 * ((c - 50.0) / 2.0) ** 2.0) + 20.0))
+    let x = Uncertain.exactly (U.one.Of c)
+    let y = Uncertain.counts "Counts" U.one n
+    let fits = Fit.peaksAt x y 5.0 [ 50.0 ] |> List.choose Result.toOption
+    let fig = Chart.uncertain x y
+    let curves = fig |> Chart.addPeakFitsWith None fits
+    let named = curves.Panels.[0].Layers |> Array.filter (fun l -> l.ShowInLegend) |> Array.map (fun l -> l.Name)
+    Assert.Equal<string[]>([| "standard uncertainty"; "fitted peaks" |], named)
+    Assert.Equal(fig.Panels.[0].Layers.Length + 1, curves.Panels.[0].Layers.Length)
+    Assert.Equal(fig.Panels.[0].Layers.Length, (fig |> Chart.addPeakFits []).Panels.[0].Layers.Length)

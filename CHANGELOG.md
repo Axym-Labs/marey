@@ -46,6 +46,24 @@ of them.
 
 ## [Unreleased]
 
+### Added
+
+- **An uncertain value times or over a number with a measure.** `Uncertain<'u>` takes a `float<'v>` on
+  either side of `*` and `/`, so `fraction / 4.0<s>` and `k * activity`, with `k` a
+  `float<Sv m^2/(h Bq)>`, need no `Uncertain.exact`. The number carries no witness, so the result
+  names no unit, and its number is in SI: the uncertain operand is read in SI by its own witness
+  first, so 2 kBq counts as 2000 Bq. A plain `float` keeps the witness as before, and a `Quantity`
+  in place of the number keeps the unit. The new operators are compiled as `op_MultiplyMeasured`
+  and `op_DivisionMeasured`, because a measure is erased and the plain ones already take a
+  `double`. (#83)
+- **`Chart.addPeakFits` draws the fits of `Fit.peaks`, `peaksAt` or `peaksWith` as one series**
+  ([#84](https://github.com/Axym-Labs/marey/issues/84)): every group's curve and the band of its
+  standard uncertainty in one colour, under one legend entry, "standard uncertainty of the peak
+  fits". The peaks of a group share a curve, which is drawn once. A fold of `Chart.addFitBand`
+  gave every peak its own colour and entry. `Chart.addPeakFitsWith` takes the band as an
+  `ErrorBars option`, `None` for the curves alone (the entry then says "fitted peaks"), and
+  `Chart.peakFits` and `peakFitsWith` draw the fits on their own; C# has `AddPeakFits`.
+
 ### Changed
 
 - **One rule for scaled witnesses, stated.** A number handed in beside a witness is in that
@@ -73,6 +91,11 @@ of them.
   those dimensions by the other. A declared witness that the registry holds by name is now written
   by its own, so `Budget.text` says `Bq` and an axis `kBq`. `U.hertz` and `U.gray` are unchanged, and a
   witness composed to those dimensions still reads `Hz` and `Gy`. (#82)
+- **A decimal half rounds away from zero in a report even when the double sits a hair below it.**
+  `0.69 - 0.135` is `0.5549999999999999`, and was reported as `0.55(23)` where `0.56(23)` was
+  meant; the same quantity could also round differently in Sv/h and after `Uncertain.convert` to
+  µSv/h, so a budget and a result disagreed in the last digit. A fraction within half a unit of the
+  fifteenth significant digit of one half now counts as one half, under .NET and Fable alike (#85).
 
 ## [1.2.0] — 2026-12-04
 

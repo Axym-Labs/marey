@@ -359,6 +359,16 @@ type UncertainExtensions =
     [<Extension>]
     static member AddFitBand(fig: Figure, fit: IFittedCurve<1, 1>, band: ErrorBars) : Figure = Chart.addFitBandWith band fit fig
 
+    /// Every peak's fit added to a figure as one series: one colour, one legend entry. See
+    /// `Chart.addPeakFits`.
+    [<Extension>]
+    static member AddPeakFits(fig: Figure, fits: IEnumerable<PeakFit<1, 1>>) : Figure = Chart.addPeakFits fits fig
+
+    /// `AddPeakFits` with a band spanning what `band` says.
+    [<Extension>]
+    static member AddPeakFits(fig: Figure, fits: IEnumerable<PeakFit<1, 1>>, band: ErrorBars) : Figure =
+        Chart.addPeakFitsWith (Some band) fits fig
+
 /// **The measured physical constants with their standard uncertainties, for C#**:
 /// `UncertainConstants.ElectronMass`, F#'s `Uncertain.Constants.me` itself. The names are
 /// `PhysicalConstants`', where the exact constants are, as `Quantity` values an `Uncertain`

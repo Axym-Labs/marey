@@ -67,7 +67,9 @@ printfn "%s" (Uncertain.reportWith { Uncertain.reportFormat with Style = Siunitx
 `(9.823 ± 0.041) m·s⁻² (k = 2.23, 95 %, ν = 10)`. The difference from standard gravity,
 `(0.016 ± 0.041) m·s⁻²`, is well inside its interval. `Constants.Quantities.standardGravity` is
 exact, and an `Uncertain` takes a `Quantity` or a `float<'u>` in its arithmetic as it takes
-another `Uncertain`. For a paper, `Siunitx` writes `\qty{9.823(18)}{\metre\per\second\squared}`,
+another `Uncertain`. A number with a measure of its own multiplies and divides as well, `t / 3.6<s>`
+or `k * activity` for a `float<Sv m^2/(h Bq)>`, but it carries no witness, so the result is in SI
+and names no unit; a `Quantity` in its place keeps the unit. For a paper, `Siunitx` writes `\qty{9.823(18)}{\metre\per\second\squared}`,
 and `Budget.latex` the budget as a `tabular`.
 
 The measured physical constants carry their uncertainties as `Uncertain.Constants`:
@@ -267,6 +269,24 @@ Chart.uncertain channels.[800..1023] spectrum.[800..1023]
 ```
 
 ![The ⁶⁰Co pair of peaks, counts with their error bars and the two-peak fit with its band](../figures/gamma-cobalt.svg)
+
+`Fit.peaksAt` does the windows itself: from rough positions it fits each peak with its neighbours,
+one model a group, and returns a `Result` a peak. `Chart.addPeakFits` draws the fits it found as
+one series, each group's curve and band in one colour under one legend entry; a fold of
+`Chart.addFitBand` would give every peak a colour and an entry of its own.
+`Chart.addPeakFitsWith None` draws the curves alone.
+
+```fsharp output=gamma-peaks size=720x420
+let fitted = Fit.peaksAt channels.[300..1023] spectrum.[300..1023] 30.0 [ 372.0; 482.0; 600.0; 855.0; 970.0 ]
+
+Chart.uncertain channels.[300..1023] spectrum.[300..1023]
+|> Chart.addPeakFits (fitted |> List.choose Result.toOption)
+|> Chart.withXLabel "channel"
+|> Chart.withYLabel "counts"
+|> Chart.withLegend LegendTopRight
+```
+
+![Five peaks of the spectrum, counts with their error bars and every peak's fit in one colour](../figures/gamma-peaks.svg)
 
 ## When first order is not enough
 

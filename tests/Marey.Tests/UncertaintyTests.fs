@@ -141,6 +141,33 @@ let ``arithmetic with numbers and quantities`` () =
     near 1e-12 0.1 (float (abs (-l)).Uncertainty)
     Assert.Equal(0.0<m>, (Uncertain.exact U.metre 2.0<m>).Uncertainty)
 
+[<Fact>]
+let ``a number with a measure multiplies and divides without a witness`` () =
+    let fraction = Uncertain.standard "Fraction" U.one 0.5 0.01
+    let rate: Uncertain<1 / s> = fraction / 4.0<s>
+    near 1e-12 0.125 (float rate.Value)
+    near 1e-12 0.0025 (float rate.Uncertainty)
+    Assert.False(rate.Unit.Stated)
+    Assert.Equal("0.1250(25)", string rate)
+
+    // A plain number keeps the witness, as before.
+    Assert.Equal("m", (Uncertain.standard "Length" U.metre 2.0<m> 0.1<m> * 3.0).Unit.Symbol)
+
+    // The uncertain operand is read in SI by its witness: 2 kBq is 2000 Bq.
+    let kBq: U<Bq> = U.scaled "kBq" 1e3 U.becquerel
+    let activity = Uncertain.standard "Activity" kBq 2.0<Bq> 0.1<Bq>
+    let gamma = 1e-10<Sv m^2 / (h Bq)>
+    let doseRate: Uncertain<Sv m^2 / h> = gamma * activity
+    near 1e-18 2e-7 (float doseRate.Value)
+    near 1e-18 1e-8 (float doseRate.Uncertainty)
+    near 1e-18 2e-7 (float (activity * gamma).Value)
+
+    let perActivity: Uncertain<1 / Bq> = 1.0 / Uncertain.standard "Activity" U.becquerel 4.0<Bq> 0.2<Bq>
+    let measured: Uncertain<s / Bq> = 1.0<s> / Uncertain.standard "Activity" kBq 0.004<Bq> 0.0002<Bq>
+    near 1e-12 (float perActivity.Value) (float measured.Value)
+    near 1e-12 (float perActivity.Uncertainty) (float measured.Uncertainty)
+    near 1e-12 0.5 (float (activity / 4.0<s>).Value / 1000.0)
+
 /// Each function's contribution is its derivative, checked against a central difference.
 [<Fact>]
 let ``the functions propagate their derivative`` () =
@@ -438,6 +465,25 @@ let ``GUM 7.2.6, rounding`` (value: float, u: float, concise: string, plusMinus:
     let x = Uncertain.standard "" U.one value u
     Assert.Equal(concise, Uncertain.report x)
     Assert.Equal(plusMinus, Uncertain.reportWith { Uncertain.reportFormat with Form = ReportForm.PlusMinus } x)
+
+/// #85: a decimal half a double holds a hair below one half still rounds away from zero, and the
+/// same quantity gives the same last digit whatever unit it is reported in.
+[<Fact>]
+let ``a decimal half rounds up through binary noise`` () =
+    let plusMinus = { Uncertain.reportFormat with Form = ReportForm.PlusMinus }
+    let netto = 0.69 - 0.135
+    Assert.True(netto < 0.555)
+    Assert.Equal("0.56 ± 0.23", Uncertain.reportWith plusMinus (Uncertain.standard "" U.one netto 0.23))
+    Assert.Equal("0.555(23)", Uncertain.report (Uncertain.standard "" U.one netto 0.023))
+    Assert.Equal("141(25)", Uncertain.report (Uncertain.standard "" U.one 140.49999999999997 25.0))
+    Assert.Equal("-0.56(23)", Uncertain.report (Uncertain.standard "" U.one -netto 0.23))
+    // Below the half by more than the noise of a double, it still rounds down.
+    Assert.Equal("0.55(23)", Uncertain.report (Uncertain.standard "" U.one 0.5549999 0.23))
+
+    let millimetre: U<m> = U.scaled "mm" 1e-3 U.metre
+    let length = Uncertain.standard "" U.metre (netto * 1e-3<m>) 0.23e-3<m>
+    Assert.Equal("0.00056(23) m", Uncertain.report length)
+    Assert.Equal("0.56(23) mm", Uncertain.report (Uncertain.convert millimetre length))
 
 [<Fact>]
 let ``a report in each typography`` () =

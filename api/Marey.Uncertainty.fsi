@@ -93,6 +93,14 @@ namespace Marey
         static member
           ( * ) : a: Uncertain<'u> * b: Quantity<'v> -> Uncertain<'u 'v>
 
+        [<CompiledName ("op_MultiplyMeasured")>]
+        static member
+          ( * ) : k: float<'v> * a: Uncertain<'u> -> Uncertain<'u 'v>
+
+        [<CompiledName ("op_MultiplyMeasured")>]
+        static member
+          ( * ) : a: Uncertain<'u> * k: float<'v> -> Uncertain<'u 'v>
+
         static member ( * ) : k: float * a: Uncertain<'u> -> Uncertain<'u>
 
         static member ( * ) : a: Uncertain<'u> * k: float -> Uncertain<'u>
@@ -121,6 +129,12 @@ namespace Marey
 
         static member
           (/) : a: Uncertain<'u> * b: Quantity<'v> -> Uncertain<'u/'v>
+
+        [<CompiledName ("op_DivisionMeasured")>]
+        static member (/) : k: float<'v> * a: Uncertain<'u> -> Uncertain<'v/'u>
+
+        [<CompiledName ("op_DivisionMeasured")>]
+        static member (/) : a: Uncertain<'u> * k: float<'v> -> Uncertain<'u/'v>
 
         static member (/) : k: float * a: Uncertain<'u> -> Uncertain</'u>
 
@@ -806,6 +820,17 @@ namespace Marey
 
             val addFitBand: fit: IFittedCurve<'ux,'uy> -> fig: Figure -> Figure
 
+            val peakFitsWith:
+              band: ErrorBars option -> fits: PeakFit<'ux,'uy> seq -> Figure
+
+            val peakFits: fits: PeakFit<'ux,'uy> seq -> Figure
+
+            val addPeakFitsWith:
+              band: ErrorBars option ->
+                fits: PeakFit<'ux,'uy> seq -> fig: Figure -> Figure
+
+            val addPeakFits: fits: PeakFit<'ux,'uy> seq -> fig: Figure -> Figure
+
     [<AutoOpen>]
     module UncertaintyPlot =
 
@@ -1105,6 +1130,20 @@ namespace Marey.CSharp
         static member
           AddFitBand: fig: Marey.Figure * fit: Marey.IFittedCurve<1,1> *
                       band: Marey.ErrorBars -> Marey.Figure
+
+        [<System.Runtime.CompilerServices.Extension>]
+        static member
+          AddPeakFits: fig: Marey.Figure *
+                       fits: System.Collections.Generic.IEnumerable<Marey.PeakFit<1,
+                                                                                  1>> ->
+                         Marey.Figure
+
+        [<System.Runtime.CompilerServices.Extension>]
+        static member
+          AddPeakFits: fig: Marey.Figure *
+                       fits: System.Collections.Generic.IEnumerable<Marey.PeakFit<1,
+                                                                                  1>> *
+                       band: Marey.ErrorBars -> Marey.Figure
 
         [<System.Runtime.CompilerServices.Extension>]
         static member

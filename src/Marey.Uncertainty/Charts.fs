@@ -125,6 +125,54 @@ module internal MonteCarloChart =
             exp (Coverage.logGamma ((nu + 1.0) / 2.0) - Coverage.logGamma (nu / 2.0)) / (sqrt (nu * Math.PI) * u)
             * Math.Pow(1.0 + t * t / nu, -(nu + 1.0) / 2.0)
 
+/// A fitted curve drawn over the x it spanned, for `fitBand` and `peakFits`.
+module internal FitChart =
+
+    type Drawn =
+        { /// The curve's figure, whose panel the layers below go back into.
+          Figure: Figure
+          /// The band the `ErrorBars` span, or `None` where the curve has no uncertainty.
+          Band: Layer option
+          /// The curve, out of the legend.
+          Curve: Layer
+          /// The band's coverage factors, for the legend's statement.
+          Factors: float[] }
+
+    let draw (band: ErrorBars) (fit: IFittedCurve<'ux, 'uy>) : Drawn =
+        let lo, hi = fit.Span
+        let count = 101
+        let xs = Array.init count (fun i -> lo + (hi - lo) * (float i / float (count - 1)))
+        let axis = ChartAxis.ofValues band (Array.map fit.ValueAt xs)
+        let low = Array.init count (fun i -> axis.Values.[i] - axis.Bars.[i])
+        let high = Array.init count (fun i -> axis.Values.[i] + axis.Bars.[i])
+        let domain (span: float<'u>[]) = Scale.paddedDomain 0.05 span |> Option.defaultValue (Parts.tag 0.0, Parts.tag 1.0)
+
+        let s: Series<'ux, 'uy> =
+            { Name = ""
+              X = xs
+              Y = axis.Values
+              XScale = Scale.linear fit.XWitness (domain xs)
+              YScale = Scale.linear axis.Unit (domain (Array.append low high)) }
+
+        let line = Chart.ofSeries GeomLine s
+
+        { Figure = line
+          Band =
+            if ChartAxis.hasBars axis then
+                Some (Chart.ofSeries (Geom.ribbon s low high) s).Panels.[0].Layers.[0]
+            else
+                None
+          Curve = { line.Panels.[0].Layers.[0] with ShowInLegend = false }
+          Factors = axis.Factors }
+
+    /// `fig` with the layers of its one panel replaced, and the legend where it hides the least.
+    let withLayers (layers: Layer[]) (fig: Figure) : Figure =
+        { fig with
+            Panels =
+                [| { fig.Panels.[0] with
+                       Layers = layers
+                       Legend = LegendBest } |] }
+
 /// Charts of uncertain values. `open Marey` adds these to `Chart`.
 [<AutoOpen>]
 module UncertaintyCharts =
@@ -197,40 +245,18 @@ module UncertaintyCharts =
         /// `fitBand` with a choice of what the band spans: `Chart.fitBandWith (ErrorBars.Coverage 0.95) fit`,
         /// its factor read at the curve's effective degrees of freedom.
         let fitBandWith (band: ErrorBars) (fit: IFittedCurve<'ux, 'uy>) : Figure =
-            let lo, hi = fit.Span
-            let count = 101
-            let xs = Array.init count (fun i -> lo + (hi - lo) * (float i / float (count - 1)))
-            let axis = ChartAxis.ofValues band (Array.map fit.ValueAt xs)
-            let low = Array.init count (fun i -> axis.Values.[i] - axis.Bars.[i])
-            let high = Array.init count (fun i -> axis.Values.[i] + axis.Bars.[i])
-            let domain (span: float<'u>[]) = Scale.paddedDomain 0.05 span |> Option.defaultValue (Parts.tag 0.0, Parts.tag 1.0)
-
-            let s: Series<'ux, 'uy> =
-                { Name = ""
-                  X = xs
-                  Y = axis.Values
-                  XScale = Scale.linear fit.XWitness (domain xs)
-                  YScale = Scale.linear axis.Unit (domain (Array.append low high)) }
-
-            let line = Chart.ofSeries GeomLine s
-            let lineLayer = { line.Panels.[0].Layers.[0] with ShowInLegend = false }
+            let drawn = FitChart.draw band fit
 
             // The band under the curve, carrying the statement; the curve last, so a name given
             // to the series afterwards is its.
             let layers =
-                if ChartAxis.hasBars axis then
-                    let bandLayer = (Chart.ofSeries (Geom.ribbon s low high) s).Panels.[0].Layers.[0]
+                match drawn.Band with
+                | Some b ->
+                    [| { b with Name = ChartAxis.describeOf "the fit" band drawn.Factors; ShowInLegend = true }
+                       drawn.Curve |]
+                | None -> [| drawn.Curve |]
 
-                    [| { bandLayer with Name = ChartAxis.describeOf "the fit" band axis.Factors; ShowInLegend = true }
-                       lineLayer |]
-                else
-                    [| lineLayer |]
-
-            { line with
-                Panels =
-                    [| { line.Panels.[0] with
-                           Layers = layers
-                           Legend = LegendBest } |] }
+            FitChart.withLayers layers drawn.Figure
 
         /// **A fitted curve with the band of its standard uncertainty** over the x its points
         /// spanned, `Chart.fitBand (Fit.line t x)`. The band is the uncertainty of the curve at each
@@ -321,6 +347,73 @@ module UncertaintyCharts =
 
         /// `fitBand` as the next series of a figure: `Chart.uncertain t x |> Chart.addFitBand fit`.
         let addFitBand (fit: IFittedCurve<'ux, 'uy>) (fig: Figure) : Figure = addFitBandWith ErrorBars.Standard fit fig
+
+        /// `peakFits` with a choice of band: `Some (ErrorBars.Coverage 0.95)` for an expanded one,
+        /// `None` for the curves alone, which the legend then calls "fitted peaks".
+        let peakFitsWith (band: ErrorBars option) (fits: seq<PeakFit<'ux, 'uy>>) : Figure =
+            // The peaks of a group share one curve over one window, drawn once.
+            let groups =
+                fits
+                |> Seq.distinctBy (fun p ->
+                    let lo, hi = p.Curve.XRange
+                    float lo, float hi)
+                |> Array.ofSeq
+
+            if groups.Length = 0 then
+                invalidArg "fits" "Marey: no peak fits to draw."
+
+            let drawn = groups |> Array.map (fun p -> FitChart.draw (defaultArg band ErrorBars.Standard) p)
+            let curves = drawn |> Array.map (fun d -> d.Curve)
+
+            // Every band under every curve. The first band carries the one statement, its factors
+            // those of all the groups; with no band, the last curve carries the name, so a name
+            // given to the series afterwards replaces it.
+            let layers =
+                match band with
+                | Some b when drawn |> Array.exists (fun d -> d.Band.IsSome) ->
+                    let statement = ChartAxis.describeOf "the peak fits" b (drawn |> Array.collect (fun d -> d.Factors))
+
+                    let bands =
+                        drawn
+                        |> Array.choose (fun d -> d.Band)
+                        |> Array.mapi (fun i l ->
+                            if i = 0 then
+                                { l with Name = statement; ShowInLegend = true }
+                            else
+                                { l with Name = ""; ShowInLegend = false })
+
+                    Array.append bands curves
+                | _ ->
+                    curves
+                    |> Array.mapi (fun i l ->
+                        if i = curves.Length - 1 then
+                            { l with Name = "fitted peaks"; ShowInLegend = true }
+                        else
+                            l)
+
+            FitChart.withLayers layers drawn.[0].Figure
+
+        /// **Every peak of `Fit.peaks`, `peaksAt` or `peaksWith` as one series**: each group's
+        /// curve, with the band of its standard uncertainty, over the window it was fitted in, all
+        /// in one colour under one legend entry. The peaks of a group share a curve, which is
+        /// drawn once. A failed peak has nothing to draw, so the fits are the `Ok` results:
+        /// `Fit.peaksAt x y 5.0 [ 60.0; 150.0 ] |> List.choose Result.toOption |> Chart.peakFits`.
+        let peakFits (fits: seq<PeakFit<'ux, 'uy>>) : Figure = peakFitsWith (Some ErrorBars.Standard) fits
+
+        /// `peakFitsWith` as the next series of a figure, in the next colour; no fits leave it
+        /// as it was.
+        let addPeakFitsWith (band: ErrorBars option) (fits: seq<PeakFit<'ux, 'uy>>) (fig: Figure) : Figure =
+            if Seq.isEmpty fits then fig else ChartAxis.addQuietly (peakFitsWith band fits) fig
+
+        /// `peakFits` as the next series of a figure, the spectrum's points under every peak's
+        /// curve in one colour and one legend entry:
+        ///
+        /// ```fsharp
+        /// let fits = Fit.peaks x counts 5.0 |> List.choose Result.toOption
+        /// Chart.uncertain x counts |> Chart.addPeakFits fits
+        /// ```
+        let addPeakFits (fits: seq<PeakFit<'ux, 'uy>>) (fig: Figure) : Figure =
+            addPeakFitsWith (Some ErrorBars.Standard) fits fig
 
 /// The `plot` block's channels for uncertain values. `open Marey` adds them to the block.
 [<AutoOpen>]

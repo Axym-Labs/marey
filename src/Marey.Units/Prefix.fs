@@ -27,7 +27,8 @@ type Prefix =
     /// The multiplier this prefix denotes. Data is *divided* by it to produce the mantissas.
     member this.Factor = 10.0 ** float this.Exponent
 
-/// The SI prefixes, and choosing one for a range of values.
+/// The SI prefixes, and choosing one for a range of values. A constant fixes an axis's prefix
+/// whatever its range: `Chart.withXPrefix Prefix.centi` for an axis in cm.
 [<RequireQualifiedAccess>]
 module Prefix =
 
@@ -46,32 +47,56 @@ module Prefix =
     /// symbol is the identity and no renderer needs a special case for "unprefixed".
     let none = mk "" "" "" "" "" 0
 
+    /// Quecto: `q`, 10⁻³⁰.
     let quecto = simple "quecto" "q" -30
+    /// Ronto: `r`, 10⁻²⁷.
     let ronto = simple "ronto" "r" -27
+    /// Yocto: `y`, 10⁻²⁴.
     let yocto = simple "yocto" "y" -24
+    /// Zepto: `z`, 10⁻²¹.
     let zepto = simple "zepto" "z" -21
+    /// Atto: `a`, 10⁻¹⁸.
     let atto = simple "atto" "a" -18
+    /// Femto: `f`, 10⁻¹⁵.
     let femto = simple "femto" "f" -15
+    /// Pico: `p`, 10⁻¹².
     let pico = simple "pico" "p" -12
+    /// Nano: `n`, 10⁻⁹.
     let nano = simple "nano" "n" -9
 
-    /// The only prefix whose spellings genuinely differ: `µ` / `u` / `\mu` / `\micro`.
+    /// Micro: `µ`, 10⁻⁶. The only prefix whose spellings genuinely differ: `µ` / `u` / `\mu` /
+    /// `\micro`.
     let micro = mk "micro" "µ" "u" "\\mu" "\\micro" -6
 
+    /// Milli: `m`, 10⁻³.
     let milli = simple "milli" "m" -3
+    /// Centi: `c`, 10⁻².
     let centi = simple "centi" "c" -2
+    /// Deci: `d`, 10⁻¹.
     let deci = simple "deci" "d" -1
+    /// Deca: `da`, 10¹.
     let deca = mk "deca" "da" "da" "da" "\\deca" 1
+    /// Hecto: `h`, 10².
     let hecto = simple "hecto" "h" 2
+    /// Kilo: `k`, 10³.
     let kilo = simple "kilo" "k" 3
+    /// Mega: `M`, 10⁶.
     let mega = simple "mega" "M" 6
+    /// Giga: `G`, 10⁹.
     let giga = simple "giga" "G" 9
+    /// Tera: `T`, 10¹².
     let tera = simple "tera" "T" 12
+    /// Peta: `P`, 10¹⁵.
     let peta = simple "peta" "P" 15
+    /// Exa: `E`, 10¹⁸.
     let exa = simple "exa" "E" 18
+    /// Zetta: `Z`, 10²¹.
     let zetta = simple "zetta" "Z" 21
+    /// Yotta: `Y`, 10²⁴.
     let yotta = simple "yotta" "Y" 24
+    /// Ronna: `R`, 10²⁷.
     let ronna = simple "ronna" "R" 27
+    /// Quetta: `Q`, 10³⁰.
     let quetta = simple "quetta" "Q" 30
 
     /// Every SI prefix, quecto (10⁻³⁰) to quetta (10³⁰), ascending.

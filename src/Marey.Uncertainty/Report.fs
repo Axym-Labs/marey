@@ -37,6 +37,19 @@ module internal Rounding =
     /// `x` in units of `10^place`.
     let scaleTo (place: int) (x: float) : float = if place <= 0 then x * pow10 -place else x / pow10 place
 
+    /// The nearest integer, a half rounded away from zero, where a fraction within half a unit of
+    /// the fifteenth significant digit of one half counts as one half. A double holds a decimal
+    /// half such as 0.690 − 0.135 = 0.555 a hair below it, and scaling to another unit can put it
+    /// on either side, so without this the last digit written would depend on that noise and on
+    /// the unit the value is reported in (#85). Arithmetic only, so the same under Fable.
+    let roundHalf (x: float) : float =
+        let t = Math.Truncate x
+        let f = abs (x - t)
+        let e = if x = 0.0 then 0 else exponentOf x
+        let tolerance = if e >= 14 then 0.0 else 0.5 * pow10 (e - 14)
+
+        if f >= 0.5 - tolerance then t + float (sign x) else t
+
     let private unsign (s: string) : string =
         if s.StartsWith "-" && s |> Seq.forall (fun c -> c = '-' || c = '0' || c = '.') then s.Substring 1 else s
 
@@ -80,8 +93,8 @@ module internal Rounding =
             let s = scaleTo exponent u
             let first = exponentOf s - (digits - 1)
             // 0.0996 at two digits rounds to 100 of the last place: it is 0.10, one place up.
-            let place = if Num.roundAway (scaleTo first s) >= pow10 digits then first + 1 else first
-            let n = Num.roundAway (scaleTo place s)
+            let place = if roundHalf (scaleTo first s) >= pow10 digits then first + 1 else first
+            let n = roundHalf (scaleTo place s)
 
             if place < 0 then
                 let decimals = -place
@@ -89,7 +102,7 @@ module internal Rounding =
                 let padded = lastDigits.PadLeft(decimals + 1, '0')
                 let written = padded.Substring(0, padded.Length - decimals) + "." + padded.Substring(padded.Length - decimals)
 
-                { Value = unsign (Num.fixedPoint decimals v)
+                { Value = unsign (Num.fixedPoint decimals (roundHalf (scaleTo place v) / pow10 decimals))
                   Uncertainty = written
                   LastDigits = lastDigits
                   Parenthesised = (if lastDigits.Length > decimals then written else lastDigits)
@@ -97,7 +110,7 @@ module internal Rounding =
             else
                 let whole = Num.fixedPoint 0 (n * pow10 place)
 
-                { Value = unsign (Num.fixedPoint 0 (Num.roundAway (scaleTo place v) * pow10 place))
+                { Value = unsign (Num.fixedPoint 0 (roundHalf (scaleTo place v) * pow10 place))
                   Uncertainty = whole
                   LastDigits = whole
                   Parenthesised = whole
