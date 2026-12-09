@@ -270,6 +270,24 @@ Chart.uncertain channels.[800..1023] spectrum.[800..1023]
 
 ![The ⁶⁰Co pair of peaks, counts with their error bars and the two-peak fit with its band](../figures/gamma-cobalt.svg)
 
+`Fit.peaksAt` does the windows itself: from rough positions it fits each peak with its neighbours,
+one model a group, and returns a `Result` a peak. `Chart.addPeakFits` draws the fits it found as
+one series, each group's curve and band in one colour under one legend entry; a fold of
+`Chart.addFitBand` would give every peak a colour and an entry of its own.
+`Chart.addPeakFitsWith None` draws the curves alone.
+
+```fsharp output=gamma-peaks size=720x420
+let fitted = Fit.peaksAt channels.[300..1023] spectrum.[300..1023] 30.0 [ 372.0; 482.0; 600.0; 855.0; 970.0 ]
+
+Chart.uncertain channels.[300..1023] spectrum.[300..1023]
+|> Chart.addPeakFits (fitted |> List.choose Result.toOption)
+|> Chart.withXLabel "channel"
+|> Chart.withYLabel "counts"
+|> Chart.withLegend LegendTopRight
+```
+
+![Five peaks of the spectrum, counts with their error bars and every peak's fit in one colour](../figures/gamma-peaks.svg)
+
 ## When first order is not enough
 
 The law of propagation is first order: it treats the model as straight over each input's

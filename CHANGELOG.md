@@ -56,6 +56,21 @@ of them.
   in place of the number keeps the unit. The new operators are compiled as `op_MultiplyMeasured`
   and `op_DivisionMeasured`, because a measure is erased and the plain ones already take a
   `double`. (#83)
+- **`Chart.addPeakFits` draws the fits of `Fit.peaks`, `peaksAt` or `peaksWith` as one series**
+  ([#84](https://github.com/Axym-Labs/marey/issues/84)): every group's curve and the band of its
+  standard uncertainty in one colour, under one legend entry, "standard uncertainty of the peak
+  fits". The peaks of a group share a curve, which is drawn once. A fold of `Chart.addFitBand`
+  gave every peak its own colour and entry. `Chart.addPeakFitsWith` takes the band as an
+  `ErrorBars option`, `None` for the curves alone (the entry then says "fitted peaks"), and
+  `Chart.peakFits` and `peakFitsWith` draw the fits on their own; C# has `AddPeakFits`.
+
+### Fixed
+
+- **A decimal half rounds away from zero in a report even when the double sits a hair below it.**
+  `0.69 - 0.135` is `0.5549999999999999`, and was reported as `0.55(23)` where `0.56(23)` was
+  meant; the same quantity could also round differently in Sv/h and after `Uncertain.convert` to
+  µSv/h, so a budget and a result disagreed in the last digit. A fraction within half a unit of the
+  fifteenth significant digit of one half now counts as one half, under .NET and Fable alike (#85).
 
 ## [1.2.0] — 2026-12-04
 

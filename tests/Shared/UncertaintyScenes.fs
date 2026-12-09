@@ -56,6 +56,23 @@ let fitted () : Figure =
     |> Chart.withXLabel "extension"
     |> Chart.withYLabel "force"
 
+/// A spectrum of counts with a lone line and a doublet, fitted from rough positions and drawn
+/// as one series: the doublet's group is one curve, the lone line's another, one colour and one
+/// legend entry for both.
+let peaks () : Figure =
+    let c = Array.init 160 float
+    let g a m w x = a * exp (-0.5 * ((x - m) / (w / 2.3548200450309493)) ** 2.0)
+    let n = c |> Array.map (fun c -> System.Math.Round(g 600.0 40.3 5.0 c + g 300.0 47.1 5.0 c + g 200.0 110.6 5.0 c + 50.0 - 0.1 * c + 6.0 * sin (1.7 * c)))
+    let x = Uncertain.exactly (U.one.Of c)
+    let y = Uncertain.counts "Counts" U.one n
+    let fits = Fit.peaksAt x y 5.0 [ 40.0; 47.0; 111.0 ] |> List.choose Result.toOption
+
+    Chart.uncertain x y
+    |> Chart.addPeakFits fits
+    |> Chart.withTitle "Three lines, two groups"
+    |> Chart.withXLabel "channel"
+    |> Chart.withYLabel "counts"
+
 /// JCGM 101's additive model with one rectangular input ten times wider than the rest (9.2.4):
 /// the output is near rectangular, and the law of propagation's normal interval too long.
 let monteCarlo () : Figure =
@@ -121,4 +138,5 @@ let svg: (string * (unit -> string)) list =
       "block", (fun () -> Chart.render SvgBackend.render surface (block ()))
       "error-channels", (fun () -> Chart.render SvgBackend.render surface (channels ()))
       "fit", (fun () -> Chart.render SvgBackend.render surface (fitted ()))
+      "peak-fits", (fun () -> Chart.render SvgBackend.render surface (peaks ()))
       "monte-carlo", (fun () -> Chart.render SvgBackend.render surface (monteCarlo ())) ]
