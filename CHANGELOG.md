@@ -46,6 +46,16 @@ of them.
 
 ## [Unreleased]
 
+### Added
+
+- **`Chart.addPeakFits` draws the fits of `Fit.peaks`, `peaksAt` or `peaksWith` as one series**
+  ([#84](https://github.com/Axym-Labs/marey/issues/84)): every group's curve and the band of its
+  standard uncertainty in one colour, under one legend entry, "standard uncertainty of the peak
+  fits". The peaks of a group share a curve, which is drawn once. A fold of `Chart.addFitBand`
+  gave every peak its own colour and entry. `Chart.addPeakFitsWith` takes the band as an
+  `ErrorBars option`, `None` for the curves alone (the entry then says "fitted peaks"), and
+  `Chart.peakFits` and `peakFitsWith` draw the fits on their own; C# has `AddPeakFits`.
+
 ### Fixed
 
 - **A decimal half rounds away from zero in a report even when the double sits a hair below it.**
