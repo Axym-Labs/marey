@@ -37,6 +37,7 @@ let private reports () : string list =
       yield! same "a place moved" "5.00(10)" (Uncertain.report (plain 5.0 0.0996))
       yield! same "across the point" "12.3(1.2)" (Uncertain.report (plain 12.34 1.23))
       yield! same "past the point" "1230(120)" (Uncertain.report (plain 1234.0 120.0))
+      yield! same "a decimal half under binary noise" "0.56(23)" (Uncertain.report (plain (0.69 - 0.135) 0.23))
       yield! same "negative zero" "0.000(40)" (Uncertain.report (plain -0.0001 0.04))
       yield! same "small" "(6.62607 ± 0.00012) × 10⁻³⁴" (Uncertain.reportWith plusMinus (plain 6.62607e-34 1.2e-38))
       yield! same "large" "1.234568(43) × 10⁸" (Uncertain.report (plain 123456789.0 4321.0))

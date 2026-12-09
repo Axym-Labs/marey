@@ -2387,10 +2387,15 @@ module Chart =
         mapLast (fun p -> { p with YAxis = { p.YAxis with Format = FormatDate pattern } }) fig
 
     /// Write the x axis in `prefix` rather than the one its domain selects:
-    /// `withXPrefix Prefix.none` for an axis in plain metres, `Prefix.milli` for millimetres
-    /// whatever the data's range.
+    /// `withXPrefix Prefix.none` for an axis in plain metres, `Prefix.milli` for millimetres and
+    /// `Prefix.centi` for centimetres whatever the data's range. The constants are `Prefix.nano` …
+    /// `Prefix.giga` and the rest of the SI set; `Prefix.ofExponent` finds one from a power of ten.
     let withXPrefix (prefix: Prefix) (fig: Figure) = mapLast (fun p -> { p with XAxis = { p.XAxis with Prefix = Some prefix } }) fig
 
+    /// Write the y axis in `prefix` rather than the one its domain selects:
+    /// `withYPrefix Prefix.none` for an axis in plain units, `Prefix.micro` for µSv/h whatever the
+    /// data's range. The constants are `Prefix.nano` … `Prefix.giga` and the rest of the SI set;
+    /// `Prefix.ofExponent` finds one from a power of ten.
     let withYPrefix (prefix: Prefix) (fig: Figure) = mapLast (fun p -> { p with YAxis = { p.YAxis with Prefix = Some prefix } }) fig
 
     /// Run the x axis from its high end to its low end, over the domain it would have had.

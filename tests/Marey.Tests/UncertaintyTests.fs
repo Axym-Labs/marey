@@ -439,6 +439,25 @@ let ``GUM 7.2.6, rounding`` (value: float, u: float, concise: string, plusMinus:
     Assert.Equal(concise, Uncertain.report x)
     Assert.Equal(plusMinus, Uncertain.reportWith { Uncertain.reportFormat with Form = ReportForm.PlusMinus } x)
 
+/// #85: a decimal half a double holds a hair below one half still rounds away from zero, and the
+/// same quantity gives the same last digit whatever unit it is reported in.
+[<Fact>]
+let ``a decimal half rounds up through binary noise`` () =
+    let plusMinus = { Uncertain.reportFormat with Form = ReportForm.PlusMinus }
+    let netto = 0.69 - 0.135
+    Assert.True(netto < 0.555)
+    Assert.Equal("0.56 ± 0.23", Uncertain.reportWith plusMinus (Uncertain.standard "" U.one netto 0.23))
+    Assert.Equal("0.555(23)", Uncertain.report (Uncertain.standard "" U.one netto 0.023))
+    Assert.Equal("141(25)", Uncertain.report (Uncertain.standard "" U.one 140.49999999999997 25.0))
+    Assert.Equal("-0.56(23)", Uncertain.report (Uncertain.standard "" U.one -netto 0.23))
+    // Below the half by more than the noise of a double, it still rounds down.
+    Assert.Equal("0.55(23)", Uncertain.report (Uncertain.standard "" U.one 0.5549999 0.23))
+
+    let millimetre: U<m> = U.scaled "mm" 1e-3 U.metre
+    let length = Uncertain.standard "" U.metre (netto * 1e-3<m>) 0.23e-3<m>
+    Assert.Equal("0.00056(23) m", Uncertain.report length)
+    Assert.Equal("0.56(23) mm", Uncertain.report (Uncertain.convert millimetre length))
+
 [<Fact>]
 let ``a report in each typography`` () =
     let l = Uncertain.standard "Length" U.metre 1.000<m> 0.002<m>
