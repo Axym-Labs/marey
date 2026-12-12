@@ -65,6 +65,21 @@
     <MareyAnalyzersSdk>0.41.0</MareyAnalyzersSdk>
   </PropertyGroup>
 
+  <!-- TEMPORARY, until RichDisplay 0.1.0 is on nuget.org. `Marey.Html` references the display
+       protocol, which so far is only packed into the `local-feed` folder of a RichDisplay checkout
+       beside this repository. A checkout in any directory above this one is found, so a worktree
+       finds it too; `-p:RichDisplayFeed=<folder>`, or an environment variable of that name, names
+       another, and a machine with neither adds no source at all. Nothing here reaches a package.
+
+       When it ships: set the version to 0.1.0 and delete the feed. Until then a pack of
+       `Marey.Html` at a stable version fails with NU5104, and should. -->
+  <PropertyGroup>
+    <RichDisplayVersion>0.1.0-local.12101008</RichDisplayVersion>
+    <_RichDisplayParent>$([MSBuild]::GetDirectoryNameOfFileAbove('$(MSBuildThisFileDirectory)', 'richdisplay/RichDisplay.slnx'))</_RichDisplayParent>
+    <RichDisplayFeed Condition="'$(RichDisplayFeed)' == '' AND '$(_RichDisplayParent)' != ''">$(_RichDisplayParent)/richdisplay/local-feed</RichDisplayFeed>
+    <RestoreAdditionalProjectSources Condition="'$(RichDisplayFeed)' != ''">$(RestoreAdditionalProjectSources);$(RichDisplayFeed)</RestoreAdditionalProjectSources>
+  </PropertyGroup>
+
   <!-- A pack with `NoBuild` packs what was built, so it must not build project
        references either. The F# SDK hooks `PackageFSharpDesignTimeTools` into a package's content,
        which depends on `_GetFrameworkAssemblyReferences` and so on `ResolveReferences`; on SDK

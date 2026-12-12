@@ -29,18 +29,26 @@
     <TargetFramework>netstandard2.1</TargetFramework>
     <AssemblyName>Marey.Html</AssemblyName>
     <RootNamespace>Marey</RootNamespace>
-    <Description>HTML renderings of Marey values for notebooks: figures and scenes as inline SVG, colours as swatches, ramps resampled through Oklab, palettes, dimensions, unit witnesses and erased scales, and a live figure's page. Host-neutral and dependency-free.</Description>
+    <Description>HTML renderings of Marey values for notebooks: figures and scenes as inline SVG, colours as swatches, ramps resampled through Oklab, palettes, dimensions, unit witnesses and erased scales, and a live figure's page. Any RichDisplay host shows them as SVG.</Description>
     <PackageTags>fsharp html svg notebook plotting visualization formatter units-of-measure</PackageTags>
   </PropertyGroup>
 
   <ItemGroup>
     <Compile Include="Html.fs" />
+    <Compile Include="Formatters.fs" />
   </ItemGroup>
 
   <ItemGroup>
     <!-- The script a canvas page draws a scene with, built from src/Marey.Html.View by
          tools/view/build.sh and committed. CI rebuilds it and fails on a difference. -->
     <EmbeddedResource Include="view/marey-view.js" LogicalName="marey-view.js" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- The display protocol `Formatters.fs` declares itself to: netstandard2.0, no dependencies.
+         Here and in no project Fable compiles, where a binary-only reference would break every
+         Fable consumer. The exact version, like Marey's own packages. -->
+    <PackageReference Include="RichDisplay" Version="[$(RichDisplayVersion)]" />
   </ItemGroup>
 
   <ItemGroup>

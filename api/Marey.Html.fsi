@@ -84,3 +84,57 @@ namespace Marey
         val liveWholeForHost: value: obj * state: obj -> string array
 
         val liveReadoutForHost: value: obj * state: obj -> string array
+
+namespace Marey
+
+    [<AbstractClass; Sealed>]
+    type Formatters =
+
+        static member
+          Color: value: Color * context: RichDisplay.DisplayContext ->
+                   RichDisplay.MimeBundle
+
+        static member
+          Dimension: value: Dim * context: RichDisplay.DisplayContext ->
+                       RichDisplay.MimeBundle
+
+        static member
+          Figure: value: Figure * context: RichDisplay.DisplayContext ->
+                    RichDisplay.MimeBundle
+
+        static member
+          Film: value: Film * context: RichDisplay.DisplayContext ->
+                  RichDisplay.MimeBundle
+
+        static member
+          Live: value: Live * context: RichDisplay.DisplayContext ->
+                  RichDisplay.MimeBundle
+
+        static member
+          Palette: value: Color array * context: RichDisplay.DisplayContext ->
+                     RichDisplay.MimeBundle
+
+        static member
+          PaletteReport: value: PaletteReport *
+                         context: RichDisplay.DisplayContext ->
+                           RichDisplay.MimeBundle
+
+        static member
+          Ramp: value: Ramp * context: RichDisplay.DisplayContext ->
+                  RichDisplay.MimeBundle
+
+        static member
+          Recorder: value: Recorder * context: RichDisplay.DisplayContext ->
+                      RichDisplay.MimeBundle
+
+        static member
+          Scale: value: IScaleErased * context: RichDisplay.DisplayContext ->
+                   RichDisplay.MimeBundle
+
+        static member
+          Scene: value: Node * context: RichDisplay.DisplayContext ->
+                   RichDisplay.MimeBundle
+
+        static member
+          Unit: value: U<1> * context: RichDisplay.DisplayContext ->
+                  RichDisplay.MimeBundle

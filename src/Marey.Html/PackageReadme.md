@@ -1,7 +1,8 @@
 # Marey.Html
 
 HTML renderings of [Marey](https://axym-labs.github.io/marey/) values, for a notebook
-cell. Host-neutral, **zero dependencies**, `netstandard2.1`.
+cell. Host-neutral, `netstandard2.1`. Outside Marey its one dependency is `RichDisplay`, a display
+protocol with no dependencies of its own.
 
 [`Marey`](https://www.nuget.org/packages/Marey) brings it with the rest of the library, and
 [`Marey.Verso`](https://www.nuget.org/packages/Marey.Verso) is what shows it in a Verso notebook.
@@ -47,7 +48,7 @@ its controls disabled, for a host with nothing to talk back to and for a saved n
 
 ## Host-neutral
 
-Every renderer here is `something -> string`, with no formatter registration, no kernel reference
+Every renderer in `Html` is `something -> string`, with no registration to call, no kernel reference
 and no dependency on a notebook host. The output carries no `<style>` block and no pinned colours, so it
 inherits the notebook's theme rather than fighting it.
 
@@ -58,7 +59,11 @@ In a [Verso](https://github.com/DataficationSDK/Verso) notebook, a first cell of
 from then on a cell whose value is a `Figure` shows the figure. This package provides the
 renderings; the extension hands them to the host.
 
-Without any extension, render to SVG and let the host's built-in SVG formatter draw it, with
+A host that supports RichDisplay shows the same twelve types with no extension. `Marey.Formatters`
+declares each as `image/svg+xml` and `text/plain`, and a figure over `Html.CanvasThreshold` as
+`text/html` too.
+
+Without either, render to SVG and let the host's built-in SVG formatter draw it, with
 nothing installed:
 
 ```fsharp
