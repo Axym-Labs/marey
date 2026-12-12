@@ -97,6 +97,7 @@
     <Compile Include="WireTests.fs" />
     <Compile Include="SurfaceTests.fs" />
     <Compile Include="NotebookTests.fs" />
+    <Compile Include="RichDisplayTests.fs" />
     <Compile Include="GuideTests.fs" />
     <Compile Include="ExampleTests.fs" />
     <!-- Last, and it has to be: the census reads `Tools`, both shipped packages' own `report ()`
