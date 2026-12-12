@@ -63,6 +63,14 @@ of them.
   gave every peak its own colour and entry. `Chart.addPeakFitsWith` takes the band as an
   `ErrorBars option`, `None` for the curves alone (the entry then says "fitted peaks"), and
   `Chart.peakFits` and `peakFitsWith` draw the fits on their own; C# has `AddPeakFits`.
+- **Marey's values show in a RichDisplay host, with no extension for Marey.** `Marey.Html` declares a
+  formatter for each of the twelve types the Verso extension shows, which a host finds by name
+  through `RichDisplay.Hosting`. Each gives `image/svg+xml`, with its width and height as metadata,
+  and `text/plain`; a figure over `Html.CanvasThreshold` also gives its canvas page as `text/html`.
+  A figure is laid out for the width and height the host states. A value that cannot be drawn shows
+  why. `Marey.Formatters` holds the formatters, for code that wants a bundle itself. `Marey.Html` now
+  depends on the package `RichDisplay`, which has no dependencies of its own; no package that Fable
+  compiles does. `Marey.Verso` is unchanged.
 
 ### Changed
 
