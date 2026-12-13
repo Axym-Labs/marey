@@ -2427,6 +2427,10 @@ module Chart =
                     YAxis = { p.YAxis with Grid = Some y } })
             fig
 
+    /// Place the **last panel's** legend. Every panel has a legend of its own, at the top right
+    /// unless placed, so after `beside` or `above` this moves one of them and leaves the others
+    /// where they were: two panels with named series then show two legends. `LegendNone` takes
+    /// one away. For one legend gathering every panel's entries, use `Chart.withFigureLegend`.
     let withLegend (placement: LegendPlacement) (fig: Figure) = mapLast (fun p -> { p with Legend = placement }) fig
 
     /// Lay the last panel's legend out in `columns` columns, filled down then across.
@@ -2453,7 +2457,8 @@ module Chart =
 
     /// **One legend for the whole figure**, beside or below its panels, gathering every
     /// panel's entries once each, in place of the panels' own. Applied when the figure is drawn,
-    /// so panels added afterwards are gathered too.
+    /// so panels added afterwards are gathered too. This, not `Chart.withLegend`, is the legend of
+    /// a figure of several panels.
     let withFigureLegend (placement: FigureLegend) (fig: Figure) = { fig with Legend = Some placement }
 
     /// Swap the coordinate system. `Coord.polar` turns every geom on the panel polar and no
@@ -2590,6 +2595,10 @@ module Chart =
     /// Put `b`'s panels to the right of `a`'s. `b`'s figure-level title is dropped; use
     /// `withPanelTitle` for per-panel headings.
     ///
+    /// **Read it in the pipe**: `left |> Chart.beside right`. Called with both arguments the
+    /// order turns round, `Chart.beside right left`, so `Chart.beside a b` puts `b` on the left
+    /// and `a` on the right.
+    ///
     /// When the two have different numbers of rows, each side's panels span what their
     /// share covers, so a single panel beside a stack of two runs the height of both, and no cell
     /// is left empty. The rows are merged by where they end (`merge`), so a pair drawn
@@ -2610,6 +2619,9 @@ module Chart =
             Panels = Array.append (a.Panels |> Array.map (place la 0)) (b.Panels |> Array.map (place lb a.Cols)) }
 
     /// Put `b`'s panels below `a`'s, their columns merged as `beside` merges rows.
+    ///
+    /// **Read it in the pipe**: `top |> Chart.above bottom`. `Chart.above a b` puts `b` on top
+    /// and `a` below it.
     let above (b: Figure) (a: Figure) : Figure =
         let b = Figure.offsetShares a b
         let cols, weights, la, lb = merge (max 1 a.Cols) a.ColWeights (max 1 b.Cols) b.ColWeights

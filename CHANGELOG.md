@@ -63,6 +63,11 @@ of them.
   gave every peak its own colour and entry. `Chart.addPeakFitsWith` takes the band as an
   `ErrorBars option`, `None` for the curves alone (the entry then says "fitted peaks"), and
   `Chart.peakFits` and `peakFitsWith` draw the fits on their own; C# has `AddPeakFits`.
+- **A decimal comma in a report.** `ReportFormat` has a `DecimalMark`, so
+  `{ Uncertain.reportFormat with DecimalMark = "," }` writes `9,811(44) m·s⁻²` for a German or
+  French text. `Latex` writes the comma as `{,}`; `Siunitx` keeps the point, which the document's
+  `output-decimal-marker` sets. A record expression that names every field, and C#'s
+  `new ReportFormat(form, style, digits)`, now name the mark too: `new ReportFormat(form, style, 2, ".")`.
 - **Marey's values show in a RichDisplay host, with no extension for Marey.** `Marey.Html` declares a
   formatter for each of the twelve types the Verso extension shows, which a host finds by name
   through `RichDisplay.Hosting`. Each gives `image/svg+xml`, with its width and height as metadata,
@@ -81,6 +86,14 @@ of them.
   beside it is in becquerels, and `Uncertain.convert` and `Q.convert` move between witnesses. The
   guide's chapter 2 has a section on it, and `U.scaled` says so. Nothing read numbers otherwise; the
   documentation of `Si.fs` said a `float<m>` was metres "always", which it is only on its own. (#81)
+- **A fit's scatter rows name their point by its x.** A budget row of a fit that takes its
+  uncertainty from the scatter reads `Scatter about the curve, point 8 (x = 706.5 nm)`, where it
+  was `…, point 8` and the point had to be counted out along the data.
+- **Where `beside`, `above` and `withLegend` act, stated.** `beside` and `above` say that they read
+  in the pipe, `left |> Chart.beside right`, and that `Chart.beside a b` puts `b` on the left.
+  `withLegend` says it places the last panel's legend only, and points to `withFigureLegend` for a
+  figure of several panels; chapter 6 of the guide has a paragraph on it. `Extent` says
+  `Chart.size` makes one.
 
 ### Fixed
 

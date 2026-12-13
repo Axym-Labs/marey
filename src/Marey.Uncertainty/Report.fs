@@ -12,13 +12,18 @@ type ReportForm =
     /// `(9.811 ± 0.044) m·s⁻²`.
     | PlusMinus
 
-/// How a report is written: the form, the typography of the unit, and how many significant
-/// digits the uncertainty keeps. The GUM asks for at most two (7.2.6), and the estimate is
-/// rounded to the place the uncertainty ends at.
+/// How a report is written: the form, the typography of the unit, how many significant
+/// digits the uncertainty keeps, and the decimal mark. The GUM asks for at most two digits
+/// (7.2.6), and the estimate is rounded to the place the uncertainty ends at.
 type ReportFormat =
     { Form: ReportForm
       Style: UnitStyle
-      Digits: int }
+      Digits: int
+      /// What separates a number's whole part from its fraction: `"."`, or `","` for a German or
+      /// French text, `{ Uncertain.reportFormat with DecimalMark = "," }` giving `9,811(44) m·s⁻²`.
+      /// `Latex` writes a comma as `{,}`, so math mode puts no space after it. `Siunitx` keeps
+      /// the point, because the document's `output-decimal-marker` decides what siunitx prints.
+      DecimalMark: string }
 
 /// A value and its uncertainty rounded together, as text.
 module internal Rounding =
@@ -167,6 +172,24 @@ module internal Rounding =
     /// A value with its uncertainty and its unit, in one of the forms of GUM 7.2.2.
     let write (format: ReportFormat) (value: float) (u: float) (unit: IUnit) : string =
         let parts = round format.Digits value u
+
+        let parts =
+            let mark =
+                match format.Style, format.DecimalMark with
+                | Siunitx, _ -> "."
+                | Latex, "," -> "{,}"
+                | _, mark -> mark
+
+            if mark = "." then
+                parts
+            else
+                let marked (s: string) = s.Replace(".", mark)
+
+                { parts with
+                    Value = marked parts.Value
+                    Uncertainty = marked parts.Uncertainty
+                    Parenthesised = marked parts.Parenthesised }
+
         let unit = unitText format.Style unit
 
         if parts.Uncertainty = "" then
@@ -199,4 +222,5 @@ module internal Rounding =
     let standard: ReportFormat =
         { Form = ReportForm.Concise
           Style = Unicode
-          Digits = 2 }
+          Digits = 2
+          DecimalMark = "." }

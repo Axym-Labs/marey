@@ -77,7 +77,8 @@ type Rect<[<Measure>] 'u> =
       X1: float<'u>
       Y1: float<'u> }
 
-/// Output surface size. `IBackend.Begin` takes an `Extent<px>`.
+/// Output surface size. `IBackend.Begin` takes an `Extent<px>`. Make one with
+/// `Chart.size 800.0 500.0`, or as a record, `{ Width = 800.0<px>; Height = 500.0<px> }`.
 [<Struct>]
 type Extent<[<Measure>] 'u> = { Width: float<'u>; Height: float<'u> }
 

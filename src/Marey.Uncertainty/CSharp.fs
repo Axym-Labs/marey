@@ -101,7 +101,7 @@ type Uncertainty =
     static member StudentFactor(p: float, dof: float) : float = Coverage.studentT p dof
 
     /// How `Report` writes by default: the concise form, two significant digits, Unicode.
-    /// `new ReportFormat(ReportForm.PlusMinus, UnitStyle.Siunitx, 2)` is another.
+    /// `new ReportFormat(ReportForm.PlusMinus, UnitStyle.Siunitx, 2, ".")` is another, the last argument the decimal mark.
     static member ReportFormat: ReportFormat = Uncertain.reportFormat
 
     // ---- Fits ----------------------------------------------------------------------------

@@ -26,7 +26,7 @@ public class UncertaintyFromCSharp
         var g = Pendulum();
         Assert.Equal("9.804(59) m·s⁻²", g.Report());
         Assert.Equal("9.804(59) m·s⁻²", g.ToString());
-        Assert.Equal("(9.804 ± 0.059) m·s⁻²", g.Report(new ReportFormat(ReportForm.PlusMinus, UnitStyle.Unicode, 2)));
+        Assert.Equal("(9.804 ± 0.059) m·s⁻²", g.Report(new ReportFormat(ReportForm.PlusMinus, UnitStyle.Unicode, 2, ".")));
 
         var budget = string.Join("\n", new[]
         {

@@ -65,6 +65,12 @@ let ``GUM H.3, the thermometer`` () =
     near 1e-9 9.0 (known (Uncertain.dof at30))
 
 [<Fact>]
+let ``a point's scatter input is named by its x`` () =
+    // A budget row names the point by its x as well as its place, so it reads without counting.
+    let labels = Uncertain.contributions (thermometer ()).Intercept |> Array.map (fun (input, _) -> input.Label)
+    Assert.Contains("Scatter about the line, point 8 (x = 298.152 K)", labels)
+
+[<Fact>]
 let ``GUM H.3, the line about the mean temperature has independent coefficients`` () =
     // H.3.6: about t̄ = 24.0085 °C, y₁′ = −0.1625 °C with s(y₁′) = 0.0011 °C, and r(y₁′, y₂) = 0.
     // The text prints t̄ rounded; the correlation vanishes at the mean itself.
