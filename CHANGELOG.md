@@ -68,6 +68,14 @@ of them.
   French text. `Latex` writes the comma as `{,}`; `Siunitx` keeps the point, which the document's
   `output-decimal-marker` sets. A record expression that names every field, and C#'s
   `new ReportFormat(form, style, digits)`, now name the mark too: `new ReportFormat(form, style, 2, ".")`.
+- **Marey's values show in a RichDisplay host, with no extension for Marey.** `Marey.Html` declares a
+  formatter for each of the twelve types the Verso extension shows, which a host finds by name
+  through `RichDisplay.Hosting`. Each gives `image/svg+xml`, with its width and height as metadata,
+  and `text/plain`; a figure over `Html.CanvasThreshold` also gives its canvas page as `text/html`.
+  A figure is laid out for the width and height the host states. A value that cannot be drawn shows
+  why. `Marey.Formatters` holds the formatters, for code that wants a bundle itself. `Marey.Html` now
+  depends on the package `RichDisplay`, which has no dependencies of its own; no package that Fable
+  compiles does. `Marey.Verso` is unchanged.
 
 ### Changed
 

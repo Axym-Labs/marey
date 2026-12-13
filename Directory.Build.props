@@ -65,6 +65,12 @@
     <MareyAnalyzersSdk>0.41.0</MareyAnalyzersSdk>
   </PropertyGroup>
 
+  <!-- The display protocol `Marey.Html` declares its formatters for, from nuget.org. Pinned
+       exactly, like the other packages, and kept outside the Fable-packed projects. -->
+  <PropertyGroup>
+    <RichDisplayVersion>0.1.0</RichDisplayVersion>
+  </PropertyGroup>
+
   <!-- A pack with `NoBuild` packs what was built, so it must not build project
        references either. The F# SDK hooks `PackageFSharpDesignTimeTools` into a package's content,
        which depends on `_GetFrameworkAssemblyReferences` and so on `ResolveReferences`; on SDK
