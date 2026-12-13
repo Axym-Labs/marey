@@ -74,7 +74,8 @@ the figure as it was.
 
 ## The same figure, four ways
 
-A figure is a value. Each output is a renderer applied to it at a size:
+A figure is a value. Each output is a renderer applied to it at a size, an `Extent<px>` that
+`Chart.size` makes from a width and a height in pixels:
 
 ```fsharp
 let size = Chart.size 720.0 450.0

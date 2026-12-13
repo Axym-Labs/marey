@@ -23,6 +23,8 @@ namespace Marey
           Form: ReportForm
           Style: UnitStyle
           Digits: int
+
+          DecimalMark: string
         }
 
 namespace Marey

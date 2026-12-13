@@ -183,6 +183,7 @@ module internal LeastSquares =
     /// n − p degrees of freedom shared by every point (GUM H.3).
     let propagate
         (what: string)
+        (xUnit: IUnit)
         (yUnit: IUnit)
         (xs: Coordinate[])
         (ys: Coordinate[])
@@ -214,9 +215,16 @@ module internal LeastSquares =
             if not fromScatter then
                 [||]
             else
+                // A point is named by its x as well as its place, so a budget row reads as the
+                // point it is without counting along the data.
+                let at (x: float) =
+                    let number = sprintf "%g" x
+                    if xUnit.Stated && xUnit.Symbol <> "" then number + " " + xUnit.Symbol else number
+
                 let inputs =
                     Array.init n (fun i ->
-                        Input(Parts.nextId (), sprintf "Scatter about %s, point %d" what (i + 1), 0.0, scatter, float dof, InputKind.TypeA, Distribution.StudentT, yUnit))
+                        let name = sprintf "Scatter about %s, point %d (x = %s)" what (i + 1) (at xs.[i].Value)
+                        Input(Parts.nextId (), name, 0.0, scatter, float dof, InputKind.TypeA, Distribution.StudentT, yUnit))
 
                 let pool = Parts.nextId ()
 
@@ -269,6 +277,7 @@ module internal LeastSquares =
         (count: int)
         (basis: float -> float[])
         (slope: float -> float -> float[])
+        (xUnit: IUnit)
         (yUnit: IUnit)
         (xs: Coordinate[])
         (ys: Coordinate[])
@@ -326,7 +335,7 @@ module internal LeastSquares =
 
         let rowSlope i = slope xs.[i].Value xs.[i].Standard
         let fitted = Array.init n (fun i -> dot f.[i] a)
-        propagate what yUnit xs ys a f rowSlope (fun i -> dot (rowSlope i) a) inverse w fromScatter fitted
+        propagate what xUnit yUnit xs ys a f rowSlope (fun i -> dot (rowSlope i) a) inverse w fromScatter fitted
 
     /// How a search runs: each parameter's bounds (−∞ and ∞ where it has none), the size it
     /// differences over where it is zero, the most steps it takes, and the relative step below
@@ -1048,7 +1057,7 @@ module Fit =
         let centre = if xs.Length = 0 then 0.0 else Array.averageBy (fun (c: LeastSquares.Coordinate) -> c.Value) xs
 
         let s =
-            LeastSquares.solve "the line" 2 (fun x -> [| 1.0; x - centre |]) (fun _ _ -> [| 0.0; 1.0 |]) yUnit xs ys
+            LeastSquares.solve "the line" 2 (fun x -> [| 1.0; x - centre |]) (fun _ _ -> [| 0.0; 1.0 |]) xUnit yUnit xs ys
 
         let struct (i0, p0) = s.Parts.[0]
         let struct (i1, p1) = s.Parts.[1]
@@ -1087,7 +1096,7 @@ module Fit =
         let yUnit, ys = LeastSquares.coordinates (Array.ofSeq y)
         let at (x: float) = basis |> Array.map (fun f -> f (Parts.tag x))
         let slope (x: float) (h: float) = Array.map2 (fun hi lo -> (hi - lo) / (2.0 * h)) (at (x + h)) (at (x - h))
-        let s = LeastSquares.solve "the curve" basis.Length at slope yUnit xs ys
+        let s = LeastSquares.solve "the curve" basis.Length at slope xUnit yUnit xs ys
         let lo, hi = LeastSquares.range xs
 
         { Coefficients =
@@ -1196,7 +1205,7 @@ module Fit =
                 Array.map2 (fun hi lo -> (hi - lo) / (2.0 * h)) (gradient p (xv.[i] + h)) (gradient p (xv.[i] - h))
 
             let fitted = Array.map (f p) xv
-            let s = LeastSquares.propagate "the curve" yUnit xs ys p m.Jacobian rowSlope (slope p) m.Inverse w fromScatter fitted
+            let s = LeastSquares.propagate "the curve" xUnit yUnit xs ys p m.Jacobian rowSlope (slope p) m.Inverse w fromScatter fitted
             let lo, hi = LeastSquares.range xs
 
             Ok

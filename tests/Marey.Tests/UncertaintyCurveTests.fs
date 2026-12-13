@@ -110,7 +110,7 @@ let private solve (name: string) (start: int) =
         let none =
             Array.map (fun v -> ({ Value = v; Standard = 0.0; Inputs = [||]; Parts = [||] }: LeastSquares.Coordinate))
         let fitted = Array.map (f m.Parameters) p.X
-        let s = LeastSquares.propagate "the curve" (U.one :> IUnit) (none p.X) (none p.Y) m.Parameters m.Jacobian (fun _ -> [||]) (fun _ -> 0.0) m.Inverse w true fitted
+        let s = LeastSquares.propagate "the curve" (U.one :> IUnit) (U.one :> IUnit) (none p.X) (none p.Y) m.Parameters m.Jacobian (fun _ -> [||]) (fun _ -> 0.0) m.Inverse w true fitted
 
         let deviation j =
             let struct (_, parts) = s.Parts.[j]

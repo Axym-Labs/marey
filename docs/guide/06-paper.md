@@ -11,6 +11,11 @@ the same along each grid line, so plots in a column share their left and right e
 row their top and bottom. A layout that does not nest is drawn as a picture,
 `Chart.mosaic "AAB;DEB;DCC" [ 'A', …; 'B', … ]`, each character a cell and `.` an empty one.
 
+**Legends.** Each panel keeps a legend of its own, and `withLegend` places only the last panel's,
+so after `beside` or `above` it moves one legend and leaves the others. `withFigureLegend
+FigureLegendBottom` draws one legend for the whole figure, every panel's entries once each, in
+place of the panels' own.
+
 **Proportions and sharing.** `withRowHeights [| 3.0; 1.0 |]` draws the first row's plots three
 times as tall as the second's, whatever their gutters, and `withColWidths` does the same for
 columns. `shareX` gives every panel so far one x domain and writes its tick labels and title only

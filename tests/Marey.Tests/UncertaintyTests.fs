@@ -490,7 +490,7 @@ let ``a report in each typography`` () =
     let l = Uncertain.standard "Length" U.metre 1.000<m> 0.002<m>
     let t = Uncertain.standard "Period" U.second 2.006<s> 0.004<s>
     let g = 4.0 * Math.PI ** 2.0 * l / (t * t)
-    let inStyle style form = Uncertain.reportWith { Form = form; Style = style; Digits = 2 } g
+    let inStyle style form = Uncertain.reportWith { Form = form; Style = style; Digits = 2; DecimalMark = "." } g
     Assert.Equal("9.811(44) m·s⁻²", inStyle Unicode ReportForm.Concise)
     Assert.Equal("9.811(44) m.s^-2", inStyle Ascii ReportForm.Concise)
     Assert.Equal("(9.811 +- 0.044) m.s^-2", inStyle Ascii ReportForm.PlusMinus)
@@ -499,6 +499,13 @@ let ``a report in each typography`` () =
     Assert.Equal(@"\qty{9.811(44)}{\metre\per\second\squared}", inStyle Siunitx ReportForm.Concise)
     Assert.Equal(@"\qty[separate-uncertainty=true]{9.811(44)}{\metre\per\second\squared}", inStyle Siunitx ReportForm.PlusMinus)
     Assert.Equal("9.81(4) m·s⁻²", Uncertain.reportWith { Uncertain.reportFormat with Digits = 1 } g)
+
+    // A decimal comma, as a German or French text writes it; siunitx leaves it to the document.
+    let comma style form = Uncertain.reportWith { Uncertain.reportFormat with Style = style; Form = form; DecimalMark = "," } g
+    Assert.Equal("9,811(44) m·s⁻²", comma Unicode ReportForm.Concise)
+    Assert.Equal("(9,811 ± 0,044) m·s⁻²", comma Unicode ReportForm.PlusMinus)
+    Assert.Equal(@"9{,}811(44)\,\mathrm{m}\,\mathrm{s}^{-2}", comma Latex ReportForm.Concise)
+    Assert.Equal(@"\qty{9.811(44)}{\metre\per\second\squared}", comma Siunitx ReportForm.Concise)
 
     // No uncertainty, no parentheses; no stated unit, no unit.
     Assert.Equal("2.5 m", Uncertain.report (Uncertain.exact U.metre 2.5<m>))
@@ -566,10 +573,10 @@ let ``the TeX forms compile`` () =
 
     let forms =
         [ for form in [ ReportForm.Concise; ReportForm.Explicit; ReportForm.PlusMinus ] do
-              yield "$" + Uncertain.reportWith { Form = form; Style = Latex; Digits = 2 } g + "$"
-              yield Uncertain.reportWith { Form = form; Style = Siunitx; Digits = 2 } g
-              yield "$" + Uncertain.reportWith { Form = form; Style = Latex; Digits = 2 } small + "$"
-              yield Uncertain.reportWith { Form = form; Style = Siunitx; Digits = 2 } small ]
+              yield "$" + Uncertain.reportWith { Form = form; Style = Latex; Digits = 2; DecimalMark = "." } g + "$"
+              yield Uncertain.reportWith { Form = form; Style = Siunitx; Digits = 2; DecimalMark = "." } g
+              yield "$" + Uncertain.reportWith { Form = form; Style = Latex; Digits = 2; DecimalMark = "." } small + "$"
+              yield Uncertain.reportWith { Form = form; Style = Siunitx; Digits = 2; DecimalMark = "." } small ]
 
     let document =
         String.concat
