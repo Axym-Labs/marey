@@ -183,27 +183,36 @@ let ``Scene.trimBy counts paths in drawing order and leaves clips alone`` () =
 
     Assert.Equal<int list>([ 0; 1 ], List.ofSeq seen)
 
-/// A long polyline trims in linear time. The plan's target is under 1 ms, measured at 0.23 ms on a
-/// laptop; a shared CI runner took 1.11 ms for the best of ten batches, so the bound here is 5 ms.
-/// What it has to catch is a trim that is no longer linear: quadratic in 10⁴ points is tens of
-/// milliseconds.
-[<Fact>]
-let ``a polyline of ten thousand points trims quickly`` () =
-    let rnd = Random 7
-    let poly = Array.init 10000 (fun i -> if i = 0 then MoveTo(at 0.0 0.5) else LineTo(at (float i / 10000.0) (rnd.NextDouble())))
-    PathSeg.trim (0.1, 0.9) poly |> ignore
-    // The best of ten batches, so that a suite running on every core beside it does not decide.
-    let each =
-        [ for _ in 1..10 do
-              let sw = Diagnostics.Stopwatch.StartNew()
+/// A timing is only a timing with the machine to itself, as in `UncertaintyTests`' cost gate: with
+/// the suite in parallel beside it, loading a second copy of Marey into a load context of its own
+/// (`RichDisplayTests`) slowed the best batch past the bound, to 5.2 ms, in three of four runs.
+[<CollectionDefinition("Trim timing", DisableParallelization = true)>]
+type TimingCollection() = class end
 
-              for _ in 1..20 do
-                  PathSeg.trim (0.13, 0.77) poly |> ignore
+[<Collection("Trim timing")>]
+module Timing =
 
-              yield sw.Elapsed.TotalMilliseconds / 20.0 ]
-        |> List.min
+    /// A long polyline trims in linear time. The plan's target is under 1 ms, measured at 0.23 ms on a
+    /// laptop; a shared CI runner took 1.11 ms for the best of ten batches, so the bound here is 5 ms.
+    /// What it has to catch is a trim that is no longer linear: quadratic in 10⁴ points is tens of
+    /// milliseconds.
+    [<Fact>]
+    let ``a polyline of ten thousand points trims quickly`` () =
+        let rnd = Random 7
+        let poly = Array.init 10000 (fun i -> if i = 0 then MoveTo(at 0.0 0.5) else LineTo(at (float i / 10000.0) (rnd.NextDouble())))
+        PathSeg.trim (0.1, 0.9) poly |> ignore
+        // The best of ten batches, so that a suite running on every core beside it does not decide.
+        let each =
+            [ for _ in 1..10 do
+                  let sw = Diagnostics.Stopwatch.StartNew()
 
-    Assert.True(each < 5.0, sprintf "%.3f ms a trim" each)
+                  for _ in 1..20 do
+                      PathSeg.trim (0.13, 0.77) poly |> ignore
+
+                  yield sw.Elapsed.TotalMilliseconds / 20.0 ]
+            |> List.min
+
+        Assert.True(each < 5.0, sprintf "%.3f ms a trim" each)
 
 [<Fact>]
 let ``print as golden/trim-runs.txt says`` () = Golden.check "trim-runs.txt" (TrimRuns.text ())
