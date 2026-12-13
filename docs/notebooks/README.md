@@ -41,6 +41,36 @@ Installing the extension and referencing the library are **separate steps that c
 for each other**. `#r "nuget: Marey.Html"` in a cell provides the types; the extension provides the
 rendering. Verso has no `#r`-time extension hook.
 
+## RichDisplay hosts
+
+RichDisplay is a .NET display protocol: a library declares how its values display, and a host
+resolves a value by the name of its type. `Marey.Html` declares the same twelve types, so a host that
+supports RichDisplay displays them with no Marey extension. The host has to load `Marey.Html`, which
+`#r "nuget: Marey"` and `#r "nuget: Marey.Html"` both reference.
+
+| MIME type | Content |
+|---|---|
+| `image/svg+xml` | Every type. The metadata holds `width` and `height` in px. |
+| `text/plain` | Every type. A figure's title, a colour's hex, a unit's symbol and dimension. |
+| `text/html` | A `Figure` of 5000 drawn elements or more (`Html.CanvasThreshold`): a complete page with a canvas and a script. |
+
+A type the host does not accept is omitted. Figures, scenes and live figures are laid out for the
+host's `MaxWidth` and `MaxHeight`, within the limits of `Html.extentForHost`, and at 720 × 450 px
+when the host states neither. A film keeps its own size. A live figure is static, at its controls'
+initial values; moving the controls requires the `Marey.Verso` extension.
+
+The formatters can also be called directly:
+
+```fsharp
+open RichDisplay
+
+let bundle = Formatters.Figure(figure, DisplayContext([| MimeTypes.Svg |], 640, 400, "light"))
+let svg = bundle.GetText MimeTypes.Svg
+```
+
+`Theme` sets the background of colours, ramps, palettes, dimensions, units and scales. A figure uses
+its own `Theme`.
+
 ## Installing the extension
 
 Install `Marey.Verso` from Verso's **Extensions** panel, then approve it once. Extensions are

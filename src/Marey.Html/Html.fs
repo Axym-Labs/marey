@@ -94,7 +94,7 @@ module Html =
     let private Border = "1px solid rgba(128,128,128,0.45)"
 
     [<Literal>]
-    let private Mono = "ui-monospace,SFMono-Regular,Menlo,Consolas,monospace"
+    let internal Mono = "ui-monospace,SFMono-Regular,Menlo,Consolas,monospace"
 
     /// A row of things, vertically centred, that wraps rather than overflowing a narrow cell.
     [<Literal>]
@@ -127,7 +127,7 @@ module Html =
 
     // ---- Numbers and colours ---------------------------------------------------------
 
-    let private num (v: float) = Num.upTo 3 v
+    let internal num (v: float) = Num.upTo 3 v
 
     /// `StringBuilder.Append(int)` formats through the *ambient* culture, which supplies the
     /// negative sign and the group separator. Neither differs for the small non-negative counts
@@ -303,6 +303,80 @@ module Html =
     [<Literal>]
     let FlipbookFrames = 48
 
+    /// The flipbook itself, an `<svg>` with nothing around it, and whether it is more than a still.
+    let internal filmSvg (frames: int) (film: Film) : string * bool =
+        let n = max 1 frames
+        let extent = film.Extent
+        let w = float extent.Width
+        let h = float extent.Height
+
+        // One frame is a still. Not a special case for tidiness: `keyTimes` for a
+        // single-frame cycle degenerates to `0;1`, which is a frame that is visible for the
+        // whole cycle and then hidden for none of it — an `<animate>` that animates nothing,
+        // emitted so a reader can wonder what it is for.
+        if n = 1 then
+            SvgBackend.render extent (film.Frames.At(0.0<s>)), false
+        else
+
+        let duration = float film.Duration
+
+        // A film of zero length has no cycle to divide. It is a still of its only instant,
+        // and `dur="0s"` is what SMIL calls indefinite — which would freeze on frame 0 and
+        // look like a bug in the animation rather than a property of the film.
+        if duration <= 0.0 then
+            SvgBackend.render extent (film.Frames.At(0.0<s>)), false
+        else
+
+        let sb = StringBuilder(n * 12_000)
+
+        sb
+            .Append("<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"")
+            .Append(num w)
+            .Append("\" height=\"")
+            .Append(num h)
+            .Append("\" viewBox=\"0 0 ")
+            .Append(num w)
+            .Append(" ")
+            .Append(num h)
+            .Append("\">\n")
+        |> ignore
+
+        for i in 0 .. n - 1 do
+            let node = film.Frames.At(float i / float n * film.Duration)
+
+            // `f0-`, `f1-`, … — a legal NCName start, and the only thing that keeps frame
+            // i's clip path, marker and `Keyed` names out of frame j's.
+            let svg = SvgBackend.renderScoped ("f" + intText i + "-") extent node
+
+            // Each frame is opaque for exactly its own slice of the cycle. `calcMode` is
+            // discrete because a frame is either shown or not — interpolating opacity would
+            // cross-fade every pair of neighbours, which is a different film.
+            //
+            // `keyTimes` for discrete need not end at 1; the last value is held to the end
+            // of the cycle, which is why the first and last frames take two stops and every
+            // frame between them takes three.
+            let t0 = Num.upTo 6 (float i / float n)
+            let t1 = Num.upTo 6 (float (i + 1) / float n)
+
+            let values, keyTimes =
+                if i = 0 then "1;0", "0;" + t1
+                elif i = n - 1 then "0;1", "0;" + t0
+                else "0;1;0", "0;" + t0 + ";" + t1
+
+            sb
+                .Append("<g opacity=\"0\"><animate attributeName=\"opacity\" values=\"")
+                .Append(values)
+                .Append("\" keyTimes=\"")
+                .Append(keyTimes)
+                .Append("\" calcMode=\"discrete\" dur=\"")
+                .Append(Num.upTo 3 duration)
+                .Append("s\" repeatCount=\"indefinite\"/>")
+                .Append(svg)
+                .Append("</g>\n")
+            |> ignore
+
+        sb.Append("</svg>\n").ToString(), true
+
     /// A film, sampled into `frames` stills and played as a flipbook.
     ///
     /// Rendered at the film's own extent, because that is the surface its layout was arranged
@@ -313,102 +387,31 @@ module Html =
     /// number they are choosing; `film` is where the choice is written down.
     let filmAt (frames: int) (film: Film) : string =
         guarded "film" (fun () ->
-            let n = max 1 frames
-            let extent = film.Extent
-            let w = float extent.Width
-            let h = float extent.Height
+            let svg, plays = filmSvg frames film
 
-            // One frame is a still. Not a special case for tidiness: `keyTimes` for a
-            // single-frame cycle degenerates to `0;1`, which is a frame that is visible for the
-            // whole cycle and then hidden for none of it — an `<animate>` that animates nothing,
-            // emitted so a reader can wonder what it is for.
-            if n = 1 then
-                scroller (SvgBackend.render extent (film.Frames.At(0.0<s>)))
+            if not plays then
+                scroller svg
             else
-
-            let duration = float film.Duration
-
-            // A film of zero length has no cycle to divide. It is a still of its only instant,
-            // and `dur="0s"` is what SMIL calls indefinite — which would freeze on frame 0 and
-            // look like a bug in the animation rather than a property of the film.
-            if duration <= 0.0 then
-                scroller (SvgBackend.render extent (film.Frames.At(0.0<s>)))
-            else
-
-            let sb = StringBuilder(n * 12_000)
-
-            sb
-                .Append("<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"")
-                .Append(num w)
-                .Append("\" height=\"")
-                .Append(num h)
-                .Append("\" viewBox=\"0 0 ")
-                .Append(num w)
-                .Append(" ")
-                .Append(num h)
-                .Append("\">\n")
-            |> ignore
-
-            for i in 0 .. n - 1 do
-                let node = film.Frames.At(float i / float n * film.Duration)
-
-                // `f0-`, `f1-`, … — a legal NCName start, and the only thing that keeps frame
-                // i's clip path, marker and `Keyed` names out of frame j's.
-                let svg = SvgBackend.renderScoped ("f" + intText i + "-") extent node
-
-                // Each frame is opaque for exactly its own slice of the cycle. `calcMode` is
-                // discrete because a frame is either shown or not — interpolating opacity would
-                // cross-fade every pair of neighbours, which is a different film.
-                //
-                // `keyTimes` for discrete need not end at 1; the last value is held to the end
-                // of the cycle, which is why the first and last frames take two stops and every
-                // frame between them takes three.
-                let t0 = Num.upTo 6 (float i / float n)
-                let t1 = Num.upTo 6 (float (i + 1) / float n)
-
-                let values, keyTimes =
-                    if i = 0 then "1;0", "0;" + t1
-                    elif i = n - 1 then "0;1", "0;" + t0
-                    else "0;1;0", "0;" + t0 + ";" + t1
-
-                sb
-                    .Append("<g opacity=\"0\"><animate attributeName=\"opacity\" values=\"")
-                    .Append(values)
-                    .Append("\" keyTimes=\"")
-                    .Append(keyTimes)
-                    .Append("\" calcMode=\"discrete\" dur=\"")
-                    .Append(Num.upTo 3 duration)
-                    .Append("s\" repeatCount=\"indefinite\"/>")
-                    .Append(svg)
-                    .Append("</g>\n")
-                |> ignore
-
-            sb.Append("</svg>\n") |> ignore
 
             let caption =
                 sprintf
                     "<div style=\"%s;font-family:%s;margin-top:4px\">%d frames · %ss · %s × %s px</div>"
                     Muted
                     Mono
-                    n
-                    (num duration)
-                    (num w)
-                    (num h)
+                    frames
+                    (num (float film.Duration))
+                    (num (float film.Extent.Width))
+                    (num (float film.Extent.Height))
 
-            "<div>" + scroller (sb.ToString()) + caption + "</div>")
+            "<div>" + scroller svg + caption + "</div>")
 
     /// A film at `FlipbookFrames`.
     let film (f: Film) : string = filmAt FlipbookFrames f
 
     // ---- Colour ----------------------------------------------------------------------
 
-    /// A colour: the chip, its hex, and its Oklch coordinates.
-    ///
-    /// Oklch is shown rather than HSL because it is the space the library actually works in
-    /// — `Color.mix`, every ramp, and the whole palette validator are Oklab. A hue in
-    /// degrees and a chroma you can compare between two colours is worth more here than a
-    /// second spelling of the same sRGB triple.
-    let color (c: Color) : string =
+    /// A colour's Oklch coordinates, and its alpha when it has one.
+    let internal oklch (c: Color) : string =
         let lch = Color.toOklch c
 
         // `Color.toOklch` builds its hue from `atan2`, so it arrives in (-180°, 180°]. Displaying
@@ -428,17 +431,23 @@ module Html =
             else
                 sprintf " · alpha %s" (num c.A)
 
+        sprintf "oklch(%s %s %s°)%s" (num lch.L) (num lch.C) (num hue) alpha
+
+    /// A colour: the chip, its hex, and its Oklch coordinates.
+    ///
+    /// Oklch is shown rather than HSL because it is the space the library actually works in
+    /// — `Color.mix`, every ramp, and the whole palette validator are Oklab. A hue in
+    /// degrees and a chroma you can compare between two colours is worth more here than a
+    /// second spelling of the same sRGB triple.
+    let color (c: Color) : string =
         sprintf
-            "<div style=\"%s;font-family:%s;font-size:0.9em\">%s<span>%s</span><span style=\"%s\">oklch(%s %s %s°)%s</span></div>"
+            "<div style=\"%s;font-family:%s;font-size:0.9em\">%s<span>%s</span><span style=\"%s\">%s</span></div>"
             Row
             Mono
             (chip 22 c)
             (text (Color.toHex c))
             Muted
-            (num lch.L)
-            (num lch.C)
-            (num hue)
-            alpha
+            (oklch c)
 
     // ---- Ramps and palettes ----------------------------------------------------------
 
@@ -452,7 +461,7 @@ module Html =
     /// at, which is the same argument `Ramp`'s own doc comment makes about resampling a
     /// ten-stop ramp into a 256-entry table.
     [<Literal>]
-    let private RampSamples = 64
+    let internal RampSamples = 64
 
     let private rampGradient (r: Ramp) =
         let stops =
@@ -581,7 +590,8 @@ module Html =
     // ---- Dimensions, unit witnesses, scales ------------------------------------------
 
     /// A small definition list: a term, then its value. The shape shared by the three
-    /// type-level things below, all of which are "a handful of named facts".
+    /// type-level things below, all of which are "a handful of named facts". The facts of each are
+    /// a function of their own, because `Formatters` draws the same ones as SVG and as plain text.
     let private facts (pairs: (string * string) list) =
         let b = StringBuilder(128 + pairs.Length * 96)
 
@@ -592,10 +602,20 @@ module Html =
         |> ignore
 
         for (k, v) in pairs do
-            b.Append("<div style=\"").Append(Muted).Append("\">").Append(text k).Append("</div><div>").Append(v).Append("</div>")
+            b.Append("<div style=\"").Append(Muted).Append("\">").Append(text k).Append("</div><div>").Append(text v).Append("</div>")
             |> ignore
 
         b.Append("</div>").ToString()
+
+    let internal dimFacts (d: Dim) : (string * string) list =
+        let exps =
+            match Dim.exponents d with
+            | [] -> "dimensionless"
+            | xs -> xs |> List.map (fun (s, e) -> sprintf "%s=%d" s e) |> String.concat ", "
+
+        [ "dimension", Dim.show d
+          "SI unit", UnitDisplay.renderSi Unicode d
+          "exponents", exps ]
 
     /// A physical dimension, in three spellings: Core's fallback, the SI unit it implies, and
     /// the base-dimension exponents.
@@ -603,24 +623,9 @@ module Html =
     /// The middle one is the interesting one — `Dim.length / Dim.time^2` displaying as `m/s²`
     /// is `Marey.Units` answering a question `Marey.Core` cannot, and seeing both side by
     /// side is how you notice a registry is not loaded.
-    let dim (d: Dim) : string =
-        let exps =
-            match Dim.exponents d with
-            | [] -> "dimensionless"
-            | xs -> xs |> List.map (fun (s, e) -> sprintf "%s=%d" s e) |> String.concat ", "
+    let dim (d: Dim) : string = facts (dimFacts d)
 
-        facts
-            [ "dimension", text (Dim.show d)
-              "SI unit", text (UnitDisplay.renderSi Unicode d)
-              "exponents", text exps ]
-
-    /// A unit witness: the value that carries a measure's meaning at runtime.
-    ///
-    /// Generic in the measure, which costs nothing here: F# erases a measure in a *class's*
-    /// type argument as thoroughly as in `float<'u>`, so `U<m>` and `U<s>` are one runtime type
-    /// and one registration covers every unit there will ever be. `Formatters.fs` relies on
-    /// that; this signature is why it is allowed to.
-    let witness (u: U<'u>) : string =
+    let internal witnessFacts (u: U<'u>) : (string * string) list =
         let symbol =
             if System.String.IsNullOrEmpty u.Symbol then
                 "(dimensionless)"
@@ -633,13 +638,19 @@ module Html =
             else
                 sprintf "x × %s" (num u.ToSI)
 
-        facts
-            [ "symbol", text symbol
-              "dimension", text (Dim.show u.Dim)
-              "to SI", conversion ]
+        [ "symbol", symbol
+          "dimension", Dim.show u.Dim
+          "to SI", conversion ]
 
-    /// An erased scale: the axis as the backend sees it.
-    let scale (s: IScaleErased) : string =
+    /// A unit witness: the value that carries a measure's meaning at runtime.
+    ///
+    /// Generic in the measure, which costs nothing here: F# erases a measure in a *class's*
+    /// type argument as thoroughly as in `float<'u>`, so `U<m>` and `U<s>` are one runtime type
+    /// and one registration covers every unit there will ever be. `Formatters.fs` relies on
+    /// that; this signature is why it is allowed to.
+    let witness (u: U<'u>) : string = facts (witnessFacts u)
+
+    let internal scaleFacts (s: IScaleErased) : (string * string) list =
         let kind =
             match s.Kind with
             | ScaleKind.Linear -> "linear"
@@ -667,12 +678,14 @@ module Html =
                     (ticks |> Array.map (fun t -> t.Label) |> String.concat ", ")
                     ticks.Length
 
-        facts
-            [ "unit", text (if System.String.IsNullOrEmpty s.Symbol then "(dimensionless)" else s.Symbol)
-              "dimension", text (Dim.show s.Dim)
-              "scale", text kind
-              "domain", text (sprintf "%s .. %s" (num lo) (num hi))
-              "ticks", text tickText ]
+        [ "unit", (if System.String.IsNullOrEmpty s.Symbol then "(dimensionless)" else s.Symbol)
+          "dimension", Dim.show s.Dim
+          "scale", kind
+          "domain", sprintf "%s .. %s" (num lo) (num hi)
+          "ticks", tickText ]
+
+    /// An erased scale: the axis as the backend sees it.
+    let scale (s: IScaleErased) : string = facts (scaleFacts s)
 
 
     // ======================================================================================
@@ -721,7 +734,7 @@ module Html =
     /// A number for an attribute a browser parses rather than a person reads: round-trip
     /// exact, invariant. A slider over nanometres has a step of 1E-10, which `Num.upTo` would round
     /// to zero, and an HTML number may carry an exponent.
-    let private exact (v: float) = v.ToString("R", System.Globalization.CultureInfo.InvariantCulture)
+    let internal exact (v: float) = v.ToString("R", System.Globalization.CultureInfo.InvariantCulture)
 
     let private controlHtml (enabled: bool) (i: int) (c: ControlSpec) (v: float) =
         let disabled = if enabled then "" else " disabled=\"disabled\""
