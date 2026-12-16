@@ -275,7 +275,8 @@ Chart.uncertain channels.[800..1023] spectrum.[800..1023]
 ![The ⁶⁰Co pair of peaks, counts with their error bars and the two-peak fit with its band](../figures/gamma-cobalt.svg)
 
 `Fit.peaksAt` does the windows itself: from rough positions it fits each peak with its neighbours,
-one model a group, and returns a `Result` a peak. `Chart.addPeakFits` draws the fits it found as
+one model a group, and returns a `Result` a peak: the fit, or why a guess did not hold.
+`Fit.heldPeaks` keeps the fits. `Chart.addPeakFits` draws the fits it found as
 one series, each group's curve and band in one colour under one legend entry; a fold of
 `Chart.addFitBand` would give every peak a colour and an entry of its own.
 `Chart.addPeakFitsWith None` draws the curves alone.
@@ -284,13 +285,26 @@ one series, each group's curve and band in one colour under one legend entry; a 
 let fitted = Fit.peaksAt channels.[300..1023] spectrum.[300..1023] 30.0 [ 372.0; 482.0; 600.0; 855.0; 970.0 ]
 
 Chart.uncertain channels.[300..1023] spectrum.[300..1023]
-|> Chart.addPeakFits (fitted |> List.choose Result.toOption)
+|> Chart.addPeakFits (Fit.heldPeaks fitted)
 |> Chart.withXLabel "channel"
 |> Chart.withYLabel "counts"
 |> Chart.withLegend LegendTopRight
 ```
 
 ![Five peaks of the spectrum, counts with their error bars and every peak's fit in one colour](../figures/gamma-peaks.svg)
+
+The fits are generic in the units of x and y. Here both are plain numbers, channels and counts, so
+a peak is a `PeakFit<1, 1>` and its group's fit a `CurveFit<1, 1>`; with x in `keV` it would be a
+`PeakFit<keV, 1>`. Naming the types where a fit is kept saves meeting them first in a compiler
+error:
+
+```fsharp
+let held: PeakFit<1, 1> list = Fit.heldPeaks fitted
+
+for peak in held do
+    let group: CurveFit<1, 1> = peak.Curve
+    printfn "%s: area %s, %d parameters in its group" (Uncertain.report peak.Centre) (Uncertain.report peak.Area) group.Parameters.Length
+```
 
 ## When first order is not enough
 

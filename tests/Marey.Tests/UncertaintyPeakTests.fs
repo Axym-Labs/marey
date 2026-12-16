@@ -297,3 +297,16 @@ let ``a fitted peak is drawn as its group's curve`` () =
     let p = (Fit.peaksAt (axis channels) (poisson spectrum) 5.0 [ 150.0 ]).[0] |> ok
     let figure = Chart.fitBand p
     Assert.NotEmpty(figure.Panels.[0].Layers)
+
+[<Fact>]
+let ``heldPeaks keeps the fits and drops the guesses that failed`` () =
+    let c = Array.init 100 float
+    let n = c |> Array.map (fun c -> System.Math.Round(400.0 * exp (-0.5 * ((c - 50.0) / 2.0) ** 2.0) + 20.0))
+    let x = Uncertain.exactly (U.one.Of c)
+    let y = Uncertain.counts "Counts" U.one n
+    let results = Fit.peaksAt x y 5.0 [ 50.0; 90.0 ]
+    Assert.Equal(2, results.Length)
+    Assert.True(Result.isError results.[1])
+    let held: PeakFit<1, 1> list = Fit.heldPeaks results
+    Assert.Equal(1, held.Length)
+    Assert.InRange(float held.Head.Centre.Value, 49.8, 50.2)

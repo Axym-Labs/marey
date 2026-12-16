@@ -1890,8 +1890,11 @@ module Fit =
             results |> List.sortBy (fun (s, _) -> s.Rank) |> List.map snd
 
     /// **Every peak of a spectrum, found and fitted**: `Fit.peaks channels counts 4.0` for peaks
-    /// about four channels wide (FWHM). See `peaksWith`, whose defaults it uses with the search on;
-    /// the results are in order of position, and only peaks that held are among them.
+    /// about four channels wide (FWHM). See `peaksWith`, whose defaults it uses with the search on.
+    /// The results are in order of position. A peak the search found that the fit then rejects is
+    /// left out, so with no guesses every result is `Ok`; the type is a `Result` list because a
+    /// guess given to `peaksAt` or `peaksWith` that fails stays in it as an `Error`, with why.
+    /// `Fit.heldPeaks` keeps the fits alone.
     let peaks (x: seq<Uncertain<'ux>>) (y: seq<Uncertain<'uy>>) (width: float<'ux>) : Result<PeakFit<'ux, 'uy>, PeakFailure> list =
         peaksWith { PeakOptions.Default with Search = true } x y width
 
@@ -1899,3 +1902,8 @@ module Fit =
     /// guess, in the guesses' order, a fit or why there is none. See `peaksWith`.
     let peaksAt (x: seq<Uncertain<'ux>>) (y: seq<Uncertain<'uy>>) (width: float<'ux>) (guesses: seq<float<'ux>>) : Result<PeakFit<'ux, 'uy>, PeakFailure> list =
         peaksWith { PeakOptions.Default with Search = false; Guesses = List.ofSeq guesses } x y width
+
+    /// **The peaks that held**, in the order given, without the guesses that failed:
+    /// `Fit.peaksAt x y 30.0 [ 372.0; 482.0 ] |> Fit.heldPeaks`, ready for `Chart.addPeakFits`.
+    let heldPeaks (results: seq<Result<PeakFit<'ux, 'uy>, PeakFailure>>) : PeakFit<'ux, 'uy> list =
+        results |> Seq.choose Result.toOption |> List.ofSeq
