@@ -292,6 +292,24 @@ module Figures =
     let ``axis titles with Greek and symbols under Theme tikz`` () =
         check "figure-symbols.tex" (Chart.render TikzBackend.render figureSurface symbolFigure)
 
+    /// Units in the `Latex` style, plain math with no package: `\mathrm{m}\,\mathrm{s}^{-2}` is
+    /// math-mode markup, and an axis title is text, so the unit goes between `$…$`. Until it did,
+    /// `pdflatex` stopped at "\mathrm allowed only in math mode" on every such figure. A power of
+    /// ten on the axis goes in the same math.
+    let latexUnitsFigure: Figure =
+        let ts = Array.init 24 (fun i -> float i * 0.4<s>)
+        let accel = ts |> Array.map (fun t -> 2.0e4<m / s^2> * (1.0 + 0.1 * float t))
+
+        Chart.lineIn U.second U.metrePerSecondSquared ts accel
+        |> Chart.withXLabel "t"
+        |> Chart.withYLabel "a"
+        |> Chart.withLegend LegendNone
+        |> Chart.withTheme { Theme.tikz with UnitStyle = Latex }
+
+    [<Fact>]
+    let ``units in the Latex style under Theme tikz`` () =
+        check "figure-latex-units.tex" (Chart.render TikzBackend.render figureSurface latexUnitsFigure)
+
     /// The milestone's headline as a committed artefact rather than a substring assertion:
     /// `Theme.tikz` alone turns the unit witnesses into siunitx markup. TeX-only, because
     /// `\qty{}{\metre}` in an SVG would be nonsense.
@@ -578,6 +596,9 @@ module ``the baselines compile`` =
                 && TexToolchain.accepts
                     "figure-symbols-golden"
                     (TikzBackend.standalone (Chart.render TikzBackend.render figureSurface Figures.symbolFigure))
+                && TexToolchain.accepts
+                    "figure-latex-units-golden"
+                    (TikzBackend.standalone (Chart.render TikzBackend.render figureSurface Figures.latexUnitsFigure))
             )
         then
             System.Console.WriteLine("SKIPPED: " + TexToolchain.report ())

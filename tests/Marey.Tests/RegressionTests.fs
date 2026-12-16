@@ -496,6 +496,14 @@ module ``D32 TeX markup is separated from displayable text`` =
         Assert.Equal("a [\\qty{}{\\metre\\per\\second\\squared}]", spec.TitleTex.Value)
         Assert.Equal("\\qty{}{\\metre\\per\\second\\squared}", spec.UnitTextTex.Value)
 
+    /// The `Latex` style's unit is math-mode markup and a title is text, so the unit sits
+    /// between `$…$`, alone and in the title. Without them `pdflatex` stops at `\mathrm`.
+    [<Fact>]
+    let ``the Latex title puts its unit in math`` () =
+        let spec = Axis.auto Latex "a" accel
+        Assert.Equal("a [$\\mathrm{m}\\,\\mathrm{s}^{-2}$]", spec.TitleTex.Value)
+        Assert.Equal("$\\mathrm{m}\\,\\mathrm{s}^{-2}$", spec.UnitTextTex.Value)
+
     /// The caller's quantity name sits next to already-escaped unit markup, so it has to be
     /// escaped itself or the document breaks on the first percent sign.
     [<Fact>]

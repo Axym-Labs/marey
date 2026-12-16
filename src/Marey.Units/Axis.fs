@@ -32,7 +32,8 @@ type AxisSpec =
       /// sitting next to already-escaped unit markup. It is deliberately *not* wrapped in `$…$`:
       /// a single-symbol name like `t` would read better as math italic, but a multi-word name
       /// like `Time since launch` would lose its spaces in math mode, and guessing which is
-      /// which from the string is not a judgement this layer can make correctly.
+      /// which from the string is not a judgement this layer can make correctly. The unit is
+      /// what goes into math: the `Latex` style's markup is math-mode, so it is set between `$…$`.
       TitleTex: string option
       /// The unit alone as TeX source, on the same rule as `TitleTex`. `None` for the plain
       /// styles. Exposed separately from `TitleTex` because a colorbar or a legend may need the
@@ -205,6 +206,14 @@ module Axis =
         | Siunitx -> true
         | Unicode
         | Ascii -> false
+
+    /// A unit's TeX for a title, which is text: the `Latex` style's is math-mode markup
+    /// (`\mathrm{m}\,\mathrm{s}^{-2}`), so it goes between `$…$`, or `pdflatex` stops at
+    /// `\mathrm`. Siunitx's `\qty{}{…}` is at home in text, and an empty unit stays empty.
+    let private texForText (style: UnitStyle) (tex: string) =
+        match style with
+        | Latex when tex <> "" -> "$" + tex + "$"
+        | _ -> tex
 
     /// The prefix an axis takes when nothing pins one: chosen from the domain, except on
     /// a wide log axis, which takes none.
@@ -708,7 +717,7 @@ module Axis =
 
         let unitTextTex =
             if isTexStyle style then
-                Some(UnitDisplay.unitText style registry prefix scale.Unit |> withPower style)
+                Some(UnitDisplay.unitText style registry prefix scale.Unit |> withPower style |> texForText style)
             else
                 None
 
@@ -943,7 +952,7 @@ module Axis =
         let unitText = unitTextIn (plainCounterpart style)
 
         let unitTextTex =
-            if isTexStyle style then Some(unitTextIn style) else None
+            if isTexStyle style then Some(unitTextIn style |> texForText style) else None
 
         { Title = title label unitText
           Label = label
