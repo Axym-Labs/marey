@@ -472,7 +472,8 @@ module private PlotCompile =
                   RowKeys = defaultArg spec.Keys [||]
                   InDomain = (true, true)
                   SecondaryY = false
-                  Rasterize = None })
+                  Rasterize = None
+                  JoinsNext = false })
 
         // **The error bars are layers of their own, and they go first.** Under the marks, as
         // `Chart.errorbar` draws them, and ahead of the block's layers so that the last layer is
@@ -499,7 +500,9 @@ module private PlotCompile =
                   RowKeys = [||]
                   InDomain = (true, true)
                   SecondaryY = false
-                  Rasterize = None })
+                  Rasterize = None
+                  // A bar is the block's series, so `Chart.withColor` paints it with the marks.
+                  JoinsNext = true })
 
         let layers = errorLayers @ layers
 
@@ -526,7 +529,8 @@ module private PlotCompile =
                       RowKeys = [||]
                       InDomain = (true, true)
                       SecondaryY = false
-                      Rasterize = None } ]
+                      Rasterize = None
+                      JoinsNext = false } ]
             | _ -> layers
 
         let panel =

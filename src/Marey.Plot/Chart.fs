@@ -111,7 +111,8 @@ module Chart =
           RowKeys = [||]
           InDomain = (true, true)
           SecondaryY = false
-          Rasterize = None }
+          Rasterize = None
+          JoinsNext = false }
 
     // ---- Constructors ------------------------------------------------------------------------
 
@@ -1183,8 +1184,25 @@ module Chart =
     let withName (n: string) (fig: Figure) =
         mapLastLayer (fun l -> { l with Name = n; ShowInLegend = true }) fig
 
+    /// `f` on the most recently added series: its last layer, and the layers before it that
+    /// join it (`Layer.JoinsNext`), such as the error bars under an uncertain series' points.
+    let private mapLastSeries (f: Layer -> Layer) (fig: Figure) =
+        mapLast
+            (fun p ->
+                let n = p.Layers.Length
+                // The series starts at the first of the run of joining layers before the last.
+                let mutable first = n - 1
+
+                while first > 0 && p.Layers.[first - 1].JoinsNext do
+                    first <- first - 1
+
+                { p with Layers = p.Layers |> Array.mapi (fun i l -> if i >= first then f l else l) })
+            fig
+
+    /// Colour the most recently added series, every layer of it: an uncertain series' error bars
+    /// with its points, a fit's band with its curve.
     let withColor (c: Color) (fig: Figure) =
-        mapLastLayer (fun l -> { l with Style = Geom.withColor c l.Style }) fig
+        mapLastSeries (fun l -> { l with Style = Geom.withColor c l.Style }) fig
 
     let withStyle (f: GeomStyle -> GeomStyle) (fig: Figure) =
         mapLastLayer (fun l -> { l with Style = f l.Style }) fig

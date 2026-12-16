@@ -63,6 +63,13 @@ of them.
   gave every peak its own colour and entry. `Chart.addPeakFitsWith` takes the band as an
   `ErrorBars option`, `None` for the curves alone (the entry then says "fitted peaks"), and
   `Chart.peakFits` and `peakFitsWith` draw the fits on their own; C# has `AddPeakFits`.
+- **`Chart.withUncertaintyName`** words the legend's statement of the series just added, its error
+  bars, band or peak fits: `Chart.uncertain l t |> Chart.withUncertaintyName "Standardunsicherheit"`.
+  `Chart.renameLegendEntry` renames an entry on every panel by its text.
+- **`Layer.JoinsNext`** marks a layer drawn as part of the series of the layer after it, as the
+  error bars of `Chart.uncertain` and the band of `Chart.fitBand` are. A record expression that
+  names every field, and C#'s `new Layer(…)`, now name it too; package validation records the old
+  constructor as gone (`src/Marey.Plot/CompatibilitySuppressions.xml`).
 - **A decimal comma in a report.** `ReportFormat` has a `DecimalMark`, so
   `{ Uncertain.reportFormat with DecimalMark = "," }` writes `9,811(44) m·s⁻²` for a German or
   French text. `Latex` writes the comma as `{,}`; `Siunitx` keeps the point, which the document's
@@ -97,6 +104,10 @@ of them.
 
 ### Fixed
 
+- **`Chart.withColor` colours an uncertain series' error bars with its points.** It coloured the
+  last layer added, which was the points, so the bars kept the palette's colour. It now colours
+  every layer of the series: the bars of `Chart.uncertain` and of a `plot` block with
+  `yUncertain`, the band of `Chart.fitBand`, and every curve and band of `Chart.peakFits`.
 - **A product or quotient whose dimensions cancel is a plain number.** A count rate over an activity
   made in kBq was `4.17(13) 1/s/kBq` under an `Uncertain<1>`; it is now `0.00417(13)`, the same as
   over one made in Bq. The same holds for `Quantity` and `Q`: metres over kilometres is a ratio. An

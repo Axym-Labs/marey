@@ -391,3 +391,41 @@ let ``peak fits with no band are curves under one name, and no fits leave the fi
     Assert.Equal<string[]>([| "standard uncertainty"; "fitted peaks" |], named)
     Assert.Equal(fig.Panels.[0].Layers.Length + 1, curves.Panels.[0].Layers.Length)
     Assert.Equal(fig.Panels.[0].Layers.Length, (fig |> Chart.addPeakFits []).Panels.[0].Layers.Length)
+
+[<Fact>]
+let ``withColor paints every layer of the series just added, and no other`` () =
+    let red = Color.rgb 1.0 0.0 0.0
+    let colours (f: Figure) = f.Panels.[0].Layers |> Array.map (fun l -> l.Style.Color)
+
+    // The bars and the points of one uncertain series.
+    let t = Uncertain.exactly (U.second.Of [ 1.0<s>; 2.0<s>; 3.0<s> ])
+    let x = [| 1.0<m>; 2.1<m>; 2.9<m> |] |> Array.mapi (fun i v -> Uncertain.standard (sprintf "x%d" i) U.metre v 0.1<m>)
+    let single = Chart.uncertain t x |> Chart.withColor red
+    Assert.True(colours single |> Array.forall ((=) red))
+
+    // A band and its curve take it; the points' series under them keeps its own.
+    let fitted = UncertaintyScenes.fitted ()
+    let coloured = colours (fitted |> Chart.withColor red)
+    let under = coloured.Length - 2
+    Assert.Equal<Color[]>(colours fitted |> Array.take under, coloured |> Array.take under)
+    Assert.True(coloured.[under..] |> Array.forall ((=) red))
+
+    // Every band and curve of the peak fits.
+    let peaks = colours (UncertaintyScenes.peaks () |> Chart.withColor red)
+    Assert.True(peaks.[2..] |> Array.forall ((=) red))
+    Assert.NotEqual(red, peaks.[0])
+
+[<Fact>]
+let ``withUncertaintyName words the statement of the series just added`` () =
+    let legend (f: Figure) = f.Panels.[0].Layers |> Array.filter (fun l -> l.ShowInLegend) |> Array.map (fun l -> l.Name)
+    let fig = UncertaintyScenes.fitted ()
+    Assert.Equal<string[]>([| "standard uncertainty"; "Unsicherheit der Anpassung" |], legend (fig |> Chart.withUncertaintyName "Unsicherheit der Anpassung"))
+
+    // The same words as an earlier series' stay one entry.
+    Assert.Equal<string[]>([| "standard uncertainty" |], legend (fig |> Chart.withUncertaintyName "standard uncertainty"))
+
+    // A series of one layer has no statement, and is left as it was.
+    let exact = Uncertain.exactly (U.second.Of [ 1.0<s>; 2.0<s> ])
+    let points = Chart.uncertain exact exact
+    Assert.Equal(1, points.Panels.[0].Layers.Length)
+    Assert.Same(points, points |> Chart.withUncertaintyName "u")

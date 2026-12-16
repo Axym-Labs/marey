@@ -809,6 +809,8 @@ namespace Marey
               x: Uncertain<'ux> seq ->
                 y: Uncertain<'uy> seq -> fig: Figure -> Figure
 
+            val withUncertaintyName: text: string -> fig: Figure -> Figure
+
             val fitBandWith:
               band: ErrorBars -> fit: IFittedCurve<'ux,'uy> -> Figure
 

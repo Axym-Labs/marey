@@ -215,9 +215,9 @@ module UncertaintyCharts =
                        yield layerOf (Geom.errorX s ax.Bars) |]
                 |> Array.mapi (fun i l ->
                     if i = 0 then
-                        { l with Name = statement; ShowInLegend = true }
+                        { l with Name = statement; ShowInLegend = true; JoinsNext = true }
                     else
-                        { l with Name = ""; ShowInLegend = false })
+                        { l with Name = ""; ShowInLegend = false; JoinsNext = true })
 
             let pointLayer = { points.Panels.[0].Layers.[0] with ShowInLegend = false }
 
@@ -242,6 +242,35 @@ module UncertaintyCharts =
         let addUncertain (x: seq<Uncertain<'ux>>) (y: seq<Uncertain<'uy>>) (fig: Figure) : Figure =
             addUncertainWith ErrorBars.Standard x y fig
 
+        /// **Word the legend's statement of the most recently added error bars, fit band or peak
+        /// fits**: `Chart.uncertain t x |> Chart.withUncertaintyName "Standardunsicherheit"` in
+        /// place of "standard uncertainty". It acts on that series alone, so another series' bars
+        /// keep their words; `Chart.renameLegendEntry` renames an entry by its text on every panel.
+        /// A text an earlier series already shows stays one entry.
+        let withUncertaintyName (text: string) (fig: Figure) : Figure =
+            match Array.tryLast fig.Panels with
+            | None -> fig
+            | Some p when p.Layers.Length < 2 -> fig
+            | Some p ->
+                // The series is the last layer and the run of layers before it that join it;
+                // its first layer carries the statement.
+                let mutable first = p.Layers.Length - 1
+
+                while first > 0 && p.Layers.[first - 1].JoinsNext do
+                    first <- first - 1
+
+                if first = p.Layers.Length - 1 then
+                    fig
+                else
+                    let shown =
+                        p.Layers.[.. first - 1] |> Array.exists (fun l -> l.ShowInLegend && l.Name = text)
+
+                    let layers =
+                        p.Layers
+                        |> Array.mapi (fun i l -> if i = first then { l with Name = text; ShowInLegend = not shown } else l)
+
+                    { fig with Panels = Array.append fig.Panels.[.. fig.Panels.Length - 2] [| { p with Layers = layers } |] }
+
         /// `fitBand` with a choice of what the band spans: `Chart.fitBandWith (ErrorBars.Coverage 0.95) fit`,
         /// its factor read at the curve's effective degrees of freedom.
         let fitBandWith (band: ErrorBars) (fit: IFittedCurve<'ux, 'uy>) : Figure =
@@ -252,7 +281,7 @@ module UncertaintyCharts =
             let layers =
                 match drawn.Band with
                 | Some b ->
-                    [| { b with Name = ChartAxis.describeOf "the fit" band drawn.Factors; ShowInLegend = true }
+                    [| { b with Name = ChartAxis.describeOf "the fit" band drawn.Factors; ShowInLegend = true; JoinsNext = true }
                        drawn.Curve |]
                 | None -> [| drawn.Curve |]
 
@@ -390,6 +419,9 @@ module UncertaintyCharts =
                             { l with Name = "fitted peaks"; ShowInLegend = true }
                         else
                             l)
+
+            // One series: every layer but the last joins it, so `withColor` paints them all.
+            let layers = layers |> Array.mapi (fun i l -> { l with JoinsNext = i < layers.Length - 1 })
 
             FitChart.withLayers layers drawn.[0].Figure
 
