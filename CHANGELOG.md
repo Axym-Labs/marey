@@ -76,6 +76,11 @@ of them.
   why. `Marey.Formatters` holds the formatters, for code that wants a bundle itself. `Marey.Html` now
   depends on the package `RichDisplay`, which has no dependencies of its own; no package that Fable
   compiles does. `Marey.Verso` is unchanged.
+- **`Fit.heldPeaks`** keeps the fits of `Fit.peaks`, `peaksAt` or `peaksWith` and drops the guesses
+  that failed: `Fit.peaksAt x y 30.0 guesses |> Fit.heldPeaks |> Chart.peakFits`, in place of
+  `List.choose Result.toOption`. `Fit.peaks` says that with no guesses every result is `Ok`, and why
+  the type is a `Result` list. The guide shows the fits' types, `PeakFit<1, 1>` and
+  `CurveFit<1, 1>`, where a fit is kept.
 
 ### Changed
 

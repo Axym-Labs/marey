@@ -691,6 +691,10 @@ namespace Marey
             width: float<'ux> ->
             guesses: float<'ux> seq -> Result<PeakFit<'ux,'uy>,PeakFailure> list
 
+        val heldPeaks:
+          results: Result<PeakFit<'ux,'uy>,PeakFailure> seq ->
+            PeakFit<'ux,'uy> list
+
 namespace Marey
 
     type MonteCarloOptions =

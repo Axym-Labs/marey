@@ -397,7 +397,7 @@ module UncertaintyCharts =
         /// curve, with the band of its standard uncertainty, over the window it was fitted in, all
         /// in one colour under one legend entry. The peaks of a group share a curve, which is
         /// drawn once. A failed peak has nothing to draw, so the fits are the `Ok` results:
-        /// `Fit.peaksAt x y 5.0 [ 60.0; 150.0 ] |> List.choose Result.toOption |> Chart.peakFits`.
+        /// `Fit.peaksAt x y 5.0 [ 60.0; 150.0 ] |> Fit.heldPeaks |> Chart.peakFits`.
         let peakFits (fits: seq<PeakFit<'ux, 'uy>>) : Figure = peakFitsWith (Some ErrorBars.Standard) fits
 
         /// `peakFitsWith` as the next series of a figure, in the next colour; no fits leave it
@@ -409,7 +409,7 @@ module UncertaintyCharts =
         /// curve in one colour and one legend entry:
         ///
         /// ```fsharp
-        /// let fits = Fit.peaks x counts 5.0 |> List.choose Result.toOption
+        /// let fits = Fit.peaks x counts 5.0 |> Fit.heldPeaks
         /// Chart.uncertain x counts |> Chart.addPeakFits fits
         /// ```
         let addPeakFits (fits: seq<PeakFit<'ux, 'uy>>) (fig: Figure) : Figure =
