@@ -230,6 +230,14 @@ type FigureExtensions =
     [<Extension>]
     static member WithArrow(fig: Figure, arrow: ArrowStyle) = Chart.withArrow arrow fig
 
+    /// The last layer's arrowhead: on a segment, a line's last point or an annotation's arrow.
+    [<Extension>]
+    static member WithHead(fig: Figure, head: ArrowHead) = Chart.withHead (Some head) fig
+
+    /// The last layer without an arrowhead.
+    [<Extension>]
+    static member WithoutHead(fig: Figure) = Chart.withHead None fig
+
     [<Extension>]
     static member AddPanelText(fig: Figure, x: float, y: float, text: string) = Chart.addPanelText x y text fig
 

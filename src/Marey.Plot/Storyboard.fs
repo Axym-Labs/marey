@@ -482,7 +482,10 @@ module internal Reveal =
         | GeomRect _
         | GeomPolygon _
         | GeomBox _
-        | GeomViolin _ -> outlines true lag
+        | GeomViolin _
+        // A shape is created: its border by arc length, its fill over the last fifth. An arc or
+        // an open outline has no fill and is only drawn on.
+        | GeomShape _ -> outlines true lag
         | _ -> fun u n -> Scene.opacity u n
 
 /// The storyboard.

@@ -214,6 +214,21 @@ of them.
   four of them, and a fifth line's energy with the budget of every channel counted; the guide's
   chapter on uncertainty has the same analysis.
 
+- **Canvases and shapes** (M12b). `Chart.canvas ux uy (x0, x1) (y0, y1)` is a panel of free objects
+  in data coordinates in a unit: axes hidden, one unit as long on y as on x, drawn edge to edge, its
+  stated domain the least it shows (it widens about its centre to fill an extent of another shape).
+  A figure of canvases alone has no padding; what is added to a canvas does not widen it, and a live
+  view does not zoom or pan one. On a canvas or over any plot: `circle`, `ellipse`, `arc`,
+  `polygon`, `rect`, `path` (its points in the axes' numbers), `dot` (its radius in px), `arrow` and
+  `vector` (an arrow from a point by a displacement), each with an `add…` form, in the typed module
+  with a witness per axis and unit-optional as `Chart.Canvas(…)`, `Chart.Circle(…)`, … for
+  `Chart.add`. Shapes are outlined, and filled by `Geom.withFillOpacity`; they draw on as rectangles
+  do. New: `Panel.Canvas`, `PanelView.Canvas`, the `GeomShape` case over the closed `ShapeOf`.
+- **Arrowheads on marks.** `GeomStyle.Head: ArrowHead option` (`HeadShape`, `HeadEnd`), sized in px
+  whatever the domain, its tip on the mark's own end and the shaft stopped under it. Read by segments,
+  lines (at a run's last point) and annotations; `Chart.withHead` sets it, and `arrow` and `vector`
+  start with `Geom.headFor` their width. `Chart.add` keeps a layer's head when it restyles it.
+
 ### Changed
 
 - **A morph aligns the starts of closed rings by default** (`MorphOptions.AlignStarts`). A morph between

@@ -467,6 +467,31 @@ namespace Marey
 
 namespace Marey
 
+    type HeadShape =
+
+        | HeadTriangle
+
+        | HeadOpen
+
+    type HeadEnd =
+
+        | HeadAtEnd
+
+        | HeadAtStart
+
+        | HeadAtBoth
+
+    [<NoComparison>]
+    type ArrowHead =
+        {
+          Shape: HeadShape
+
+          Length: float<px>
+
+          Width: float<px>
+          At: HeadEnd
+        }
+
     [<NoComparison>]
     type GeomStyle =
         {
@@ -491,6 +516,8 @@ namespace Marey
           Hollow: bool
 
           Hatch: Hatch option
+
+          Head: ArrowHead option
         }
 
     type StepAlign =
@@ -542,6 +569,22 @@ namespace Marey
         | TextAt of x: float<'p> * y: float<'p>
 
         | TextInPanel of x: float * y: float
+
+    [<NoComparison>]
+    type ShapeOf<[<Measure>] 'p> =
+
+        | ShapeEllipse of
+          cx: float<'p> * cy: float<'p> * rx: float<'p> * ry: float<'p>
+
+        | ShapeArc of
+          cx: float<'p> * cy: float<'p> * rx: float<'p> * ry: float<'p> *
+          start: float<rad> * sweep: float<rad>
+
+        | ShapePolygon of xs: float<'p> array * ys: float<'p> array
+
+        | ShapePath of segments: PathSeg array
+
+        | ShapeDot of x: float<'p> * y: float<'p> * radius: float<px>
 
     type ArrowStyle =
         | ArrowNone
@@ -597,6 +640,8 @@ namespace Marey
 
         | GeomTri of tri: TriPayload<'p> * mark: FieldMark
 
+        | GeomShape of shape: ShapeOf<'p>
+
     type Geom = GeomOf<1>
 
     [<RequireQualifiedAccess>]
@@ -619,6 +664,10 @@ namespace Marey
         val withFillOpacity: o: float -> s: GeomStyle -> GeomStyle
 
         val withFont: f: FontSpec -> s: GeomStyle -> GeomStyle
+
+        val withHead: h: ArrowHead option -> s: GeomStyle -> GeomStyle
+
+        val headFor: width: float<px> -> ArrowHead
 
         val errorY: s: Series<'ux,'uy> -> err: float<'uy> seq -> Geom
 
@@ -893,6 +942,8 @@ namespace Marey
           Colorbar: ColorbarConfig
 
           ColorShare: int
+
+          Canvas: bool
         }
 
     and [<NoComparison>] Inset =
@@ -992,6 +1043,8 @@ namespace Marey
           EqualAspect: bool
 
           Inset: int option
+
+          Canvas: bool
         }
 
     [<RequireQualifiedAccess>]
@@ -1425,6 +1478,8 @@ namespace Marey
 
         val withBoxAspect: heightOverWidth: float -> fig: Figure -> Figure
 
+        val withHead: head: ArrowHead option -> fig: Figure -> Figure
+
         val withInset:
           x0: float * y0: float * x1: float * y1: float ->
             inset: Figure -> fig: Figure -> Figure
@@ -1538,6 +1593,15 @@ namespace Marey
                         ((null :> obj))>] yUnit: IUnit -> Figure
 
         static member
+          Arc: cx: float * cy: float * r: float * start: float * sweep: float *
+               [<System.Runtime.InteropServices.Optional;
+                 System.Runtime.InteropServices.DefaultParameterValue
+                 ((null :> obj))>] xUnit: IUnit *
+               [<System.Runtime.InteropServices.Optional;
+                 System.Runtime.InteropServices.DefaultParameterValue
+                 ((null :> obj))>] yUnit: IUnit -> Figure
+
+        static member
           Area: x: float seq * y: float seq *
                 [<System.Runtime.InteropServices.Optional;
                   System.Runtime.InteropServices.DefaultParameterValue
@@ -1547,6 +1611,15 @@ namespace Marey
                   ((null :> obj))>] yUnit: IUnit -> Figure
 
         static member
+          Arrow: x0: float * y0: float * x1: float * y1: float *
+                 [<System.Runtime.InteropServices.Optional;
+                   System.Runtime.InteropServices.DefaultParameterValue
+                   ((null :> obj))>] xUnit: IUnit *
+                 [<System.Runtime.InteropServices.Optional;
+                   System.Runtime.InteropServices.DefaultParameterValue
+                   ((null :> obj))>] yUnit: IUnit -> Figure
+
+        static member
           Bar: x: float seq * y: float seq *
                [<System.Runtime.InteropServices.Optional;
                  System.Runtime.InteropServices.DefaultParameterValue
@@ -1554,6 +1627,24 @@ namespace Marey
                [<System.Runtime.InteropServices.Optional;
                  System.Runtime.InteropServices.DefaultParameterValue
                  ((null :> obj))>] yUnit: IUnit -> Figure
+
+        static member
+          Canvas: x0: float * x1: float * y0: float * y1: float *
+                  [<System.Runtime.InteropServices.Optional;
+                    System.Runtime.InteropServices.DefaultParameterValue
+                    ((null :> obj))>] xUnit: IUnit *
+                  [<System.Runtime.InteropServices.Optional;
+                    System.Runtime.InteropServices.DefaultParameterValue
+                    ((null :> obj))>] yUnit: IUnit -> Figure
+
+        static member
+          Circle: cx: float * cy: float * r: float *
+                  [<System.Runtime.InteropServices.Optional;
+                    System.Runtime.InteropServices.DefaultParameterValue
+                    ((null :> obj))>] xUnit: IUnit *
+                  [<System.Runtime.InteropServices.Optional;
+                    System.Runtime.InteropServices.DefaultParameterValue
+                    ((null :> obj))>] yUnit: IUnit -> Figure
 
         static member
           ColorBy: values: float seq *
@@ -1574,10 +1665,28 @@ namespace Marey
                      ((null :> obj))>] unit: IUnit -> Figure
 
         static member
+          Dot: x: float * y: float * radius: float *
+               [<System.Runtime.InteropServices.Optional;
+                 System.Runtime.InteropServices.DefaultParameterValue
+                 ((null :> obj))>] xUnit: IUnit *
+               [<System.Runtime.InteropServices.Optional;
+                 System.Runtime.InteropServices.DefaultParameterValue
+                 ((null :> obj))>] yUnit: IUnit -> Figure
+
+        static member
           Ecdf: x: float seq *
                 [<System.Runtime.InteropServices.Optional;
                   System.Runtime.InteropServices.DefaultParameterValue
                   ((null :> obj))>] unit: IUnit -> Figure
+
+        static member
+          Ellipse: cx: float * cy: float * rx: float * ry: float *
+                   [<System.Runtime.InteropServices.Optional;
+                     System.Runtime.InteropServices.DefaultParameterValue
+                     ((null :> obj))>] xUnit: IUnit *
+                   [<System.Runtime.InteropServices.Optional;
+                     System.Runtime.InteropServices.DefaultParameterValue
+                     ((null :> obj))>] yUnit: IUnit -> Figure
 
         static member
           Errorbar: x: float seq * y: float seq * err: float seq *
@@ -1728,6 +1837,33 @@ namespace Marey
                   ((null :> obj))>] valueUnit: IUnit -> Figure
 
         static member
+          Path: segments: PathSeg seq *
+                [<System.Runtime.InteropServices.Optional;
+                  System.Runtime.InteropServices.DefaultParameterValue
+                  ((null :> obj))>] xUnit: IUnit *
+                [<System.Runtime.InteropServices.Optional;
+                  System.Runtime.InteropServices.DefaultParameterValue
+                  ((null :> obj))>] yUnit: IUnit -> Figure
+
+        static member
+          Polygon: x: float seq * y: float seq *
+                   [<System.Runtime.InteropServices.Optional;
+                     System.Runtime.InteropServices.DefaultParameterValue
+                     ((null :> obj))>] xUnit: IUnit *
+                   [<System.Runtime.InteropServices.Optional;
+                     System.Runtime.InteropServices.DefaultParameterValue
+                     ((null :> obj))>] yUnit: IUnit -> Figure
+
+        static member
+          Rect: x0: float * y0: float * x1: float * y1: float *
+                [<System.Runtime.InteropServices.Optional;
+                  System.Runtime.InteropServices.DefaultParameterValue
+                  ((null :> obj))>] xUnit: IUnit *
+                [<System.Runtime.InteropServices.Optional;
+                  System.Runtime.InteropServices.DefaultParameterValue
+                  ((null :> obj))>] yUnit: IUnit -> Figure
+
+        static member
           Ribbon: x: float seq * low: float seq * high: float seq *
                   [<System.Runtime.InteropServices.Optional;
                     System.Runtime.InteropServices.DefaultParameterValue
@@ -1841,6 +1977,15 @@ namespace Marey
                  [<System.Runtime.InteropServices.Optional;
                    System.Runtime.InteropServices.DefaultParameterValue
                    ((null :> obj))>] unit: IUnit -> Figure
+
+        static member
+          Vector: x: float * y: float * dx: float * dy: float *
+                  [<System.Runtime.InteropServices.Optional;
+                    System.Runtime.InteropServices.DefaultParameterValue
+                    ((null :> obj))>] xUnit: IUnit *
+                  [<System.Runtime.InteropServices.Optional;
+                    System.Runtime.InteropServices.DefaultParameterValue
+                    ((null :> obj))>] yUnit: IUnit -> Figure
 
         static member
           WithColorBins: edges: float seq *
@@ -2517,6 +2662,114 @@ namespace Marey.UnitsOfMeasure
             x1: Marey.Q<'ux> ->
             y1: Marey.Q<'uy> -> fig: Marey.Figure -> Marey.Figure
 
+        val canvas:
+          ux: Marey.U<'ux> ->
+            uy: Marey.U<'uy> ->
+            float<'ux> * float<'ux> -> float<'uy> * float<'uy> -> Marey.Figure
+
+        val circle:
+          ux: Marey.U<'ux> ->
+            uy: Marey.U<'uy> ->
+            float<'ux> * float<'uy> -> r: float<'ux> -> Marey.Figure
+
+        val addCircle:
+          ux: Marey.U<'ux> ->
+            uy: Marey.U<'uy> ->
+            float<'ux> * float<'uy> ->
+              r: float<'ux> -> fig: Marey.Figure -> Marey.Figure
+
+        val ellipse:
+          ux: Marey.U<'ux> ->
+            uy: Marey.U<'uy> ->
+            float<'ux> * float<'uy> ->
+              rx: float<'ux> -> ry: float<'uy> -> Marey.Figure
+
+        val addEllipse:
+          ux: Marey.U<'ux> ->
+            uy: Marey.U<'uy> ->
+            float<'ux> * float<'uy> ->
+              rx: float<'ux> ->
+              ry: float<'uy> -> fig: Marey.Figure -> Marey.Figure
+
+        val arc:
+          ux: Marey.U<'ux> ->
+            uy: Marey.U<'uy> ->
+            float<'ux> * float<'uy> ->
+              r: float<'ux> ->
+              start: float<Marey.rad> -> sweep: float<Marey.rad> -> Marey.Figure
+
+        val addArc:
+          ux: Marey.U<'ux> ->
+            uy: Marey.U<'uy> ->
+            float<'ux> * float<'uy> ->
+              r: float<'ux> ->
+              start: float<Marey.rad> ->
+              sweep: float<Marey.rad> -> fig: Marey.Figure -> Marey.Figure
+
+        val polygon:
+          ux: Marey.U<'ux> ->
+            uy: Marey.U<'uy> ->
+            x: float<'ux> seq -> y: float<'uy> seq -> Marey.Figure
+
+        val addPolygon:
+          ux: Marey.U<'ux> ->
+            uy: Marey.U<'uy> ->
+            x: float<'ux> seq ->
+            y: float<'uy> seq -> fig: Marey.Figure -> Marey.Figure
+
+        val rect:
+          ux: Marey.U<'ux> ->
+            uy: Marey.U<'uy> ->
+            float<'ux> * float<'uy> -> float<'ux> * float<'uy> -> Marey.Figure
+
+        val addRect:
+          ux: Marey.U<'ux> ->
+            uy: Marey.U<'uy> ->
+            float<'ux> * float<'uy> ->
+              float<'ux> * float<'uy> -> fig: Marey.Figure -> Marey.Figure
+
+        val path:
+          ux: Marey.U<'ux> ->
+            uy: Marey.U<'uy> -> segments: Marey.PathSeg seq -> Marey.Figure
+
+        val addPath:
+          ux: Marey.U<'ux> ->
+            uy: Marey.U<'uy> ->
+            segments: Marey.PathSeg seq -> fig: Marey.Figure -> Marey.Figure
+
+        val dot:
+          ux: Marey.U<'ux> ->
+            uy: Marey.U<'uy> ->
+            float<'ux> * float<'uy> -> radius: float<Marey.px> -> Marey.Figure
+
+        val addDot:
+          ux: Marey.U<'ux> ->
+            uy: Marey.U<'uy> ->
+            float<'ux> * float<'uy> ->
+              radius: float<Marey.px> -> fig: Marey.Figure -> Marey.Figure
+
+        val arrow:
+          ux: Marey.U<'ux> ->
+            uy: Marey.U<'uy> ->
+            float<'ux> * float<'uy> -> float<'ux> * float<'uy> -> Marey.Figure
+
+        val addArrow:
+          ux: Marey.U<'ux> ->
+            uy: Marey.U<'uy> ->
+            float<'ux> * float<'uy> ->
+              float<'ux> * float<'uy> -> fig: Marey.Figure -> Marey.Figure
+
+        val vector:
+          ux: Marey.U<'ux> ->
+            uy: Marey.U<'uy> ->
+            float<'ux> * float<'uy> -> float<'ux> * float<'uy> -> Marey.Figure
+
+        val addVector:
+          ux: Marey.U<'ux> ->
+            uy: Marey.U<'uy> ->
+            float<'ux> * float<'uy> ->
+              float<'ux> * float<'uy> -> fig: Marey.Figure -> Marey.Figure
+
         val histogramIn: u: Marey.U<'u> -> xs: float<'u> seq -> Marey.Figure
 
         val histogram: xs: Marey.Q<'u> -> Marey.Figure
@@ -2886,6 +3139,56 @@ namespace Marey.UnitsOfMeasure
           ("Marey.UnitsOfMeasure is open, so a chart takes a witness per axis: Chart.segment. Chart.Segment(…) is the unit-optional spelling, for code that does not open this namespace.",
            true)>]
         val Segment: obj -> Marey.Figure
+
+        [<System.Obsolete
+          ("Marey.UnitsOfMeasure is open, so a chart takes a witness per axis: Chart.canvas. Chart.Canvas(…) is the unit-optional spelling, for code that does not open this namespace.",
+           true)>]
+        val Canvas: obj -> Marey.Figure
+
+        [<System.Obsolete
+          ("Marey.UnitsOfMeasure is open, so a chart takes a witness per axis: Chart.circle. Chart.Circle(…) is the unit-optional spelling, for code that does not open this namespace.",
+           true)>]
+        val Circle: obj -> Marey.Figure
+
+        [<System.Obsolete
+          ("Marey.UnitsOfMeasure is open, so a chart takes a witness per axis: Chart.ellipse. Chart.Ellipse(…) is the unit-optional spelling, for code that does not open this namespace.",
+           true)>]
+        val Ellipse: obj -> Marey.Figure
+
+        [<System.Obsolete
+          ("Marey.UnitsOfMeasure is open, so a chart takes a witness per axis: Chart.arc. Chart.Arc(…) is the unit-optional spelling, for code that does not open this namespace.",
+           true)>]
+        val Arc: obj -> Marey.Figure
+
+        [<System.Obsolete
+          ("Marey.UnitsOfMeasure is open, so a chart takes a witness per axis: Chart.polygon. Chart.Polygon(…) is the unit-optional spelling, for code that does not open this namespace.",
+           true)>]
+        val Polygon: obj -> Marey.Figure
+
+        [<System.Obsolete
+          ("Marey.UnitsOfMeasure is open, so a chart takes a witness per axis: Chart.rect. Chart.Rect(…) is the unit-optional spelling, for code that does not open this namespace.",
+           true)>]
+        val Rect: obj -> Marey.Figure
+
+        [<System.Obsolete
+          ("Marey.UnitsOfMeasure is open, so a chart takes a witness per axis: Chart.path. Chart.Path(…) is the unit-optional spelling, for code that does not open this namespace.",
+           true)>]
+        val Path: obj -> Marey.Figure
+
+        [<System.Obsolete
+          ("Marey.UnitsOfMeasure is open, so a chart takes a witness per axis: Chart.dot. Chart.Dot(…) is the unit-optional spelling, for code that does not open this namespace.",
+           true)>]
+        val Dot: obj -> Marey.Figure
+
+        [<System.Obsolete
+          ("Marey.UnitsOfMeasure is open, so a chart takes a witness per axis: Chart.arrow. Chart.Arrow(…) is the unit-optional spelling, for code that does not open this namespace.",
+           true)>]
+        val Arrow: obj -> Marey.Figure
+
+        [<System.Obsolete
+          ("Marey.UnitsOfMeasure is open, so a chart takes a witness per axis: Chart.vector. Chart.Vector(…) is the unit-optional spelling, for code that does not open this namespace.",
+           true)>]
+        val Vector: obj -> Marey.Figure
 
         [<System.Obsolete
           ("Marey.UnitsOfMeasure is open, so a chart takes a witness per axis: Chart.text. Chart.Text(…) is the unit-optional spelling, for code that does not open this namespace.",
@@ -3541,6 +3844,10 @@ namespace Marey.CSharp
           WithHatch: fig: Marey.Figure * hatch: Marey.Hatch -> Marey.Figure
 
         [<System.Runtime.CompilerServices.Extension>]
+        static member
+          WithHead: fig: Marey.Figure * head: Marey.ArrowHead -> Marey.Figure
+
+        [<System.Runtime.CompilerServices.Extension>]
         static member WithHollow: fig: Marey.Figure -> Marey.Figure
 
         [<System.Runtime.CompilerServices.Extension>]
@@ -3904,6 +4211,9 @@ namespace Marey.CSharp
         static member
           WithYTimeDomain: fig: Marey.Figure * from: System.DateTime *
                            until: System.DateTime -> Marey.Figure
+
+        [<System.Runtime.CompilerServices.Extension>]
+        static member WithoutHead: fig: Marey.Figure -> Marey.Figure
 
     [<AbstractClass; Sealed; Class>]
     type Figures =

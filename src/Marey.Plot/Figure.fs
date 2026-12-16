@@ -269,7 +269,14 @@ type Panel =
       /// `Chart.shareColor` (or a facet) over the panels the figure has at that moment, once their
       /// colour channels have been checked for one dimension, and renumbered when figures are
       /// composed, as `XShare` is. A group of more than one panel draws one bar for all of them.
-      ColorShare: int }
+      ColorShare: int
+      /// **A canvas** (`Chart.canvas`): a panel of free objects rather than a plot of data. Its
+      /// axes are hidden and one unit is as long on y as on x, as on any equal-aspect panel, but
+      /// the plot fills its cell and the stated domain widens about its centre to match, so a
+      /// canvas is drawn edge to edge at any extent; the stated domain is the least it shows. A
+      /// figure of canvases alone has no padding and no gap under its empty title row. Layers
+      /// added to a canvas do not widen its domain, and a live view does not zoom or pan one.
+      Canvas: bool }
 
 /// **A panel drawn over another's plot** (matplotlib's `inset_axes`), at a rectangle in
 /// fractions of the host's plot, y up. The rectangle is the inset's own plot; its tick labels and
@@ -603,7 +610,9 @@ type PanelView =
       /// The panel holds one unit as long on y as on x.
       EqualAspect: bool
       /// Which of the panel at `Row`, `Col`'s insets this is, or `None` for the panel.
-      Inset: int option }
+      Inset: int option
+      /// The panel is a canvas (`Panel.Canvas`), which a live view does not zoom or pan.
+      Canvas: bool }
 
 /// Reading a drawn panel under a pointer: whether it contains the point, the data there, and the
 /// readout.
@@ -1045,7 +1054,8 @@ module Figure =
           LegendFrame = None
           ColorAxis = axisConfig
           Colorbar = colorbarConfig
-          ColorShare = 0 }
+          ColorShare = 0
+          Canvas = false }
 
     let create (panels: Panel[]) : Figure =
         { Title = ""
@@ -1648,6 +1658,10 @@ module Figure =
 
         if drawn.Length = 0 then
             None
+        // A canvas asks for no shape: its plot fills the cell, and `fitAspect` widens the
+        // stated domain about its centre to the plot's shape, so equal aspect still holds.
+        elif drawn.[0].Canvas then
+            None
         else
             match drawn.[0].Aspect with
             | None -> Coord.aspectOf drawn.[0].Coord
@@ -1908,6 +1922,17 @@ module Figure =
     /// panel of its group directly below it over the same columns, a shared y only on one with
     /// none directly to its left over the same rows.
     let private prepare (fig: Figure) : Figure =
+        // **A figure of canvases alone is drawn edge to edge**: no padding, and no gap under the
+        // head row, which is a track of height 0 in an untitled figure and would otherwise still
+        // take a `PanelGap` (B0 measured 14 px and 30 px under `modern`). Done to the theme the
+        // layout reads, so every grid below agrees; a canvas beside a plot keeps the figure's
+        // gutters, and no figure without a canvas moves.
+        let fig =
+            if fig.Panels.Length > 0 && fig.Panels |> Array.forall (fun p -> p.Canvas) then
+                { fig with Theme = { fig.Theme with FigurePadding = 0.0<px>; PanelGap = 0.0<px> } }
+            else
+                fig
+
         // The colour axis's kind first, so a shot's colour domains are unioned over the scales
         // the channels are drawn with.
         let fig = { fig with Panels = fig.Panels |> Array.map adoptColorKind } |> colourGroups
@@ -4527,6 +4552,7 @@ module Figure =
               YAxis = ay
               EqualAspect = (p.Aspect = Some Aspect.Equal)
               Inset = inset
+              Canvas = p.Canvas
               Y2 = second |> Option.map (fun sp -> snd (axisScalesErased sp))
               Y2Axis = second |> Option.map (fun sp -> snd (axisSpecs fig.Theme (f.XPrefix, f.Y2Prefix) (f.XSpan, f.Y2Span) sp)) }
 

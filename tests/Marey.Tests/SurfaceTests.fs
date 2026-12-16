@@ -385,6 +385,8 @@ module Coverage =
     let private curriedOnly =
         set [ "addLine"; "addScatter"; "addArea"; "addErrorbar"; "addStep"; "addRibbon"; "addSegment"; "addFit"; "addLoess"; "addLoessWith"; "addStem"
               "addHLine"; "addVLine"; "addHSpan"; "addVSpan"; "addLineThrough"
+              // A canvas's shapes are added like a series: `Chart.add (Chart.Circle(…))`.
+              "addCircle"; "addEllipse"; "addArc"; "addPolygon"; "addRect"; "addPath"; "addDot"; "addArrow"; "addVector"
               // An annotation is added like a series; its text placed by a modifier of the last layer.
               "annotate"; "withTextAt"
               // Axis modifiers: Marey.Chart's take the axis's own numbers, these a witness to check them by.

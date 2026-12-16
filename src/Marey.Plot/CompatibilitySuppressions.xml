@@ -8,4 +8,25 @@
     <Right>lib/netstandard2.1/Marey.Plot.dll</Right>
     <IsBaselineSuppression>true</IsBaselineSuppression>
   </Suppression>
+  <Suppression>
+    <DiagnosticId>CP0002</DiagnosticId>
+    <Target>M:Marey.GeomStyle.#ctor(Marey.Color,System.Double,System.Double[],System.Double,System.Double,Marey.MarkerShape,System.Double,Marey.LineCap,Marey.LineJoin,Marey.FontSpec,Microsoft.FSharp.Core.FSharpOption{Marey.Color},Microsoft.FSharp.Core.FSharpOption{System.Double},System.Boolean,Microsoft.FSharp.Core.FSharpOption{Marey.Hatch})</Target>
+    <Left>lib/netstandard2.1/Marey.Plot.dll</Left>
+    <Right>lib/netstandard2.1/Marey.Plot.dll</Right>
+    <IsBaselineSuppression>true</IsBaselineSuppression>
+  </Suppression>
+  <Suppression>
+    <DiagnosticId>CP0002</DiagnosticId>
+    <Target>M:Marey.Panel.#ctor(System.String,System.Int32,System.Int32,System.Int32,System.Int32,System.Int32,System.Int32,Microsoft.FSharp.Core.FSharpOption{Marey.AxisConfig},Microsoft.FSharp.Core.FSharpOption{Marey.Aspect},Marey.Inset[],Marey.Layer[],Marey.AxisConfig,Marey.AxisConfig,Marey.Coord,Marey.LegendPlacement,System.Int32,Microsoft.FSharp.Core.FSharpOption{System.Boolean},Marey.AxisConfig,Marey.ColorbarConfig,System.Int32)</Target>
+    <Left>lib/netstandard2.1/Marey.Plot.dll</Left>
+    <Right>lib/netstandard2.1/Marey.Plot.dll</Right>
+    <IsBaselineSuppression>true</IsBaselineSuppression>
+  </Suppression>
+  <Suppression>
+    <DiagnosticId>CP0002</DiagnosticId>
+    <Target>M:Marey.PanelView.#ctor(System.Int32,System.Int32,Marey.Rect,Marey.Coord,Marey.IScaleErased,Marey.IScaleErased,Marey.AxisSpec,Marey.AxisSpec,Microsoft.FSharp.Core.FSharpOption{Marey.IScaleErased},Microsoft.FSharp.Core.FSharpOption{Marey.AxisSpec},System.Boolean,Microsoft.FSharp.Core.FSharpOption{System.Int32})</Target>
+    <Left>lib/netstandard2.1/Marey.Plot.dll</Left>
+    <Right>lib/netstandard2.1/Marey.Plot.dll</Right>
+    <IsBaselineSuppression>true</IsBaselineSuppression>
+  </Suppression>
 </Suppressions>

@@ -871,6 +871,9 @@ module Live =
 
             match panels live state |> Array.tryFind (PanelView.contains start) with
             | None -> state
+            // A canvas is a diagram, not data to explore: it neither zooms nor pans under the
+            // pointer (`Panel.Canvas`); a story's camera moves it instead.
+            | Some v when v.Canvas -> state
             | Some v ->
                 // The drag as a rectangle, kept inside the panel it started on: a drag that runs
                 // off the plot zooms to the plot's edge rather than past it.
@@ -934,6 +937,7 @@ module Live =
         | Pan(at, by) ->
             match panels live state |> Array.tryFind (PanelView.contains at) with
             | None -> state
+            | Some v when v.Canvas -> state
             | Some v ->
                 match PanelView.toUnit at v, PanelView.toUnit (at + by) v with
                 | Some a, Some b ->

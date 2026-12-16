@@ -390,6 +390,23 @@ module ``zoom and pan`` =
         let s2 = Live.step l s1 (Pan(c, { X = -50.0<px>; Y = 0.0<px> }))
         near v0.X.Domain (first l s2).X.Domain
 
+    /// A canvas is a diagram: neither a drag nor a pan moves it (D290, as amended), so the
+    /// state comes back unchanged, the very value.
+    [<Fact>]
+    let ``a canvas neither zooms nor pans`` () =
+        let l =
+            still (
+                Chart.canvas U.metre U.metre (-2.0<m>, 2.0<m>) (-1.125<m>, 1.125<m>)
+                |> Chart.addCircle U.metre U.metre (0.0<m>, 0.0<m>) 1.0<m>
+            )
+
+        let s0 = Live.init l
+        let v0 = first l s0
+        Assert.True v0.Canvas
+        let c = { X = (v0.Plot.X0 + v0.Plot.X1) / 2.0; Y = (v0.Plot.Y0 + v0.Plot.Y1) / 2.0 }
+        Assert.Same(s0, Live.step l s0 (Pan(c, { X = 50.0<px>; Y = 10.0<px> })))
+        Assert.Same(s0, drag l s0 ((-1.0, 1.0), (-0.5, 0.5)))
+
     /// A double click puts back the state before the zoom, arrangement and all.
     [<Fact>]
     let ``a reset returns to the view's own domains`` () =

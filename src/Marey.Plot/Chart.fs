@@ -340,8 +340,13 @@ module Chart =
             mapPanel
                 i
                 (fun p ->
+                    // A canvas's domain is the one it was given: what is drawn on it does not
+                    // widen it, though its units are still checked against the canvas's.
+                    let added = mk p.Layers.Length
+                    let added = if p.Canvas then added |> Array.map (fun l -> { l with InDomain = (false, false) }) else added
+
                     { p with
-                        Layers = Array.append p.Layers (mk p.Layers.Length) })
+                        Layers = Array.append p.Layers added })
                 fig
 
     /// Draw `top`'s layers over the last panel of `fig`, styles and channels as they were built.
@@ -367,8 +372,9 @@ module Chart =
         match Array.tryLast top.Panels with
         | None -> fig
         | Some p ->
+            // The head stays: it is part of what an arrow is, not of its colour.
             fig
-            |> addLayers (fun i -> p.Layers |> Array.map (fun l -> { l with Style = Geom.styleOf fig.Theme i l.Geom }))
+            |> addLayers (fun i -> p.Layers |> Array.map (fun l -> { l with Style = { Geom.styleOf fig.Theme i l.Geom with Head = l.Style.Head } }))
 
     let internal addLine (ux: U<'ux>) (uy: U<'uy>) (x: float<'ux>[]) (y: float<'uy>[]) (fig: Figure) : Figure =
         fig
@@ -2739,6 +2745,203 @@ module Chart =
 
         mapLast (fun p -> { p with Aspect = Some(Aspect.Box heightOverWidth) }) fig
 
+    // ---- Canvases and shapes (M12b) -------------------------------------------------------
+
+    let private finiteNum (x: float) = not (System.Double.IsNaN x || System.Double.IsInfinity x)
+
+    /// **A canvas**: a panel for free objects (shapes, arrows, labels), in data coordinates
+    /// in a unit, drawn edge to edge. Its axes are hidden, one unit is as long on y as on x, and
+    /// the stated domain is the least it shows: at an extent of another shape the domain widens
+    /// about its centre to fill it. A figure of canvases alone has no padding.
+    ///
+    /// Two units of different dimensions (a phase portrait in rad against rad/s) are allowed:
+    /// one SI unit of each is then as long on the page.
+    ///
+    /// Layers added to a canvas (`addCircle`, `addArrow`, `addLine`, …) do not widen its domain.
+    /// A canvas holds one layer of its own, which draws nothing and carries the domain.
+    let internal canvas (ux: U<'ux>) (uy: U<'uy>) (x0: float<'ux>, x1: float<'ux>) (y0: float<'uy>, y1: float<'uy>) : Figure =
+        let ok (a: float) (b: float) = finiteNum a && finiteNum b && a < b
+
+        if not (ok (float x0) (float x1)) || not (ok (float y0) (float y1)) then
+            invalidArg "x0" (sprintf "Marey: a canvas needs two finite, increasing ranges; got (%g, %g) and (%g, %g)." (float x0) (float x1) (float y0) (float y1))
+
+        let s: Series<'ux, 'uy> =
+            { Name = ""
+              X = [| x0; x1 |]
+              Y = [| y0; y1 |]
+              XScale = Scale.linear ux (x0, x1)
+              YScale = Scale.linear uy (y0, y1) }
+
+        ofSeries (GeomShape(ShapePath [||])) s
+        |> withAxesLook AxisHidden
+        |> mapLast (fun p -> { p with Canvas = true; Aspect = Some Aspect.Equal })
+
+    /// A shape's series: its own points, which put it in the domain of a panel that is not a
+    /// canvas.
+    let private shapeSeries (ux: U<'ux>) (uy: U<'uy>) (x: float<'ux>[]) (y: float<'uy>[]) : Series<'ux, 'uy> =
+        { Name = ""
+          X = x
+          Y = y
+          XScale = Scale.linear ux (paddedOr 0.05 x)
+          YScale = Scale.linear uy (paddedOr 0.05 y) }
+
+    let private shapeFigure (s: Series<'ux, 'uy>) (g: Geom) (style: GeomStyle -> GeomStyle) : Figure =
+        ofSeries g s |> mapLastLayer (fun l -> { l with Style = style l.Style })
+
+    let private addShapeLayer (s: Series<'ux, 'uy>) (g: Geom) (style: GeomStyle -> GeomStyle) (fig: Figure) : Figure =
+        fig |> addLayers (fun i -> [| { layerOf "" fig.Theme i g (Erase.packSeries s) with Style = style (Geom.styleOf fig.Theme i g) } |])
+
+    /// y's length for x's: a circle's radius, stated in x's unit, in y's. One SI unit of each is
+    /// as long on an equal-aspect panel.
+    let private acrossTo (ux: U<'ux>) (uy: U<'uy>) (r: float<'ux>) : float<'uy> =
+        tag<'uy> (float r * ux.ToSI / uy.ToSI)
+
+    let private ellipseParts (ux: U<'ux>) (uy: U<'uy>) (cx: float<'ux>, cy: float<'uy>) (rx: float<'ux>) (ry: float<'uy>) =
+        if not (finiteNum (float rx) && finiteNum (float ry)) || float rx < 0.0 || float ry < 0.0 then
+            invalidArg "r" (sprintf "Marey: a radius is finite and not negative; got %g and %g." (float rx) (float ry))
+
+        shapeSeries ux uy [| cx - rx; cx + rx |] [| cy - ry; cy + ry |],
+        GeomShape(ShapeEllipse(float cx, float cy, float rx, float ry))
+
+    let private arcParts (ux: U<'ux>) (uy: U<'uy>) (cx: float<'ux>, cy: float<'uy>) (r: float<'ux>) (start: float<rad>) (sweep: float<rad>) =
+        let ry = acrossTo ux uy r
+
+        if not (finiteNum (float r)) || float r < 0.0 || not (finiteNum (float start)) || not (finiteNum (float sweep)) then
+            invalidArg "r" "Marey: an arc needs a finite radius that is not negative, and a finite start and sweep."
+
+        shapeSeries ux uy [| cx - r; cx + r |] [| cy - ry; cy + ry |],
+        GeomShape(ShapeArc(float cx, float cy, float r, float ry, start, sweep))
+
+    let private polygonParts (ux: U<'ux>) (uy: U<'uy>) (x: float<'ux>[]) (y: float<'uy>[]) =
+        if x.Length <> y.Length || x.Length < 3 then
+            invalidArg "x" (sprintf "Marey: a polygon needs at least three vertices, as many x as y; got %d and %d." x.Length y.Length)
+
+        shapeSeries ux uy x y, GeomShape(ShapePolygon(Array.map float x, Array.map float y))
+
+    let private pathParts (ux: U<'ux>) (uy: U<'uy>) (segs: PathSeg[]) =
+        let pts =
+            segs
+            |> Array.collect (function
+                | MoveTo p
+                | LineTo p -> [| p |]
+                | CubicTo(a, b, c) -> [| a; b; c |]
+                | ClosePath -> [||])
+
+        if pts.Length = 0 then
+            invalidArg "segments" "Marey: a path needs at least one point."
+
+        shapeSeries ux uy (pts |> Array.map (fun p -> tag<'ux> (float p.X))) (pts |> Array.map (fun p -> tag<'uy> (float p.Y))),
+        GeomShape(ShapePath segs)
+
+    let private dotParts (ux: U<'ux>) (uy: U<'uy>) (x: float<'ux>, y: float<'uy>) (radius: float<px>) =
+        if not (finiteNum (float radius)) || float radius < 0.0 then
+            invalidArg "radius" (sprintf "Marey: a dot's radius is finite and not negative; got %g px." (float radius))
+
+        shapeSeries ux uy [| x |] [| y |], GeomShape(ShapeDot(float x, float y, radius))
+
+    let private arrowParts (ux: U<'ux>) (uy: U<'uy>) (x0: float<'ux>, y0: float<'uy>) (x1: float<'ux>, y1: float<'uy>) =
+        let s: Series<'ux, 'uy> =
+            { Name = ""
+              X = [| x0 |]
+              Y = [| y0 |]
+              XScale = Scale.linear ux (paddedOr 0.05 [| x0; x1 |])
+              YScale = Scale.linear uy (paddedOr 0.05 [| y0; y1 |]) }
+
+        s, Geom.segment s [| x1 |] [| y1 |]
+
+    /// The head an arrow draws, for the width its style has.
+    let private headed (st: GeomStyle) = { st with Head = Some(Geom.headFor st.Width) }
+
+    /// A circle of radius `r` (in x's unit) about a point.
+    let internal circle (ux: U<'ux>) (uy: U<'uy>) (centre: float<'ux> * float<'uy>) (r: float<'ux>) : Figure =
+        let s, g = ellipseParts ux uy centre r (acrossTo ux uy r)
+        shapeFigure s g id
+
+    let internal addCircle (ux: U<'ux>) (uy: U<'uy>) (centre: float<'ux> * float<'uy>) (r: float<'ux>) (fig: Figure) : Figure =
+        let s, g = ellipseParts ux uy centre r (acrossTo ux uy r)
+        addShapeLayer s g id fig
+
+    /// An ellipse about a point, its radii along the axes.
+    let internal ellipse (ux: U<'ux>) (uy: U<'uy>) (centre: float<'ux> * float<'uy>) (rx: float<'ux>) (ry: float<'uy>) : Figure =
+        let s, g = ellipseParts ux uy centre rx ry
+        shapeFigure s g id
+
+    let internal addEllipse (ux: U<'ux>) (uy: U<'uy>) (centre: float<'ux> * float<'uy>) (rx: float<'ux>) (ry: float<'uy>) (fig: Figure) : Figure =
+        let s, g = ellipseParts ux uy centre rx ry
+        addShapeLayer s g id fig
+
+    /// Part of a circle of radius `r` about a point, from the angle `start` by `sweep`.
+    let internal arc (ux: U<'ux>) (uy: U<'uy>) (centre: float<'ux> * float<'uy>) (r: float<'ux>) (start: float<rad>) (sweep: float<rad>) : Figure =
+        let s, g = arcParts ux uy centre r start sweep
+        shapeFigure s g id
+
+    let internal addArc (ux: U<'ux>) (uy: U<'uy>) (centre: float<'ux> * float<'uy>) (r: float<'ux>) (start: float<rad>) (sweep: float<rad>) (fig: Figure) : Figure =
+        let s, g = arcParts ux uy centre r start sweep
+        addShapeLayer s g id fig
+
+    /// A closed polygon through its vertices.
+    let internal polygon (ux: U<'ux>) (uy: U<'uy>) (x: float<'ux>[]) (y: float<'uy>[]) : Figure =
+        let s, g = polygonParts ux uy x y
+        shapeFigure s g id
+
+    let internal addPolygon (ux: U<'ux>) (uy: U<'uy>) (x: float<'ux>[]) (y: float<'uy>[]) (fig: Figure) : Figure =
+        let s, g = polygonParts ux uy x y
+        addShapeLayer s g id fig
+
+    let private rectCorners (x0: float<'ux>, y0: float<'uy>) (x1: float<'ux>, y1: float<'uy>) =
+        [| x0; x1; x1; x0 |], [| y0; y0; y1; y1 |]
+
+    /// A rectangle between two opposite corners.
+    let internal rect (ux: U<'ux>) (uy: U<'uy>) (a: float<'ux> * float<'uy>) (b: float<'ux> * float<'uy>) : Figure =
+        let xs, ys = rectCorners a b
+        polygon ux uy xs ys
+
+    let internal addRect (ux: U<'ux>) (uy: U<'uy>) (a: float<'ux> * float<'uy>) (b: float<'ux> * float<'uy>) (fig: Figure) : Figure =
+        let xs, ys = rectCorners a b
+        addPolygon ux uy xs ys fig
+
+    /// Any outline, its points in the axes' own numbers.
+    let internal path (ux: U<'ux>) (uy: U<'uy>) (segments: PathSeg[]) : Figure =
+        let s, g = pathParts ux uy segments
+        shapeFigure s g id
+
+    let internal addPath (ux: U<'ux>) (uy: U<'uy>) (segments: PathSeg[]) (fig: Figure) : Figure =
+        let s, g = pathParts ux uy segments
+        addShapeLayer s g id fig
+
+    /// A dot of a radius on the page, at a point.
+    let internal dot (ux: U<'ux>) (uy: U<'uy>) (at: float<'ux> * float<'uy>) (radius: float<px>) : Figure =
+        let s, g = dotParts ux uy at radius
+        shapeFigure s g id
+
+    let internal addDot (ux: U<'ux>) (uy: U<'uy>) (at: float<'ux> * float<'uy>) (radius: float<px>) (fig: Figure) : Figure =
+        let s, g = dotParts ux uy at radius
+        addShapeLayer s g id fig
+
+    /// An arrow from one point to another, its head at the second.
+    let internal arrow (ux: U<'ux>) (uy: U<'uy>) (from: float<'ux> * float<'uy>) (``to``: float<'ux> * float<'uy>) : Figure =
+        let s, g = arrowParts ux uy from ``to``
+        shapeFigure s g headed
+
+    let internal addArrow (ux: U<'ux>) (uy: U<'uy>) (from: float<'ux> * float<'uy>) (``to``: float<'ux> * float<'uy>) (fig: Figure) : Figure =
+        let s, g = arrowParts ux uy from ``to``
+        addShapeLayer s g headed fig
+
+    /// **A vector**: an arrow from a point by a displacement, in the axes' units, as a force or a
+    /// velocity is drawn where it acts.
+    let internal vector (ux: U<'ux>) (uy: U<'uy>) (at: float<'ux> * float<'uy>) (by: float<'ux> * float<'uy>) : Figure =
+        let (x, y), (dx, dy) = at, by
+        arrow ux uy at (x + dx, y + dy)
+
+    let internal addVector (ux: U<'ux>) (uy: U<'uy>) (at: float<'ux> * float<'uy>) (by: float<'ux> * float<'uy>) (fig: Figure) : Figure =
+        let (x, y), (dx, dy) = at, by
+        addArrow ux uy at (x + dx, y + dy) fig
+
+    /// The last layer's arrowhead: `Some head` puts one on a segment, a line's last point or an
+    /// annotation's arrow; `None` takes it off. See `Geom.headFor` for the one `arrow` draws.
+    let withHead (head: ArrowHead option) (fig: Figure) : Figure =
+        mapLastLayer (fun l -> { l with Style = { l.Style with Head = head } }) fig
+
     // ---- Insets ------------------------------------------------------------------------
 
     /// **A one-panel figure drawn over the last panel's plot**, its own plot at
@@ -3349,6 +3552,48 @@ type Chart =
             [<Optional; DefaultParameterValue(null: IUnit)>] yUnit: IUnit
         ) : Figure =
         Chart.segment (U.erase xUnit) (U.erase yUnit) (Array.ofSeq x0) (Array.ofSeq y0) (Array.ofSeq x1) (Array.ofSeq y1)
+
+    /// **A canvas** from `x0` to `x1` and `y0` to `y1`, in the units given or none: a panel of
+    /// free objects, drawn edge to edge. Shapes are added to it with `Chart.add`. See
+    /// `Marey.UnitsOfMeasure.Chart.canvas`.
+    static member Canvas(x0: float, x1: float, y0: float, y1: float, [<Optional; DefaultParameterValue(null: IUnit)>] xUnit: IUnit, [<Optional; DefaultParameterValue(null: IUnit)>] yUnit: IUnit) : Figure =
+        Chart.canvas (U.erase xUnit) (U.erase yUnit) (x0, x1) (y0, y1)
+
+    /// A circle of radius `r`, in x's unit, about (`cx`, `cy`).
+    static member Circle(cx: float, cy: float, r: float, [<Optional; DefaultParameterValue(null: IUnit)>] xUnit: IUnit, [<Optional; DefaultParameterValue(null: IUnit)>] yUnit: IUnit) : Figure =
+        Chart.circle (U.erase xUnit) (U.erase yUnit) (cx, cy) r
+
+    /// An ellipse about (`cx`, `cy`), its radii along the axes.
+    static member Ellipse(cx: float, cy: float, rx: float, ry: float, [<Optional; DefaultParameterValue(null: IUnit)>] xUnit: IUnit, [<Optional; DefaultParameterValue(null: IUnit)>] yUnit: IUnit) : Figure =
+        Chart.ellipse (U.erase xUnit) (U.erase yUnit) (cx, cy) rx ry
+
+    /// Part of a circle of radius `r` about (`cx`, `cy`), from the angle `start` by `sweep`, in radians.
+    static member Arc(cx: float, cy: float, r: float, start: float, sweep: float, [<Optional; DefaultParameterValue(null: IUnit)>] xUnit: IUnit, [<Optional; DefaultParameterValue(null: IUnit)>] yUnit: IUnit) : Figure =
+        Chart.arc (U.erase xUnit) (U.erase yUnit) (cx, cy) r (start * 1.0<rad>) (sweep * 1.0<rad>)
+
+    /// A closed polygon through its vertices.
+    static member Polygon(x: seq<float>, y: seq<float>, [<Optional; DefaultParameterValue(null: IUnit)>] xUnit: IUnit, [<Optional; DefaultParameterValue(null: IUnit)>] yUnit: IUnit) : Figure =
+        Chart.polygon (U.erase xUnit) (U.erase yUnit) (Array.ofSeq x) (Array.ofSeq y)
+
+    /// A rectangle between (`x0`, `y0`) and (`x1`, `y1`).
+    static member Rect(x0: float, y0: float, x1: float, y1: float, [<Optional; DefaultParameterValue(null: IUnit)>] xUnit: IUnit, [<Optional; DefaultParameterValue(null: IUnit)>] yUnit: IUnit) : Figure =
+        Chart.rect (U.erase xUnit) (U.erase yUnit) (x0, y0) (x1, y1)
+
+    /// Any outline, its points in the axes' own numbers.
+    static member Path(segments: seq<PathSeg>, [<Optional; DefaultParameterValue(null: IUnit)>] xUnit: IUnit, [<Optional; DefaultParameterValue(null: IUnit)>] yUnit: IUnit) : Figure =
+        Chart.path (U.erase xUnit) (U.erase yUnit) (Array.ofSeq segments)
+
+    /// A dot at (`x`, `y`), `radius` px across from its centre.
+    static member Dot(x: float, y: float, radius: float, [<Optional; DefaultParameterValue(null: IUnit)>] xUnit: IUnit, [<Optional; DefaultParameterValue(null: IUnit)>] yUnit: IUnit) : Figure =
+        Chart.dot (U.erase xUnit) (U.erase yUnit) (x, y) (radius * 1.0<px>)
+
+    /// An arrow from (`x0`, `y0`) to (`x1`, `y1`), its head at the second.
+    static member Arrow(x0: float, y0: float, x1: float, y1: float, [<Optional; DefaultParameterValue(null: IUnit)>] xUnit: IUnit, [<Optional; DefaultParameterValue(null: IUnit)>] yUnit: IUnit) : Figure =
+        Chart.arrow (U.erase xUnit) (U.erase yUnit) (x0, y0) (x1, y1)
+
+    /// An arrow from (`x`, `y`) by (`dx`, `dy`): a force or a velocity where it acts.
+    static member Vector(x: float, y: float, dx: float, dy: float, [<Optional; DefaultParameterValue(null: IUnit)>] xUnit: IUnit, [<Optional; DefaultParameterValue(null: IUnit)>] yUnit: IUnit) : Figure =
+        Chart.vector (U.erase xUnit) (U.erase yUnit) (x, y) (dx, dy)
 
     static member Text
         (
