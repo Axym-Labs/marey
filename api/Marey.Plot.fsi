@@ -734,6 +734,8 @@ namespace Marey
           SecondaryY: bool
 
           Rasterize: float option
+
+          JoinsNext: bool
         }
 
     [<Sealed>]

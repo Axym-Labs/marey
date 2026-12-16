@@ -154,6 +154,10 @@ The band is the uncertainty of the fitted curve, from its coefficients, so it st
 values are exact (`Uncertain.exactly`). Its legend entry is renamed by the text it shows,
 `Chart.renameLegendEntry "standard uncertainty of the fit" "1σ band"`, or taken out with
 `Chart.hideLegendEntry`, which leaves the band drawn. Both work on any entry, error bars' too.
+`Chart.withUncertaintyName` words the statement of the series just added, its bars or its band,
+and leaves the others': `Chart.uncertain l t |> Chart.withUncertaintyName "Standardunsicherheit"`.
+A series given a colour with `Chart.withColor` takes it on its bars or its band as well as on its
+points or its curve.
 
 ## Peaks on a spectrum, and a calibration through them
 
