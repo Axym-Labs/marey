@@ -7,7 +7,7 @@
 // angle mark. The forces are vectors in newtons, drawn on the canvas at a stated scale (so many
 // metres of page per newton), each with its label kept beside it by `Chart.nextTo`: the label is
 // placed against the vector at layout, so it stays beside it in every frame, wherever the vector
-// has moved to.
+// has moved to. A canvas draws no legend: its names are for placing and for the storyboard.
 //
 // The storyboard puts the whole figure on stage hidden (`stage`) and brings the parts on one by
 // one (`reveal`, `growFrom`). Then the block slides: `moveBy` moves the block and its forces down
@@ -98,8 +98,6 @@ let diagram =
     |> Chart.withName "friction label"
     |> Chart.withColor Color.black
     |> Chart.withTitle "A block on a 30° slope, μ = 0.3"
-    // The names are for the storyboard and for placement, not for a key: the parts are labelled.
-    |> Chart.withLegend LegendNone
 
 // The position along the slope over the slide, and a dot for now.
 let times = Array.init 61 (fun i -> slideTime * float i / 60.0)

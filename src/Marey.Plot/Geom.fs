@@ -1623,7 +1623,7 @@ module Geom =
                     let strip = polyline [| (ax, ay); (bx, by); (bx + nx * d, by + ny * d); (ax + nx * d, ay + ny * d) |]
                     let strip = Array.append strip [| ClosePath |]
 
-                    // The hatch is M10's, under a clip of the strip, in device px (y down), anchored
+                    // The hatch is the one fills use, under a clip of the strip, in device px (y down), anchored
                     // at the plot's corner as a hatched bar's is.
                     let hatch = defaultArg st.Hatch (Hatch.ofPattern HatchPattern.Diagonal)
                     let colour = defaultArg hatch.Color st.Color

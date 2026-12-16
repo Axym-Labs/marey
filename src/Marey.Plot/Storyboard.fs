@@ -206,7 +206,7 @@ type Handle =
 [<NoComparison; NoEquality>]
 type Story<'a> = internal Story of (Stage -> 'a * Anim<Stage -> Stage> * OutlineStep list)
 
-/// **One step of a storyboard, as a timeline shows it** (`Storyboard.outline`, D303): the verb, the
+/// **One step of a storyboard, as a timeline shows it** (`Storyboard.outline`): the verb, the
 /// keys it acts on, when it starts and how long it runs, in seconds from the story's start.
 and [<NoComparison>] OutlineStep =
     { Verb: string
@@ -810,7 +810,7 @@ module Storyboard =
     /// `drawOnWith 0.0`: every bar and line of a layer drawn on together.
     let drawOn (h: Handle) : Step<unit> = drawOnWith 0.0 h
 
-    // ---- The storyboard over parts (M12b, D294) --------------------------------------------
+    // ---- The storyboard over parts ---------------------------------------------------------
 
     /// The one edit that hides a layer cast by `stage` or hidden by `hide`. One closure, so that
     /// `reveal` can tell it from every other edit by reference and drop it alone.
@@ -1244,9 +1244,9 @@ module Storyboard =
 
         layer, fades
 
-    /// **A shape layer morphed into another shape layer** (D296): both outlines, in the data's
+    /// **A shape layer morphed into another shape layer**: both outlines, in the data's
     /// coordinates, through `Morph.paths` with aligned starts, so a square into a circle does not
-    /// twist; the style through `Interpolate` (D297: colours in Oklab, widths and opacities
+    /// twist; the style through `Interpolate` (colours in Oklab, widths and opacities
     /// linearly, a dash and the rest switching at ½). At u = 1 the layer is the target's, exactly.
     /// Two dots move and resize together. `None` for anything else (a dot and an outline, a
     /// point layer), which morphs by its data as before.
@@ -1492,7 +1492,7 @@ module Storyboard =
         let _, act, _ = unwrap story Stage.empty
         Anim.map (fun (f: Stage -> Stage) -> f Stage.empty) act
 
-    /// **The storyboard as a timeline** (D303, for Tambour's window): every step in the order it
+    /// **The storyboard as a timeline**, for a timeline view: every step in the order it
     /// starts, with its verb, the keys it acts on, its start and its duration, read by running the
     /// story's builder once against an empty stage, as `duration` is, and drawing nothing. Waits
     /// are the gaps between steps; branches of `parallel'` start together. `duration` is where

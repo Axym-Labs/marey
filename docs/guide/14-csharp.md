@@ -117,6 +117,29 @@ var gaps = Category.BarsBy(material, temperature, gap, yUnit: Units.Electronvolt
 gaps.Save(SvgRenderer.Render, "gaps.svg", 720, 400);
 ```
 
+§17's diagrams: a canvas in metres, a ground, a block, a force pushing it with its label kept
+above it, and a brace under the block:
+
+```csharp
+var m = Units.Metre;
+var sketch = Chart.Canvas(-2.0, 2.0, -1.125, 1.125, xUnit: m, yUnit: m)
+    .Add(Chart.Ground(-1.8, -0.6, 1.8, -0.6, xUnit: m, yUnit: m))
+    .Add(Chart.Rect(-0.4, -0.6, 0.4, 0.2, xUnit: m, yUnit: m))
+    .WithName("block")
+    .Add(Chart.Vector(0.4, -0.2, 0.9, 0.0, xUnit: m, yUnit: m))
+    .WithName("push")
+    .Add(Chart.Text(new[] { 0.0 }, new[] { 0.0 }, new[] { "F" }, xUnit: m, yUnit: m))
+    .NextTo("push", Side.Above, 4.0)
+    .AddBraceUnder("block", "0.8 m");
+
+sketch.Save(SvgRenderer.Render, "sketch.svg", 640, 360);
+```
+
+The shapes and marks are `Chart.Circle`, `Chart.Rect`, `Chart.Arrow`, `Chart.Brace`,
+`Chart.Dimension` and the rest, each put on with `Add`. `NextTo`, `AlignTo`, `Arrange` and
+`WithPlace(Place.NewAt(x, y))` place the last layer, `WithHead(…)` and `WithoutHead()` set its
+arrowhead, and `WithMarkSize` a mark's size across. The storyboard is F#'s.
+
 The colour axis takes the x axis's spellings, `WithColorLog()`, `WithColorTicksAt(…)`,
 `WithColorCentre(0.0, Units.Kelvin)`, `WithColorbarBelow()`, and `ShareColor()` gives a composed
 figure one colour scale.

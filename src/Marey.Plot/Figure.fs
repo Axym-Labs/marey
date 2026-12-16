@@ -20,7 +20,7 @@ type Edge =
     | Top
     | Bottom
 
-/// **Where a layer goes, relative to another** (M12b, D293): resolved when the figure is laid
+/// **Where a layer goes, relative to another**: resolved when the figure is laid
 /// out, against what each layer measures on the page, text included, so a label set beside an
 /// arrow's tip stays beside it at any extent and in every frame of a film. The other layer is
 /// named by its name (`Chart.withName`) on the same panel. A placed layer is moved whole, by
@@ -839,23 +839,7 @@ module PanelView =
 
             Some(Array.append [| line v.XAxis v.X (inTurn 0 v.X x) (span fst); line v.YAxis v.Y (inTurn 1 v.Y y) (span snd) |] second)
 
-/// **The compiler.** A `Figure` in, a `Node` out, nothing in between that a backend can see.
-///
-/// This is the layer where axes, legends, titles, colorbars, facets, error bars and box plots
-/// are all *compiled into* `Path`/`Text`/`Markers`. Everything below
-/// emits one of the nine existing cases. No `Node` case was added, and none was needed.
-///
-/// ### The three loops, and why there are three
-///
-/// 1. **Measure–arrange** inside `Layout.arrangeIn`: content tracks need the text metrics.
-/// 2. **Arrange twice per panel**: the tick *plan* — how many labels survive and whether they
-///    tilt — depends on how wide the plot area is, and how wide the plot area is depends on how
-///    much room the tick labels need. One iteration settles it: arrange with an estimated plot
-///    size, re-plan against the real one, arrange again. A third pass changes nothing measurable
-///    because the plan only ever coarsens the labels, and a coarser plan needs no more room.
-/// 3. **Outer then inner grid**: the figure is a grid of panels; each panel is a grid of
-///    gutters. Same solver, twice, which is the entire argument for having a solver.
-/// **Placement** (M12b, D293): the box each layer measures on the page, and the translation
+/// **Placement**: the box each layer measures on the page, and the translation
 /// that puts a placed layer where its `Place` says, resolved in dependency order in one pass.
 module internal Placement =
 
@@ -1064,6 +1048,22 @@ module internal Placement =
 
         offsets
 
+/// **The compiler.** A `Figure` in, a `Node` out, nothing in between that a backend can see.
+///
+/// This is the layer where axes, legends, titles, colorbars, facets, error bars and box plots
+/// are all *compiled into* `Path`/`Text`/`Markers`. Everything below
+/// emits one of the nine existing cases. No `Node` case was added, and none was needed.
+///
+/// ### The three loops, and why there are three
+///
+/// 1. **Measure–arrange** inside `Layout.arrangeIn`: content tracks need the text metrics.
+/// 2. **Arrange twice per panel**: the tick *plan* — how many labels survive and whether they
+///    tilt — depends on how wide the plot area is, and how wide the plot area is depends on how
+///    much room the tick labels need. One iteration settles it: arrange with an estimated plot
+///    size, re-plan against the real one, arrange again. A third pass changes nothing measurable
+///    because the plan only ever coarsens the labels, and a coarser plan needs no more room.
+/// 3. **Outer then inner grid**: the figure is a grid of panels; each panel is a grid of
+///    gutters. Same solver, twice, which is the entire argument for having a solver.
 [<RequireQualifiedAccess>]
 module Figure =
 
