@@ -112,6 +112,11 @@ of them.
 
 ### Fixed
 
+- **An axis title in the `Latex` unit style compiles.** Its unit is math-mode markup
+  (`\mathrm{m}\,\mathrm{s}^{-2}`) and a title is text, so `pdflatex` stopped at "\mathrm allowed
+  only in math mode" on every TikZ figure in that style. `AxisSpec.TitleTex` and `UnitTextTex` now
+  set the unit between `$…$`: `a [$\mathrm{m}\,\mathrm{s}^{-2}$]`. `Siunitx`, the style
+  `Theme.tikz` uses, was not affected. New baseline: `figure-latex-units.tex`.
 - **`Chart.withColor` colours an uncertain series' error bars with its points.** It coloured the
   last layer added, which was the points, so the bars kept the palette's colour. It now colours
   every layer of the series: the bars of `Chart.uncertain` and of a `plot` block with
