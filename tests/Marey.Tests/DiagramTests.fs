@@ -731,3 +731,189 @@ module Placement =
         match Scene.tryFindKey (layer 2) scene with
         | Some(Transform _) -> failwith "an unplaced layer was translated"
         | _ -> ()
+
+// ======================================================================================
+// The storyboard over parts (phase B4): stage, reveal, hide, growFrom, indicate, moveBy
+// ======================================================================================
+
+module Parts =
+
+    open Marey.Storyboard
+
+    let private surface = Chart.size 640.0 360.0
+
+    /// Q6's diagram as one figure of six named layers: a plane, two forces, a brace under one,
+    /// a dimension and a dot.
+    let private q6 =
+        Chart.canvas U.metre U.metre (-2.0<m>, 2.0<m>) (-1.125<m>, 1.125<m>)
+        |> Chart.addGround U.metre U.metre (-1.8<m>, -0.8<m>) (1.8<m>, -0.8<m>) |> Chart.withName "plane"
+        |> Chart.addVector U.metre U.metre (0.0<m>, -0.2<m>) (0.0<m>, -0.55<m>) |> Chart.withName "weight"
+        |> Chart.addVector U.metre U.metre (0.0<m>, -0.2<m>) (0.9<m>, 0.0<m>) |> Chart.withName "push"
+        |> Chart.addBraceUnder "push" "F"
+        |> Chart.withName "brace"
+        |> Chart.addDimension U.metre U.metre (-1.0<m>, 0.6<m>) (1.0<m>, 0.6<m>) |> Chart.withName "span"
+        |> Chart.addDot U.metre U.metre (0.0<m>, -0.2<m>) 4.0<px> |> Chart.withName "body"
+
+    let private names = [ "plane"; "weight"; "push"; "brace"; "span"; "body" ]
+
+    let private castThenReveal =
+        scene {
+            let! fig = stage q6
+
+            do! names |> List.fold (fun acc n -> scene { do! acc
+                                                         do! reveal (fig.Layer n) |> over 0.25<s> }) (scene { return () })
+        }
+
+    /// Opacity directly over a keyed subtree: the edit a hidden layer carries.
+    let private opacityAt (key: Key) (scene: Node) =
+        match Scene.tryFindKey key scene with
+        | Some(Opacity(a, _)) -> Some a
+        | Some _ -> None
+        | None -> failwithf "no layer %A in the frame" key
+
+    /// **Gate B5 (cast, then reveal).** Q6 as one figure of six layers, revealed in turn: every
+    /// frame's scene holds every layer's key, those not yet shown at opacity 0, and the frame at
+    /// the end is byte-identical to the figure drawn alone. *Break:* stage each layer by `draw`
+    /// (the stage then holds only the last).
+    [<Fact>]
+    let ``cast, then reveal: every key on every frame, the last frame the figure (gate B5)`` () =
+        let film = Film.ofStory 32 surface castThenReveal
+        Assert.Equal(1.5<s>, film.Duration)
+
+        for i in 0..30 do
+            let t = film.Duration * float i / 30.0
+            let frame = film.Frames.At t
+
+            names
+            |> List.iteri (fun j _ ->
+                let key = layer (j + 1)
+                let shown = t >= 0.25<s> * float (j + 1)
+                let begun = t > 0.25<s> * float j
+
+                match opacityAt key frame with
+                | Some 0.0 -> Assert.False(begun, sprintf "layer %d hidden at %g s" (j + 1) (float t))
+                | Some a -> Assert.True(begun && not shown && a > 0.0 && a < 1.0, sprintf "layer %d at %g s: %g" (j + 1) (float t) a)
+                | None -> Assert.True(shown || (begun && false), sprintf "layer %d shown at %g s" (j + 1) (float t)))
+
+        let last = SvgBackend.render surface (film.Frames.At film.Duration)
+        Assert.Equal(Chart.render SvgBackend.render surface q6, last)
+
+    /// `hide` takes a part away again at once, or over a duration, until it is revealed.
+    [<Fact>]
+    let ``hide and reveal again`` () =
+        let story =
+            scene {
+                let! fig = draw q6
+                do! hide (fig.Layer "push")
+                do! wait 0.5<s>
+                do! reveal (fig.Layer "push") |> over 0.5<s>
+            }
+
+        let film = Film.ofStory 8 surface story
+        Assert.Equal(Some 0.0, opacityAt (layer 3) (film.Frames.At 0.25<s>))
+        Assert.Equal(Some 0.5, opacityAt (layer 3) (film.Frames.At 0.75<s>))
+        Assert.Equal(None, opacityAt (layer 2) (film.Frames.At 0.25<s>))
+        Assert.Equal(Chart.render SvgBackend.render surface q6, SvgBackend.render surface (film.Frames.At film.Duration))
+
+    /// A layer handle names one layer by name, and refuses a name no layer has, listing those
+    /// there are.
+    [<Fact>]
+    let ``a layer handle is found by name`` () =
+        let story =
+            scene {
+                let! fig = stage q6
+                do! reveal (fig.Layer "weight")
+            }
+
+        let frame = (Film.ofStory 4 surface story).Frames.At 0.0<s>
+        Assert.Equal(None, opacityAt (layer 2) frame)
+        Assert.Equal(Some 0.0, opacityAt (layer 3) frame)
+
+        let bad = scene { let! fig = stage q6 in do! reveal (fig.Layer "normal") }
+        let ex = Assert.Throws<ArgumentException>(fun () -> Storyboard.duration bad |> ignore)
+        Assert.Contains("weight", ex.Message)
+
+    /// An arrow grows from its tail: halfway, it is scaled by a half about its first point, and
+    /// a finished growth leaves nothing behind.
+    [<Fact>]
+    let ``growFrom scales from the first point, and ends on the figure`` () =
+        let story =
+            scene {
+                let! fig = stage q6
+                do! growFrom (fig.Layer "push") |> over 1.0<s>
+            }
+
+        let film = Film.ofStory 8 surface story
+
+        match Scene.tryFindKey (layer 3) (film.Frames.At 0.5<s>) with
+        | Some(Transform(t, _)) ->
+            Assert.Equal(0.5, float t.M11, 12)
+            Assert.Equal(0.5, float t.M22, 12)
+        | other -> failwithf "not grown: %A" other
+
+        Assert.Equal(None, opacityAt (layer 3) (film.Frames.At 1.0<s>))
+        Assert.Equal(Some 0.0, opacityAt (layer 2) (film.Frames.At 1.0<s>))
+
+    /// Indicate scales a part up a fifth and back about its centre, and ends where it began.
+    [<Fact>]
+    let ``indicate pulses and returns`` () =
+        let story =
+            scene {
+                let! fig = draw q6
+                do! indicate (fig.Layer "body") |> over 1.0<s>
+            }
+
+        let film = Film.ofStory 8 surface story
+
+        match Scene.tryFindKey (layer 6) (film.Frames.At 0.5<s>) with
+        | Some(Transform(t, _)) -> Assert.Equal(1.2, float t.M11, 12)
+        | other -> failwithf "not indicated: %A" other
+
+        Assert.Equal(Chart.render SvgBackend.render surface q6, SvgBackend.render surface (film.Frames.At film.Duration))
+
+    /// **D293's amendment, decided:** `moveBy` moves the figure on stage, so placement is
+    /// resolved afresh on every frame, and a label `nextTo` the moved arrow goes with it.
+    [<Fact>]
+    let ``a label next to a moved part moves with it`` () =
+        let fig =
+            Chart.canvas U.metre U.metre (-2.0<m>, 2.0<m>) (-1.125<m>, 1.125<m>)
+            |> Chart.addArrow U.metre U.metre (-1.0<m>, -0.5<m>) (0.0<m>, 0.0<m>)
+            |> Chart.withName "F"
+            |> Marey.Chart.add (Chart.textIn U.metre U.metre [ 0.0<m> ] [ 0.0<m> ] [ "F" ])
+            |> Chart.nextTo "F" Side.Right 8.0<px>
+
+        let story =
+            scene {
+                let! h = draw fig
+                do! moveBy (1.0, 0.5) (h.Layer "F") |> over 1.0<s>
+            }
+
+        let shot, frames = Storyboard.shoot 8 TextMeasure.approx surface story
+        let v = (Chart.panelsIn TextMeasure.approx shot fig).[0]
+
+        let textX (scene: Node) =
+            let rec find (dx: float<nd>) (n: Node) =
+                match n with
+                | Text r ->
+                    // The box's left edge, as the layout measured it: the anchor plus the box's
+                    // own offset from it.
+                    let b = TextMeasure.bounds TextMeasure.approx r.Font r.Anchor r.Baseline r.Rotation r.Text
+                    Some(r.At.X + dx + float b.X0 / float (v.Plot.X1 - v.Plot.X0) * 1.0<nd>)
+                | Transform(t, c) -> find (dx + t.Dx) c
+                | Group ns -> ns |> Array.tryPick (find dx)
+                | Keyed(_, c) | Annotated(_, c) | Opacity(_, c) | Clip(_, c) -> find dx c
+                | _ -> None
+
+            (Scene.tryFindKey (layer 2) scene |> Option.bind (find 0.0<nd>)).Value
+
+        let tipX (scene: Node) =
+            pathsUnder (layer 1) scene |> List.collect (fun (s, _, _) -> pointsOf s |> Array.map (fun p -> fst (toPx v p)) |> List.ofArray) |> List.max
+
+        for t in [ 0.0<s>; 0.5<s>; 1.0<s> ] do
+            let frame = frames.At t
+            let lx = fst (toPx v { X = textX frame; Y = 0.0<nd> })
+            Assert.InRange(lx - (tipX frame + 8.0), -0.1, 0.1)
+
+        // And the arrow is where it was moved to.
+        let ex = fst (toPx v { X = v.X.Project 1.0; Y = 0.0<nd> })
+        Assert.InRange(tipX (frames.At 1.0<s>) - ex, -0.5, 0.5)

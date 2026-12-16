@@ -125,6 +125,13 @@ of them.
   label stays beside an arrow's tip at any extent and in every frame of a film; a cycle is refused
   naming its layers. A placed layer is moved by one translation inside its key and does not widen
   its panel's domain. New: the field `Layer.Place: Place option`, and `Side`, `Edge`, `Place`.
+- **A storyboard over the parts of one figure** (M12b). `Storyboard.stage fig` puts a figure on stage
+  with every layer hidden, its layout the whole figure's, and `h.Layer "name"` names one layer of
+  it. `reveal` shows a part (at once, or faded in over a duration), `hide` hides it again,
+  `growFrom` grows it from the first point it draws (an arrow from its tail), and `indicate` scales
+  it up a fifth and back with a colour pulse. `moveBy (dx, dy)` moves a part in its axes' own
+  numbers and leaves it there; it moves the figure on stage, so a label placed `nextTo` the part
+  goes with it. Each leaves nothing behind once finished.
 
 ### Changed
 

@@ -2364,6 +2364,8 @@ namespace Marey
     type Handle =
         internal
 
+        member Layer: name: string -> Handle
+
         member Item: row: int -> Handle with get
 
         member Item: key: string -> Handle with get
@@ -2419,6 +2421,18 @@ namespace Marey
         val drawOnWith: lag: float -> h: Handle -> Step<unit>
 
         val drawOn: h: Handle -> Step<unit>
+
+        val stage: fig: Figure -> Step<Handle>
+
+        val reveal: h: Handle -> Step<unit>
+
+        val hide: h: Handle -> Step<unit>
+
+        val growFrom: h: Handle -> Step<unit>
+
+        val indicate: h: Handle -> Step<unit>
+
+        val moveBy: dx: float * dy: float -> h: Handle -> Step<unit>
 
         val morphTo: target: Figure -> h: Handle -> Step<unit>
 
