@@ -1226,6 +1226,52 @@ module Storyboard =
 
         layer, fades
 
+    /// **A shape layer morphed into another shape layer** (D296): both outlines, in the data's
+    /// coordinates, through `Morph.paths` with aligned starts, so a square into a circle does not
+    /// twist; the style through `Interpolate` (D297: colours in Oklab, widths and opacities
+    /// linearly, a dash and the rest switching at ½). At u = 1 the layer is the target's, exactly.
+    /// Two dots move and resize together. `None` for anything else (a dot and an outline, a
+    /// point layer), which morphs by its data as before.
+    let private shapeMorph (src: Layer) (dst: Layer) : (float -> Layer) option =
+        let lerp (x: float) (y: float) (u: float) = x + (y - x) * u
+
+        let styled u =
+            let st, sd = src.Style, dst.Style
+
+            { (if u < 0.5 then st else sd) with
+                Color = Interp.between st.Color sd.Color u
+                Width = Interp.between st.Width sd.Width u
+                Opacity = lerp st.Opacity sd.Opacity u
+                FillOpacity = lerp st.FillOpacity sd.FillOpacity u }
+
+        match src.Geom, dst.Geom with
+        | GeomShape(ShapeDot(x0, y0, r0)), GeomShape(ShapeDot(x1, y1, r1)) ->
+            // A dot's place is its geom's, its radius on the page: both move together.
+            Some(fun u ->
+                if u >= 1.0 then
+                    dst
+                else
+                    { src with
+                        Geom = GeomShape(ShapeDot(Interp.between x0 x1 u, Interp.between y0 y1 u, Interp.between r0 r1 u))
+                        Data = Erase.tweenSeries src.Data dst.Data u
+                        Style = styled u })
+        | GeomShape a, GeomShape b ->
+            match Geom.outlineOf a, Geom.outlineOf b with
+            | Some pa, Some pb ->
+                let prepared = Morph.anim Morph.defaults 1.0<s> pa pb
+
+                Some(fun u ->
+                    if u >= 1.0 then
+                        dst
+                    else
+                        { src with
+                            Geom = GeomShape(ShapePath(prepared.AtFraction u))
+                            Data = Erase.tweenSeries src.Data dst.Data u
+                            RowKeys = [||]
+                            Style = styled u })
+            | _ -> None
+        | _ -> None
+
     /// **Morph what is on stage into another figure**, by interpolating the data underneath it.
     ///
     /// The handle's key chooses the scope: a figure handle morphs every layer, a panel handle
@@ -1251,6 +1297,14 @@ module Storyboard =
                 told "morphTo" h.Key d (fun s0 ->
                     let from = onStage "morphTo" s0
 
+                    // Shape pairs are prepared once here, not on every frame: flattening and
+                    // resampling both outlines is the costly half of a morph.
+                    let shapes =
+                        layersIn h.Key from
+                        |> Array.choose (fun (lk, src) ->
+                            counterpart target lk |> Option.bind (shapeMorph src) |> Option.map (fun f -> lk, f))
+                        |> dict
+
                     (),
                     Anim.ofFraction d (fun u ->
                         fun s ->
@@ -1264,6 +1318,9 @@ module Storyboard =
                                 onStage "morphTo" s
                                 |> overLayers h.Key (fun lk l ->
                                     match counterpart from lk, counterpart target lk with
+                                    | Some _, Some _ when shapes.ContainsKey lk ->
+                                        let m = shapes.[lk] u
+                                        { m with Name = l.Name; ShowInLegend = l.ShowInLegend; Place = l.Place }
                                     | Some src, Some dst ->
                                         match pairByKey src dst with
                                         | Some pairing ->

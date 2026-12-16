@@ -1003,3 +1003,87 @@ module Outline =
         Assert.Equal<string[]>([| "stage"; "reveal"; "growFrom"; "moveBy" |], steps |> Array.map (fun s -> s.Verb))
         Assert.Equal<Key[]>([| Keys.figure; layer 1; layer 2; layer 2 |], steps |> Array.map (fun s -> s.Keys.[0]))
         Assert.Equal<float<s>[]>([| 0.0<s>; 0.0<s>; 0.5<s>; 0.8<s> |], steps |> Array.map (fun s -> s.Start))
+
+// ======================================================================================
+// Morphing shapes (phase B4, D296, D297)
+// ======================================================================================
+
+module ShapeMorph =
+
+    open Marey.Storyboard
+    open Microsoft.FSharp.Data.UnitSystems.SI.UnitSymbols
+
+    let private square =
+        Chart.canvas U.metre U.metre (-2.0<m>, 2.0<m>) (-2.0<m>, 2.0<m>)
+        |> Chart.addRect U.metre U.metre (-1.0<m>, -1.0<m>) (1.0<m>, 1.0<m>)
+        |> Chart.withColor (Color.rgb 0.8 0.15 0.15)
+
+    let private circle =
+        Chart.canvas U.metre U.metre (-2.0<m>, 2.0<m>) (-2.0<m>, 2.0<m>)
+        |> Chart.addCircle U.metre U.metre (0.0<m>, 0.0<m>) 1.0<m>
+        |> Chart.withColor (Color.rgb 0.15 0.15 0.8)
+
+    let private story =
+        scene {
+            let! h = draw square |> over 0.0<s>
+            do! h |> morphTo circle |> over 1.0<s>
+        }
+
+    let private layerAt (t: float<s>) = ((Storyboard.stages story).At t).Figure.Value.Panels.[0].Layers.[1]
+
+    let private firstPoint (l: Layer) =
+        match l.Geom with
+        | GeomShape(ShapePath segs) ->
+            segs |> Array.pick (function MoveTo p -> Some p | _ -> None)
+        | g -> failwithf "expected a path, got %A" g
+
+    /// **A square into a circle, without the twist** (D296). The square starts at a corner and
+    /// the circle at three o'clock; aligned, the circle's ring starts at its point nearest the
+    /// corner's direction, so halfway the start sits on the diagonal. *Break:* `AlignStarts =
+    /// false` pairs the corner (−1, −1) with three o'clock and the square's way round with the
+    /// circle's opposite one: halfway the start is at (0, −0.5), 90°, and the outline has
+    /// shrunk to half the circle (the next test fails too).
+    [<Fact>]
+    let ``a square morphs into a circle along the diagonal`` () =
+        let p = firstPoint (layerAt 0.5<s>)
+        let angle = atan2 (float p.Y) (float p.X) * 180.0 / System.Math.PI |> abs
+        Assert.True(abs (angle % 90.0 - 45.0) < 0.5, sprintf "the start is at %g°" angle)
+
+    /// Halfway the outline sits between the two: every sampled point's distance from the centre
+    /// lies between the circle's radius and the square's half-diagonal.
+    [<Fact>]
+    let ``halfway the outline lies between the two`` () =
+        match (layerAt 0.5<s>).Geom with
+        | GeomShape(ShapePath segs) ->
+            let rs =
+                segs
+                |> Array.choose (function MoveTo p | LineTo p -> Some(sqrt (float p.X ** 2.0 + float p.Y ** 2.0)) | _ -> None)
+
+            Assert.True(rs.Length >= 64)
+            Assert.All(rs, fun r -> Assert.InRange(r, 0.999, sqrt 2.0 + 1e-9))
+        | g -> failwithf "expected a path, got %A" g
+
+    /// The style goes with the outline (D297): the colour is between the two halfway, and at
+    /// the end the layer is the target's own shape and colour.
+    [<Fact>]
+    let ``the colour goes with it and the end is the target`` () =
+        let mid = (layerAt 0.5<s>).Style.Color
+        let src, dst = square.Panels.[0].Layers.[1], circle.Panels.[0].Layers.[1]
+        Assert.Equal(Color.mix 0.5 src.Style.Color dst.Style.Color, mid)
+        let last = layerAt 1.0<s>
+        Assert.Equal(dst.Geom, last.Geom)
+        Assert.Equal(dst.Style.Color, last.Style.Color)
+
+    /// Two dots move and resize together; a dot has no outline in data, so it is not a path.
+    [<Fact>]
+    let ``a dot moves and grows into another`` () =
+        let dot (x: float<m>) (r: float<px>) = Chart.canvas U.metre U.metre (-2.0<m>, 2.0<m>) (-2.0<m>, 2.0<m>) |> Chart.addDot U.metre U.metre (x, 0.0<m>) r
+        let s = scene { let! h = draw (dot 0.0<m> 4.0<px>) |> over 0.0<s> in do! h |> morphTo (dot 1.0<m> 8.0<px>) |> over 1.0<s> }
+        let l = ((Storyboard.stages s).At 0.5<s>).Figure.Value.Panels.[0].Layers.[1]
+
+        match l.Geom with
+        | GeomShape(ShapeDot(x, y, r)) ->
+            Assert.Equal(0.5, float x, 9)
+            Assert.Equal(0.0, float y, 9)
+            Assert.Equal(6.0<px>, r)
+        | g -> failwithf "expected a dot, got %A" g

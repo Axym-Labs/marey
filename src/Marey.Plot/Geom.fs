@@ -1281,6 +1281,26 @@ module Geom =
                 true
         | ShapePath segs -> segs, (segs |> Array.exists (fun s -> s = ClosePath))
 
+    /// A shape's outline in its own coordinates (the data's, on a `Geom`), for `morphTo`: what
+    /// `shapeSegs` draws, before projection. A dot has none, its radius being on the page.
+    let internal outlineOf (shape: ShapeOf<1>) : PathSeg[] option =
+        let v (x: float) (y: float) : Vec2<nd> = { X = nd x; Y = nd y }
+
+        match shape with
+        | ShapeEllipse(cx, cy, rx, ry) ->
+            Some(Array.append (arcSegs (float cx, float cy) (float rx, float ry) 0.0 (2.0 * System.Math.PI) true) [| ClosePath |])
+        | ShapeArc(cx, cy, rx, ry, a, sweep) -> Some(arcSegs (float cx, float cy) (float rx, float ry) (float a) (float sweep) true)
+        | ShapePolygon(xs, ys) when min xs.Length ys.Length >= 2 ->
+            let n = min xs.Length ys.Length
+
+            Some
+                [| yield MoveTo(v (float xs.[0]) (float ys.[0]))
+                   for i in 1 .. n - 1 do
+                       yield LineTo(v (float xs.[i]) (float ys.[i]))
+                   yield ClosePath |]
+        | ShapePath segs when segs.Length > 0 -> Some segs
+        | _ -> None
+
     /// **A polyline with heads**: the shaft, cut back under each head so neither a butt end nor a
     /// wide stroke shows past the tip, and each head's outline, in panel nd. The tip is the
     /// run's own end point, exactly; directions are read on the page (px), where the head is

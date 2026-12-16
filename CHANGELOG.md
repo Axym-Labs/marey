@@ -132,6 +132,10 @@ of them.
   it up a fifth and back with a colour pulse. `moveBy (dx, dy)` moves a part in its axes' own
   numbers and leaves it there; it moves the figure on stage, so a label placed `nextTo` the part
   goes with it. Each leaves nothing behind once finished.
+- **`morphTo` on shapes**: a shape layer morphs into the target's shape at the same place (a square
+  into a circle) through `Morph.paths` with aligned starts, so it does not twist, and its colour,
+  width and opacities go with it; two dots move and resize together. Anything else morphs by its
+  data, as before.
 - **`Storyboard.outline`**: a story as a timeline, one `OutlineStep` per step (its verb, the keys it
   acts on, its start and duration in seconds), read by running the story's builder once and drawing
   nothing, as `Storyboard.duration` does. For a timeline view such as Tambour's.
