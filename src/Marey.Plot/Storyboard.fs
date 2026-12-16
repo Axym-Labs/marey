@@ -204,7 +204,15 @@ type Handle =
 /// The CE's value. A function from the stage a story starts on to whatever it binds and
 /// an animation of what the stage becomes.
 [<NoComparison; NoEquality>]
-type Story<'a> = internal Story of (Stage -> 'a * Anim<Stage -> Stage>)
+type Story<'a> = internal Story of (Stage -> 'a * Anim<Stage -> Stage> * OutlineStep list)
+
+/// **One step of a storyboard, as a timeline shows it** (`Storyboard.outline`, D303): the verb, the
+/// keys it acts on, when it starts and how long it runs, in seconds from the story's start.
+and [<NoComparison>] OutlineStep =
+    { Verb: string
+      Keys: Key[]
+      Start: float<s>
+      Duration: float<s> }
 
 /// A step whose duration has not been chosen yet. `over` chooses it; the CE uses `Default`
 /// when it is not written, and `Default` is the handle's own introduction.
@@ -551,24 +559,31 @@ module Storyboard =
 
     let private unwrap (Story f) = f
 
+    /// A step's story, told: one outline entry for the verb, starting where the step starts.
+    let private told (verb: string) (key: Key) (d: float<s>) (f: Stage -> 'a * Anim<Stage -> Stage>) : Story<'a> =
+        Story(fun s0 ->
+            let a, act = f s0
+            a, act, [ { Verb = verb; Keys = [| key |]; Start = 0.0<s>; Duration = d } ])
+
     let private identity: Stage -> Stage = id
 
     // ---- The monad -------------------------------------------------------------------------
 
     let private ret (v: 'a) : Story<'a> =
-        Story(fun _ -> v, Anim.constant identity)
+        Story(fun _ -> v, Anim.constant identity, [])
 
     /// Sequential composition, and the whole of why the accumulator is a *function* of the
     /// stage: `act2` is reached having already been composed with where `act1` left the stage.
     let private bind (m: Story<'a>) (f: 'a -> Story<'b>) : Story<'b> =
         Story(fun s0 ->
-            let a, act1 = unwrap m s0
+            let a, act1, told1 = unwrap m s0
             // Evaluated once, not per frame. The stage a step *ends* on is static — which
             // figure is on stage and which edits stand does not depend on the clock, only the
             // numbers inside them do.
             let after = act1.At act1.Duration
-            let b, act2 = unwrap (f a) (after s0)
-            b, Anim.andThen act1 (Anim.map (fun g -> g << after) act2))
+            let b, act2, told2 = unwrap (f a) (after s0)
+            let later = told2 |> List.map (fun e -> { e with Start = e.Start + act1.Duration })
+            b, Anim.andThen act1 (Anim.map (fun g -> g << after) act2), told1 @ later)
 
     /// The builder behind `scene { … }`.
     [<Sealed>]
@@ -596,7 +611,7 @@ module Storyboard =
     /// Hold the stage. The one verb that is a `Story` rather than a `Step`, because a wait
     /// with no duration is not a wait.
     let wait (d: float<s>) : Story<unit> =
-        Story(fun _ -> (), Anim.ofSeconds d (fun _ -> identity))
+        Story(fun _ -> (), Anim.ofSeconds d (fun _ -> identity), [])
 
     /// **Reparameterise a step's clock.** `|> ease Ease.cubicInOut`, and `Anim.ease` with
     /// nothing added — so the result of `f` is **not** clamped here either, and an easing
@@ -604,8 +619,8 @@ module Storyboard =
     /// with `Ease.backOut` overshoots its target and settles back onto it.
     let ease (f: float -> float) (story: Story<'a>) : Story<'a> =
         Story(fun s0 ->
-            let a, act = unwrap story s0
-            a, Anim.ease f act)
+            let a, act, told = unwrap story s0
+            a, Anim.ease f act, told)
 
     /// Run every branch from the same starting stage, at the same time.
     ///
@@ -621,9 +636,11 @@ module Storyboard =
     /// wins. Order the pair the way you want that read.
     let parallel' (branches: Story<unit> list) : Story<unit> =
         Story(fun s0 ->
-            let acts = branches |> List.map (fun b -> snd (unwrap b s0))
+            let runs = branches |> List.map (fun b -> unwrap b s0)
+            let acts = runs |> List.map (fun (_, act, _) -> act)
+            let told = runs |> List.collect (fun (_, _, t) -> t)
 
-            (), acts |> List.fold (fun acc a -> Anim.map2 (fun f g -> f >> g) acc a) (Anim.constant identity))
+            (), acts |> List.fold (fun acc a -> Anim.map2 (fun f g -> f >> g) acc a) (Anim.constant identity), told)
 
     // ---- Reading the stage -----------------------------------------------------------------
 
@@ -686,7 +703,7 @@ module Storyboard =
         { Default = 0.0<s>
           Build =
             fun d ->
-                Story(fun _ ->
+                told "draw" Keys.figure d (fun _ ->
                     let marks = markLayerOf fig
 
                     { Key = Keys.figure
@@ -720,7 +737,7 @@ module Storyboard =
         { Default = h.Introduced
           Build =
             fun d ->
-                Story(fun _ ->
+                told "fadeIn" h.Key d (fun _ ->
                     (),
                     Anim.ofFraction d (fun u ->
                         fun s ->
@@ -738,7 +755,7 @@ module Storyboard =
         { Default = h.Introduced
           Build =
             fun d ->
-                Story(fun _ ->
+                told "fadeOut" h.Key d (fun _ ->
                     (),
                     Anim.ofFraction d (fun u ->
                         fun s ->
@@ -770,7 +787,7 @@ module Storyboard =
         { Default = h.Introduced
           Build =
             fun d ->
-                Story(fun s0 ->
+                told "drawOn" h.Key d (fun s0 ->
                     let reveals =
                         layersIn h.Key (onStage "drawOn" s0)
                         |> Array.map (fun (lk, l) -> lk, Reveal.ofGeom lag l.Geom)
@@ -809,7 +826,7 @@ module Storyboard =
         { Default = 0.0<s>
           Build =
             fun d ->
-                Story(fun _ ->
+                told "stage" Keys.figure d (fun _ ->
                     let marks = markLayerOf fig
 
                     { Key = Keys.figure
@@ -834,7 +851,7 @@ module Storyboard =
         { Default = h.Introduced
           Build =
             fun d ->
-                Story(fun _ ->
+                told "reveal" h.Key d (fun _ ->
                     (),
                     Anim.ofFraction d (fun u ->
                         fun s ->
@@ -851,7 +868,7 @@ module Storyboard =
         { Default = h.Introduced
           Build =
             fun d ->
-                Story(fun _ ->
+                told "hide" h.Key d (fun _ ->
                     (),
                     Anim.ofFraction d (fun u ->
                         fun s ->
@@ -910,7 +927,7 @@ module Storyboard =
         { Default = h.Introduced
           Build =
             fun d ->
-                Story(fun _ ->
+                told "growFrom" h.Key d (fun _ ->
                     (),
                     Anim.ofFraction d (fun u ->
                         fun s ->
@@ -951,7 +968,7 @@ module Storyboard =
         { Default = h.Introduced
           Build =
             fun d ->
-                Story(fun s0 ->
+                told "indicate" h.Key d (fun s0 ->
                     let theme = (onStage "indicate" s0).Theme
                     let accent = (Geom.styleOf theme 1 GeomLine).Color
 
@@ -1035,7 +1052,7 @@ module Storyboard =
         { Default = h.Introduced
           Build =
             fun d ->
-                Story(fun s0 ->
+                told "moveBy" h.Key d (fun s0 ->
                     // The layers as they stood when the step began, as a zoom reads its start.
                     let start = layersIn h.Key (onStage "moveBy" s0) |> Map.ofArray
 
@@ -1231,7 +1248,7 @@ module Storyboard =
         { Default = h.Introduced
           Build =
             fun d ->
-                Story(fun s0 ->
+                told "morphTo" h.Key d (fun s0 ->
                     let from = onStage "morphTo" s0
 
                     (),
@@ -1279,7 +1296,7 @@ module Storyboard =
         { Default = h.Introduced
           Build =
             fun d ->
-                Story(fun s0 ->
+                told name h.Key d (fun s0 ->
                     let fig = onStage name s0
 
                     // Read once, at build time, from the stage this step *starts* on — not per
@@ -1348,7 +1365,7 @@ module Storyboard =
         { Default = h.Introduced
           Build =
             fun d ->
-                Story(fun s0 ->
+                told "highlight" h.Key d (fun s0 ->
                     let layerKey, mark =
                         match h.Mark with
                         | Some lm -> lm
@@ -1397,8 +1414,17 @@ module Storyboard =
     /// The storyboard as an animation of stages — the thing everything below is built on, and
     /// what to reach for when the picture is not what you want to produce.
     let stages (story: Story<unit>) : Anim<Stage> =
-        let _, act = unwrap story Stage.empty
+        let _, act, _ = unwrap story Stage.empty
         Anim.map (fun (f: Stage -> Stage) -> f Stage.empty) act
+
+    /// **The storyboard as a timeline** (D303, for Tambour's window): every step in the order it
+    /// starts, with its verb, the keys it acts on, its start and its duration, read by running the
+    /// story's builder once against an empty stage, as `duration` is, and drawing nothing. Waits
+    /// are the gaps between steps; branches of `parallel'` start together. `duration` is where
+    /// the last of them ends, or later after a final `wait`.
+    let outline (story: Story<unit>) : OutlineStep[] =
+        let _, _, told = unwrap story Stage.empty
+        told |> List.sortBy (fun e -> e.Start) |> Array.ofList
 
     /// How long the storyboard runs.
     let duration (story: Story<unit>) : float<s> = (stages story).Duration

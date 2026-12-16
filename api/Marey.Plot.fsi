@@ -2371,7 +2371,17 @@ namespace Marey
         member Item: key: string -> Handle with get
 
     [<NoComparison; NoEquality>]
-    type Story<'a> = internal | Story of (Stage -> 'a * Anim<(Stage -> Stage)>)
+    type Story<'a> =
+        internal
+        | Story of (Stage -> 'a * Anim<(Stage -> Stage)> * OutlineStep list)
+
+    and [<NoComparison>] OutlineStep =
+        {
+          Verb: string
+          Keys: Key array
+          Start: float<Data.UnitSystems.SI.UnitSymbols.s>
+          Duration: float<Data.UnitSystems.SI.UnitSymbols.s>
+        }
 
     [<NoComparison; NoEquality>]
     type Step<'a> =
@@ -2443,6 +2453,8 @@ namespace Marey
         val highlight: h: Handle -> Step<unit>
 
         val stages: story: Story<unit> -> Anim<Stage>
+
+        val outline: story: Story<unit> -> OutlineStep array
 
         val duration:
           story: Story<unit> -> float<Data.UnitSystems.SI.UnitSymbols.s>

@@ -917,3 +917,89 @@ module Parts =
         // And the arrow is where it was moved to.
         let ex = fst (toPx v { X = v.X.Project 1.0; Y = 0.0<nd> })
         Assert.InRange(tipX (frames.At 1.0<s>) - ex, -0.5, 0.5)
+
+// ======================================================================================
+// The outline (phase B4, D303)
+// ======================================================================================
+
+module Outline =
+
+    open Marey.Storyboard
+    open Microsoft.FSharp.Data.UnitSystems.SI.UnitSymbols
+
+    // The guide's `resonanceStory` (§10), its data rebuilt here.
+    let private f0 = 1000.0<Hz>
+    let private response (q: float) (f: float<Hz>) = let r = f / f0 in 2.0e-6<m> / sqrt ((1.0 - r * r) ** 2.0 + (r / q) ** 2.0)
+    let private drive = Array.init 41 (fun i -> 900.0<Hz> + 5.0<Hz> * float i)
+
+    let private resonanceStory =
+        scene {
+            let! points = draw (Chart.scatterIn U.hertz U.metre drive (drive |> Array.map (response 10.0))) |> over 1.0<s>
+            do! wait 0.4<s>
+
+            do!
+                parallel'
+                    [ points |> morphTo (Chart.scatterIn U.hertz U.metre drive (drive |> Array.map (response 25.0))) |> over 1.2<s>
+                      points |> zoomToX (960.0, 1040.0) |> over 1.2<s> ]
+
+            do! highlight points.[10] |> over 0.6<s>
+            do! wait 0.6<s>
+        }
+
+    /// **Gate B6 (outline).** The outline of the guide's `resonanceStory` lists `draw` at 0 s,
+    /// `morphTo` and `zoomToX` at 1.4 s and `highlight` at 2.6 s, each with its keys, and the
+    /// story ends at 3.8 s; sampling the stages agrees: nothing moves in the waits, and each
+    /// step's window is where the stage changes. *Break:* report durations before `over` (the
+    /// handle's default, 1.0 s, for the morph).
+    [<Fact>]
+    let ``the outline of the resonance story (gate B6)`` () =
+        let steps = Storyboard.outline resonanceStory
+        let near (a: float<s>) (b: float<s>) = abs (float (a - b)) < 1e-9
+
+        let expected =
+            [ "draw", Keys.figure, 0.0<s>, 1.0<s>
+              "morphTo", Keys.figure, 1.4<s>, 1.2<s>
+              "zoomToX", Keys.figure, 1.4<s>, 1.2<s>
+              "highlight", Keys.mark (layer 0) 10, 2.6<s>, 0.6<s> ]
+
+        Assert.Equal(expected.Length, steps.Length)
+
+        for (verb, key, start, d), step in List.zip expected (List.ofArray steps) do
+            Assert.Equal(verb, step.Verb)
+            Assert.Equal<Key[]>([| key |], step.Keys)
+            Assert.True(near start step.Start, sprintf "%s starts at %g" verb (float step.Start))
+            Assert.True(near d step.Duration, sprintf "%s runs %g" verb (float step.Duration))
+
+        Assert.True(near 3.8<s> (Storyboard.duration resonanceStory))
+
+        // The stages agree: still through the waits, moving inside the steps' windows.
+        let st = Storyboard.stages resonanceStory
+        let domainAt (t: float<s>) = (st.At t).Figure.Value.Panels.[0].Layers.[0].Data |> Erase.seriesScales |> fst |> fun x -> x.Domain
+        let dataAt (t: float<s>) = (st.At t).Figure.Value.Panels.[0].Layers.[0].Data |> Erase.projectXY
+        Assert.Equal(domainAt 1.05<s>, domainAt 1.35<s>)
+        Assert.NotEqual(domainAt 1.45<s>, domainAt 2.55<s>)
+        Assert.NotEqual<Vec2<nd>[]>(dataAt 1.45<s>, dataAt 2.55<s>)
+        Assert.Equal(domainAt 2.65<s>, domainAt 3.75<s>)
+        Assert.Equal(0, (st.At 2.5<s>).Edits.Length)
+        Assert.True((st.At 2.9<s>).Edits.Length > 0)
+
+    /// Steps over parts are outlined with their layer's key, in the order they start.
+    [<Fact>]
+    let ``an outline of a cast names the parts`` () =
+        let fig =
+            Chart.canvas U.metre U.metre (-1.0<m>, 1.0<m>) (-1.0<m>, 1.0<m>)
+            |> Chart.addCircle U.metre U.metre (0.0<m>, 0.0<m>) 0.5<m> |> Chart.withName "c"
+            |> Chart.addArrow U.metre U.metre (0.0<m>, 0.0<m>) (0.5<m>, 0.0<m>) |> Chart.withName "r"
+
+        let story =
+            scene {
+                let! h = stage fig
+                do! reveal (h.Layer "c") |> over 0.5<s>
+                do! growFrom (h.Layer "r") |> over 0.3<s>
+                do! moveBy (0.2, 0.0) (h.Layer "r") |> over 0.4<s>
+            }
+
+        let steps = Storyboard.outline story
+        Assert.Equal<string[]>([| "stage"; "reveal"; "growFrom"; "moveBy" |], steps |> Array.map (fun s -> s.Verb))
+        Assert.Equal<Key[]>([| Keys.figure; layer 1; layer 2; layer 2 |], steps |> Array.map (fun s -> s.Keys.[0]))
+        Assert.Equal<float<s>[]>([| 0.0<s>; 0.0<s>; 0.5<s>; 0.8<s> |], steps |> Array.map (fun s -> s.Start))
