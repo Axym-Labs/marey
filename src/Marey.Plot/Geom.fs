@@ -175,6 +175,44 @@ type ShapeOf<[<Measure>] 'p> =
     /// does not follow the data, carried by the shape so that it survives `Chart.add`.
     | ShapeDot of x: float<'p> * y: float<'p> * radius: float<px>
 
+/// **A mark a physics or engineering figure draws** (M12b): a brace, an angle, a dimension line,
+/// a number line, a spring, a ground. Its positions are in the series' data space on a `Geom`
+/// and in panel-local nd once projected; its sizes across (a brace's depth, a spring's width) are
+/// on the page, in px, as an arrowhead's are, so a mark reads the same at any domain.
+///
+/// A mark runs from its first point to its second. Its *side* is to the right of that
+/// direction on the page: below a mark drawn left to right, as a brace under a span is.
+///
+/// **An open union**: a minor release may add a case, for another mark, so a `match` over it
+/// keeps a wildcard case.
+[<NoComparison>]
+type MarkOf<[<Measure>] 'p> =
+    /// A curly brace from one point to another, its tip `depth` px to the side, the label beyond.
+    | MarkBrace of x0: float<'p> * y0: float<'p> * x1: float<'p> * y1: float<'p> * depth: float<px> * label: string
+    /// The angle at a vertex from the ray through a first point to the ray through a second,
+    /// the shorter way round, as an arc of `radius` px (a square corner for a right angle on the
+    /// page), the label beyond its middle.
+    | MarkAngle of
+        cx: float<'p> *
+        cy: float<'p> *
+        x0: float<'p> *
+        y0: float<'p> *
+        x1: float<'p> *
+        y1: float<'p> *
+        radius: float<px> *
+        label: string
+    /// A dimension line between two points, `offset` px to the side (negative: the other side),
+    /// with extension lines back to the points when offset, heads at both ends and its length
+    /// written beside its middle.
+    | MarkDimension of x0: float<'p> * y0: float<'p> * x1: float<'p> * y1: float<'p> * offset: float<px> * label: string
+    /// A number line from one point to another: ticks at fractions along it, each with its
+    /// label on the side, and a title past its end.
+    | MarkNumberLine of x0: float<'p> * y0: float<'p> * x1: float<'p> * y1: float<'p> * ticks: (float * string)[] * title: string
+    /// A spring of `coils` coils between two points, `width` px across.
+    | MarkSpring of x0: float<'p> * y0: float<'p> * x1: float<'p> * y1: float<'p> * coils: int * width: float<px>
+    /// A ground: a line between two points, hatched `depth` px deep on its side.
+    | MarkGround of x0: float<'p> * y0: float<'p> * x1: float<'p> * y1: float<'p> * depth: float<px>
+
 /// The arrow from an annotation's text to the point it marks.
 type ArrowStyle =
     | ArrowNone
@@ -286,6 +324,10 @@ type GeomOf<[<Measure>] 'p> =
     /// starts at 0. The layer's points are the shape's own (a bounding box's corners, or its
     /// vertices), so a shape over a plot stays in its domain.
     | GeomShape of shape: ShapeOf<'p>
+    /// **A mark** (`MarkOf`): a brace, an angle, a dimension, a number line, a spring or a
+    /// ground, stroked in the style's colour, its text in the style's font. The layer's points
+    /// are the mark's own ends, so a mark over a plot stays in its domain.
+    | GeomMark of mark: MarkOf<'p>
 
 /// A geom in the series' data space — what every constructor returns and every `Layer` holds.
 type Geom = GeomOf<1>
@@ -389,6 +431,8 @@ module Geom =
         // An outline: a shape on a diagram is drawn, and filled only when asked.
         | GeomShape(ShapeDot _) -> { styleFor theme i with FillOpacity = 1.0 }
         | GeomShape _ -> { styleFor theme i with FillOpacity = 0.0 }
+        // A mark annotates the drawing, in the theme's ink as an annotation is, not a series' colour.
+        | GeomMark _ -> { annotationStyle theme with Cap = Round }
         | _ -> styleFor theme i
 
     let withColor (c: Color) (s: GeomStyle) = { s with Color = c }
@@ -700,6 +744,17 @@ module Geom =
                             | CubicTo(a, b, c) -> CubicTo(point a, point b, point c)
                             | ClosePath -> ClosePath)
                     )
+            )
+        | GeomMark mark ->
+            // Positions only: a mark's sizes across are px, and its text is text.
+            GeomMark(
+                match mark with
+                | MarkBrace(x0, y0, x1, y1, d, l) -> MarkBrace(fx x0, fy y0, fx x1, fy y1, d, l)
+                | MarkAngle(cx, cy, x0, y0, x1, y1, r, l) -> MarkAngle(fx cx, fy cy, fx x0, fy y0, fx x1, fy y1, r, l)
+                | MarkDimension(x0, y0, x1, y1, o, l) -> MarkDimension(fx x0, fy y0, fx x1, fy y1, o, l)
+                | MarkNumberLine(x0, y0, x1, y1, t, l) -> MarkNumberLine(fx x0, fy y0, fx x1, fy y1, t, l)
+                | MarkSpring(x0, y0, x1, y1, n, w) -> MarkSpring(fx x0, fy y0, fx x1, fy y1, n, w)
+                | MarkGround(x0, y0, x1, y1, d) -> MarkGround(fx x0, fy y0, fx x1, fy y1, d)
             )
         | GeomBox(spans, w) ->
             GeomBox(
@@ -1317,6 +1372,255 @@ module Geom =
             else
                 Group [| Path(shafts, Some stroke, None, NonZero); headNode st h heads |]
 
+    // ---- Marks (M12b) --------------------------------------------------------------------
+
+    /// Between a mark and its text, px.
+    let private markGap = 4.0
+
+    /// A tick of a number line, px to its side.
+    let private markTick = 5.0
+
+    /// **A mark, drawn.** Its geometry is laid out on the page (px, y up, the plot's corner at
+    /// the origin), where its sizes across are stated, and the result is put back in panel nd.
+    /// The side of a mark is to the right of its direction there.
+    let private markNode (plotSize: Extent<px>) (coord: Coord) (st: GeomStyle) (stroke: Stroke) (mark: MarkOf<nd>) : Node =
+        let w, hgt = float plotSize.Width, float plotSize.Height
+
+        if w <= 0.0 || hgt <= 0.0 then
+            Scene.empty
+        else
+            let place (x: float<nd>) (y: float<nd>) =
+                let v = at x y
+                let v = if Coord.isIdentity coord then v else coord.ToPanel v
+                float v.X * w, float v.Y * hgt
+
+            let toNd (x: float, y: float) : Vec2<nd> = { X = nd (x / w); Y = nd (y / hgt) }
+            let paint = Solid(Color.withAlpha (st.Color.A * st.Opacity) st.Color)
+
+            // Text at a point, set off from it towards (nx, ny).
+            let text (x: float, y: float) (nx: float, ny: float) (s: string) =
+                if System.String.IsNullOrEmpty s then
+                    None
+                else
+                    let anchor = if nx > 0.3 then AnchorStart elif nx < -0.3 then AnchorEnd else AnchorMiddle
+                    let baseline = if ny < -0.3 then BaselineHanging elif ny > 0.3 then BaselineAlphabetic else BaselineMiddle
+
+                    Some(
+                        Text
+                            { Text = s
+                              Tex = None
+                              At = toNd (x, y)
+                              Font = st.Font
+                              Paint = paint
+                              Anchor = anchor
+                              Baseline = baseline
+                              Rotation = 0.0<rad> }
+                    )
+
+            let polyline (pts: (float * float)[]) =
+                [| if pts.Length > 0 then
+                       yield MoveTo(toNd pts.[0])
+
+                       for i in 1 .. pts.Length - 1 do
+                           yield LineTo(toNd pts.[i]) |]
+
+            // The direction from a to b, its length, and the side's normal (its right).
+            let frame (ax: float, ay: float) (bx: float, by: float) =
+                let dx, dy = bx - ax, by - ay
+                let l = sqrt (dx * dx + dy * dy)
+                if not (l > 1e-9) then None else Some(dx / l, dy / l, l, dy / l, -dx / l)
+
+            let group (nodes: Node option list) =
+                match List.choose id nodes with
+                | [] -> Scene.empty
+                | [ n ] -> n
+                | ns -> Group(Array.ofList ns)
+
+            let stroked (segs: PathSeg[]) = Path(segs, Some stroke, None, NonZero)
+
+            match mark with
+            | MarkBrace(x0, y0, x1, y1, depth, label) ->
+                let (ax, ay), b = place x0 y0, place x1 y1
+
+                match frame (ax, ay) b with
+                | None -> Scene.empty
+                | Some(dx, dy, l, nx, ny) ->
+                    // Along `t`, across `s`: two halves, each a rounded corner, a straight run and
+                    // a turn into the tip at the middle.
+                    let h = float depth
+                    let r = min (h / 2.0) (l / 4.0)
+                    let m = l / 2.0
+                    let p (t: float) (s: float) = toNd (ax + dx * t + nx * s, ay + dy * t + ny * s)
+                    let half = h / 2.0
+
+                    let segs =
+                        [| MoveTo(p 0.0 0.0)
+                           CubicTo(p 0.0 half, p 0.0 half, p r half)
+                           LineTo(p (m - r) half)
+                           CubicTo(p m half, p m half, p m h)
+                           CubicTo(p m half, p m half, p (m + r) half)
+                           LineTo(p (l - r) half)
+                           CubicTo(p l half, p l half, p l 0.0) |]
+
+                    let off = h + markGap
+                    group [ Some(stroked segs); text (ax + dx * m + nx * off, ay + dy * m + ny * off) (nx, ny) label ]
+
+            | MarkAngle(cx, cy, x0, y0, x1, y1, radius, label) ->
+                let vx, vy = place cx cy
+                let px, py = place x0 y0
+                let qx, qy = place x1 y1
+
+                if (px = vx && py = vy) || (qx = vx && qy = vy) then
+                    Scene.empty
+                else
+                    let a0 = atan2 (py - vy) (px - vx)
+                    let a1 = atan2 (qy - vy) (qx - vx)
+                    let turn = 2.0 * System.Math.PI
+                    // The shorter way round, in (−π, π].
+                    let sweep = let s = a1 - a0 in s - turn * round (s / turn)
+                    let r = float radius
+                    let mid = a0 + sweep / 2.0
+                    let ux, uy = cos mid, sin mid
+                    let at' (a: float) (d: float) = vx + d * cos a, vy + d * sin a
+
+                    let body =
+                        if abs (abs sweep - System.Math.PI / 2.0) < 1e-6 then
+                            // A right angle on the page is marked by a square corner.
+                            let k = r * 0.75
+                            let e0x, e0y = cos a0, sin a0
+                            let e1x, e1y = cos a1, sin a1
+                            polyline [| (vx + k * e0x, vy + k * e0y); (vx + k * (e0x + e1x), vy + k * (e0y + e1y)); (vx + k * e1x, vy + k * e1y) |]
+                        else
+                            let pieces = max 1 (int (ceil (abs sweep / (System.Math.PI / 2.0) - 1e-12)))
+                            let step = sweep / float pieces
+                            let k = 4.0 / 3.0 * tan (step / 4.0)
+
+                            [| yield MoveTo(toNd (at' a0 r))
+
+                               for i in 0 .. pieces - 1 do
+                                   let a = a0 + step * float i
+                                   let b = a + step
+
+                                   yield
+                                       CubicTo(
+                                           toNd (vx + r * (cos a - k * sin a), vy + r * (sin a + k * cos a)),
+                                           toNd (vx + r * (cos b + k * sin b), vy + r * (sin b - k * cos b)),
+                                           toNd (at' b r)
+                                       ) |]
+
+                    group [ Some(stroked body); text (at' mid (r + markGap)) (ux, uy) label ]
+
+            | MarkDimension(x0, y0, x1, y1, offset, label) ->
+                let (ax, ay), (bx, by) = place x0 y0, place x1 y1
+
+                match frame (ax, ay) (bx, by) with
+                | None -> Scene.empty
+                | Some(_, _, _, nx, ny) ->
+                    let o = float offset
+                    let sgn = if o < 0.0 then -1.0 else 1.0
+                    let a', b' = (ax + nx * o, ay + ny * o), (bx + nx * o, by + ny * o)
+                    let h = { (defaultArg st.Head (headFor st.Width)) with At = HeadAtBoth }
+                    let shaft, heads = headed plotSize h [| toNd a'; toNd b' |]
+
+                    // Extension lines from just off each point to just past the dimension line.
+                    let extensions =
+                        if abs o < 1e-9 then
+                            [||]
+                        else
+                            let from, past = sgn * 2.0, o + sgn * 3.0
+
+                            Array.append
+                                (polyline [| (ax + nx * from, ay + ny * from); (ax + nx * past, ay + ny * past) |])
+                                (polyline [| (bx + nx * from, by + ny * from); (bx + nx * past, by + ny * past) |])
+
+                    let shaftSegs = [| yield MoveTo shaft.[0]; for i in 1 .. shaft.Length - 1 do yield LineTo shaft.[i] |]
+                    let mx, my = (fst a' + fst b') / 2.0 + nx * sgn * markGap, (snd a' + snd b') / 2.0 + ny * sgn * markGap
+
+                    group
+                        [ Some(stroked (Array.append shaftSegs extensions))
+                          (if heads.Length = 0 then None else Some(headNode st h heads))
+                          text (mx, my) (nx * sgn, ny * sgn) label ]
+
+            | MarkNumberLine(x0, y0, x1, y1, ticks, title) ->
+                let (ax, ay), (bx, by) = place x0 y0, place x1 y1
+
+                match frame (ax, ay) (bx, by) with
+                | None -> Scene.empty
+                | Some(dx, dy, l, nx, ny) ->
+                    let along (f: float) = ax + dx * l * f, ay + dy * l * f
+
+                    let tickSegs =
+                        ticks
+                        |> Array.collect (fun (f, _) ->
+                            let tx, ty = along f
+                            polyline [| (tx, ty); (tx + nx * markTick, ty + ny * markTick) |])
+
+                    let labels =
+                        ticks
+                        |> Array.toList
+                        |> List.map (fun (f, s) ->
+                            let tx, ty = along f
+                            let off = markTick + markGap / 2.0
+                            text (tx + nx * off, ty + ny * off) (nx, ny) s)
+
+                    group (
+                        Some(stroked (Array.append (polyline [| (ax, ay); (bx, by) |]) tickSegs))
+                        :: labels
+                        @ [ text (bx + dx * markGap * 2.0, by + dy * markGap * 2.0) (dx, dy) title ]
+                    )
+
+            | MarkSpring(x0, y0, x1, y1, coils, width) ->
+                let (ax, ay), b = place x0 y0, place x1 y1
+
+                match frame (ax, ay) b with
+                | None -> Scene.empty
+                | Some(dx, dy, l, nx, ny) ->
+                    // A straight lead a tenth long at each end, and two strokes a coil between.
+                    let lead = l * 0.1
+                    let n = 2 * max 1 coils
+                    let half = float width / 2.0
+                    let p (t: float) (s: float) = ax + dx * t + nx * s, ay + dy * t + ny * s
+
+                    stroked (
+                        polyline
+                            [| yield p 0.0 0.0
+                               yield p lead 0.0
+
+                               for k in 0 .. n - 1 do
+                                   yield p (lead + (l - 2.0 * lead) * (float k + 0.5) / float n) (if k % 2 = 0 then half else -half)
+
+                               yield p (l - lead) 0.0
+                               yield p l 0.0 |]
+                    )
+
+            | MarkGround(x0, y0, x1, y1, depth) ->
+                let (ax, ay), (bx, by) = place x0 y0, place x1 y1
+
+                match frame (ax, ay) (bx, by) with
+                | None -> Scene.empty
+                | Some(_, _, _, nx, ny) ->
+                    let d = float depth
+                    let strip = polyline [| (ax, ay); (bx, by); (bx + nx * d, by + ny * d); (ax + nx * d, ay + ny * d) |]
+                    let strip = Array.append strip [| ClosePath |]
+
+                    // The hatch is M10's, under a clip of the strip, in device px (y down), anchored
+                    // at the plot's corner as a hatched bar's is.
+                    let hatch = defaultArg st.Hatch (Hatch.ofPattern HatchPattern.Diagonal)
+                    let colour = defaultArg hatch.Color st.Color
+                    let down (x: float, y: float) : Vec2<px> = { X = x * 1.0<px>; Y = (hgt - y) * 1.0<px> }
+                    let fromDown (p: Vec2<px>) : Vec2<nd> = toNd (float p.X, hgt - float p.Y)
+                    let corners = [| (ax, ay); (bx, by); (bx + nx * d, by + ny * d); (ax + nx * d, ay + ny * d) |] |> Array.map down
+
+                    let box: Rect<px> =
+                        { X0 = corners |> Array.map (fun p -> p.X) |> Array.min
+                          Y0 = corners |> Array.map (fun p -> p.Y) |> Array.min
+                          X1 = corners |> Array.map (fun p -> p.X) |> Array.max
+                          Y1 = corners |> Array.map (fun p -> p.Y) |> Array.max }
+
+                    Group
+                        [| Clip(strip, Hatching.lines hatch colour { X = 0.0<px>; Y = 0.0<px> } box fromDown)
+                           stroked (polyline [| (ax, ay); (bx, by) |]) |]
+
     /// The body of `compile`, with two parameters `compile` does not expose.
     ///
     /// `spacing` overrides the rhythm a bar's width is taken from. `None` means "the points
@@ -1801,6 +2105,8 @@ module Geom =
                 else
                     Path(segs, Some stroke, None, NonZero)
 
+            | GeomMark mark -> markNode plotSize coord st stroke mark
+
             | GeomText(labels, anchor, baseline, offset) ->
                 // The offset is a device length and this function's output is about to be
                 // scaled by the panel transform, so it is divided by the panel's own pixel
@@ -2045,7 +2351,8 @@ module Geom =
                 | GeomAnnotation _
                 | GeomStem _
                 | GeomTri _
-                | GeomShape _ -> None
+                | GeomShape _
+                | GeomMark _ -> None
 
             compileWith address spacing (Some ix) coord plotSize st geom (ix |> Array.map (fun i -> all.[i]))
 
@@ -2085,6 +2392,7 @@ module Geom =
         // An outline is a line in the legend; a filled shape is its fill.
         | GeomShape _ when st.FillOpacity <= 0.0 -> LegendLine st.Dash
         | GeomShape _ -> LegendSwatch
+        | GeomMark _ -> LegendLine st.Dash
         | GeomArea _
         | GeomBar _
         | GeomBarOn _

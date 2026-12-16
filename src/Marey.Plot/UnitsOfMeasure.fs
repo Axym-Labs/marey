@@ -413,6 +413,80 @@ module Chart =
     let addVector (ux: U<'ux>) (uy: U<'uy>) (at: float<'ux> * float<'uy>) (by: float<'ux> * float<'uy>) (fig: Figure) : Figure =
         Marey.Chart.addVector ux uy at by fig
 
+    // ---- Marks (M12b) ---------------------------------------------------------------------
+
+    /// **A brace** from one point to another, its tip 8 px to the right of that direction on
+    /// the page (below a brace drawn left to right), its label beyond the tip.
+    /// `Chart.withMarkSize` sets the depth.
+    let brace (ux: U<'ux>) (uy: U<'uy>) (from: float<'ux> * float<'uy>) (``to``: float<'ux> * float<'uy>) (label: string) : Figure =
+        Marey.Chart.brace ux uy from ``to`` label
+
+    let addBrace (ux: U<'ux>) (uy: U<'uy>) (from: float<'ux> * float<'uy>) (``to``: float<'ux> * float<'uy>) (label: string) (fig: Figure) : Figure =
+        Marey.Chart.addBrace ux uy from ``to`` label fig
+
+    /// **A brace under a layer**: across the last panel's layer named `key` (`Chart.withName`),
+    /// along its lowest point, its label below. The layer's extent is its data, known when the
+    /// brace is added: its points, a segment's ends, a shape's outline.
+    let addBraceUnder (key: string) (label: string) (fig: Figure) : Figure = Marey.Chart.addBraceUnder key label fig
+
+    /// **An angle** at a vertex, from the ray through `a` to the ray through `b` the shorter
+    /// way round: an arc 18 px out, or a square corner when it is right on the page, and its
+    /// label beyond the arc's middle ("" for none).
+    let angle (ux: U<'ux>) (uy: U<'uy>) (vertex: float<'ux> * float<'uy>) (a: float<'ux> * float<'uy>) (b: float<'ux> * float<'uy>) (label: string) : Figure =
+        Marey.Chart.angle ux uy vertex a b label
+
+    let addAngle (ux: U<'ux>) (uy: U<'uy>) (vertex: float<'ux> * float<'uy>) (a: float<'ux> * float<'uy>) (b: float<'ux> * float<'uy>) (label: string) (fig: Figure) : Figure =
+        Marey.Chart.addAngle ux uy vertex a b label fig
+
+    /// **A dimension line** between two points, heads at both ends and its length beside its
+    /// middle, written in its unit with the prefix an axis would choose: `4.2 mm` from 0 to
+    /// 0.0042 m. Along a slant both axes need one dimension. `Chart.withMarkSize` offsets it.
+    let dimension (ux: U<'ux>) (uy: U<'uy>) (from: float<'ux> * float<'uy>) (``to``: float<'ux> * float<'uy>) : Figure =
+        Marey.Chart.dimension ux uy from ``to``
+
+    let addDimension (ux: U<'ux>) (uy: U<'uy>) (from: float<'ux> * float<'uy>) (``to``: float<'ux> * float<'uy>) (fig: Figure) : Figure =
+        Marey.Chart.addDimension ux uy from ``to`` fig
+
+    /// **A number line**: an axis drawn as an object from one point to another, over `range`
+    /// in a unit of its own, ticked, labelled and titled by the axis compiler.
+    let numberLine
+        (ux: U<'ux>)
+        (uy: U<'uy>)
+        (from: float<'ux> * float<'uy>)
+        (``to``: float<'ux> * float<'uy>)
+        (v: U<'v>)
+        (range: float<'v> * float<'v>)
+        (label: string)
+        : Figure =
+        Marey.Chart.numberLine ux uy from ``to`` v range label
+
+    let addNumberLine
+        (ux: U<'ux>)
+        (uy: U<'uy>)
+        (from: float<'ux> * float<'uy>)
+        (``to``: float<'ux> * float<'uy>)
+        (v: U<'v>)
+        (range: float<'v> * float<'v>)
+        (label: string)
+        (fig: Figure)
+        : Figure =
+        Marey.Chart.addNumberLine ux uy from ``to`` v range label fig
+
+    /// **A spring** of `coils` coils between two points, 10 px across.
+    let spring (ux: U<'ux>) (uy: U<'uy>) (from: float<'ux> * float<'uy>) (``to``: float<'ux> * float<'uy>) (coils: int) : Figure =
+        Marey.Chart.spring ux uy from ``to`` coils
+
+    let addSpring (ux: U<'ux>) (uy: U<'uy>) (from: float<'ux> * float<'uy>) (``to``: float<'ux> * float<'uy>) (coils: int) (fig: Figure) : Figure =
+        Marey.Chart.addSpring ux uy from ``to`` coils fig
+
+    /// **A ground**: a line between two points, hatched 8 px deep on its side (below a ground
+    /// drawn left to right).
+    let ground (ux: U<'ux>) (uy: U<'uy>) (from: float<'ux> * float<'uy>) (``to``: float<'ux> * float<'uy>) : Figure =
+        Marey.Chart.ground ux uy from ``to``
+
+    let addGround (ux: U<'ux>) (uy: U<'uy>) (from: float<'ux> * float<'uy>) (``to``: float<'ux> * float<'uy>) (fig: Figure) : Figure =
+        Marey.Chart.addGround ux uy from ``to`` fig
+
 
     /// A histogram of a sample, binned by Freedman–Diaconis.
     let histogramIn (u: U<'u>) (xs: seq<float<'u>>) : Figure = Marey.Chart.histogram u (Array.ofSeq xs)
@@ -902,6 +976,24 @@ module Chart =
 
     [<Obsolete("Marey.UnitsOfMeasure is open, so a chart takes a witness per axis: Chart.vector. Chart.Vector(…) is the unit-optional spelling, for code that does not open this namespace.", true)>]
     let Vector (_: obj) : Figure = invalidOp "Marey: unreachable — an error-obsolete shadow."
+
+    [<Obsolete("Marey.UnitsOfMeasure is open, so a chart takes a witness per axis: Chart.brace. Chart.Brace(…) is the unit-optional spelling, for code that does not open this namespace.", true)>]
+    let Brace (_: obj) : Figure = invalidOp "Marey: unreachable — an error-obsolete shadow."
+
+    [<Obsolete("Marey.UnitsOfMeasure is open, so a chart takes a witness per axis: Chart.angle. Chart.Angle(…) is the unit-optional spelling, for code that does not open this namespace.", true)>]
+    let Angle (_: obj) : Figure = invalidOp "Marey: unreachable — an error-obsolete shadow."
+
+    [<Obsolete("Marey.UnitsOfMeasure is open, so a chart takes a witness per axis: Chart.dimension. Chart.Dimension(…) is the unit-optional spelling, for code that does not open this namespace.", true)>]
+    let Dimension (_: obj) : Figure = invalidOp "Marey: unreachable — an error-obsolete shadow."
+
+    [<Obsolete("Marey.UnitsOfMeasure is open, so a chart takes a witness per axis: Chart.numberLine. Chart.NumberLine(…) is the unit-optional spelling, for code that does not open this namespace.", true)>]
+    let NumberLine (_: obj) : Figure = invalidOp "Marey: unreachable — an error-obsolete shadow."
+
+    [<Obsolete("Marey.UnitsOfMeasure is open, so a chart takes a witness per axis: Chart.spring. Chart.Spring(…) is the unit-optional spelling, for code that does not open this namespace.", true)>]
+    let Spring (_: obj) : Figure = invalidOp "Marey: unreachable — an error-obsolete shadow."
+
+    [<Obsolete("Marey.UnitsOfMeasure is open, so a chart takes a witness per axis: Chart.ground. Chart.Ground(…) is the unit-optional spelling, for code that does not open this namespace.", true)>]
+    let Ground (_: obj) : Figure = invalidOp "Marey: unreachable — an error-obsolete shadow."
 
     [<Obsolete("Marey.UnitsOfMeasure is open, so a chart takes a witness per axis: Chart.text. Chart.Text(…) is the unit-optional spelling, for code that does not open this namespace.", true)>]
     let Text (_: obj) : Figure = invalidOp "Marey: unreachable — an error-obsolete shadow."

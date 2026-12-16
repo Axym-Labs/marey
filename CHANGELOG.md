@@ -93,6 +93,30 @@ of them.
   `List.choose Result.toOption`. `Fit.peaks` says that with no guesses every result is `Ok`, and why
   the type is a `Result` list. The guide shows the fits' types, `PeakFit<1, 1>` and
   `CurveFit<1, 1>`, where a fit is kept.
+- **Canvases and shapes** (M12b). `Chart.canvas ux uy (x0, x1) (y0, y1)` is a panel of free objects
+  in data coordinates in a unit: axes hidden, one unit as long on y as on x, drawn edge to edge, its
+  stated domain the least it shows (it widens about its centre to fill an extent of another shape).
+  A figure of canvases alone has no padding; what is added to a canvas does not widen it, and a live
+  view does not zoom or pan one. On a canvas or over any plot: `circle`, `ellipse`, `arc`,
+  `polygon`, `rect`, `path` (its points in the axes' numbers), `dot` (its radius in px), `arrow` and
+  `vector` (an arrow from a point by a displacement), each with an `add…` form, in the typed module
+  with a witness per axis and unit-optional as `Chart.Canvas(…)`, `Chart.Circle(…)`, … for
+  `Chart.add`. Shapes are outlined, and filled by `Geom.withFillOpacity`; they draw on as rectangles
+  do. New: `Panel.Canvas`, `PanelView.Canvas`, the `GeomShape` case over the closed `ShapeOf`.
+- **Arrowheads on marks.** `GeomStyle.Head: ArrowHead option` (`HeadShape`, `HeadEnd`), sized in px
+  whatever the domain, its tip on the mark's own end and the shaft stopped under it. Read by segments,
+  lines (at a run's last point) and annotations; `Chart.withHead` sets it, and `arrow` and `vector`
+  start with `Geom.headFor` their width. `Chart.add` keeps a layer's head when it restyles it.
+- **The marks a physics figure draws** (M12b). `brace` (from one point to another, its tip to the
+  right of that direction on the page, its label beyond), `addBraceUnder key label` (across the last
+  panel's layer of that name, along its lowest point), `angle` (an arc 18 px out, or a square corner
+  for a right angle, labelled), `dimension` (heads at both ends and its length written as an axis
+  writes it: `4.2 mm` between 0 and 0.0042 m), `numberLine` (an axis drawn as an object, ticked and
+  titled by the axis compiler, in a unit of its own), `spring` (n coils) and `ground` (hatched on its
+  side through the hatching filled marks use), each with an `add…` form and a unit-optional member
+  (`Chart.Brace(…)`, …). Their sizes across are px, set by `Chart.withMarkSize`; they are drawn in the
+  theme's ink, as annotations are, and draw on by arc length. New: the `GeomMark` case over the open
+  `MarkOf`.
 
 ### Changed
 
@@ -213,21 +237,6 @@ of them.
 - `examples/gamma-calibration.fsx`: a γ spectrum's peaks, a quadratic energy calibration through
   four of them, and a fifth line's energy with the budget of every channel counted; the guide's
   chapter on uncertainty has the same analysis.
-
-- **Canvases and shapes** (M12b). `Chart.canvas ux uy (x0, x1) (y0, y1)` is a panel of free objects
-  in data coordinates in a unit: axes hidden, one unit as long on y as on x, drawn edge to edge, its
-  stated domain the least it shows (it widens about its centre to fill an extent of another shape).
-  A figure of canvases alone has no padding; what is added to a canvas does not widen it, and a live
-  view does not zoom or pan one. On a canvas or over any plot: `circle`, `ellipse`, `arc`,
-  `polygon`, `rect`, `path` (its points in the axes' numbers), `dot` (its radius in px), `arrow` and
-  `vector` (an arrow from a point by a displacement), each with an `add…` form, in the typed module
-  with a witness per axis and unit-optional as `Chart.Canvas(…)`, `Chart.Circle(…)`, … for
-  `Chart.add`. Shapes are outlined, and filled by `Geom.withFillOpacity`; they draw on as rectangles
-  do. New: `Panel.Canvas`, `PanelView.Canvas`, the `GeomShape` case over the closed `ShapeOf`.
-- **Arrowheads on marks.** `GeomStyle.Head: ArrowHead option` (`HeadShape`, `HeadEnd`), sized in px
-  whatever the domain, its tip on the mark's own end and the shaft stopped under it. Read by segments,
-  lines (at a run's last point) and annotations; `Chart.withHead` sets it, and `arrow` and `vector`
-  start with `Geom.headFor` their width. `Chart.add` keeps a layer's head when it restyles it.
 
 ### Changed
 

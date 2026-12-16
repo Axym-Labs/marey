@@ -400,4 +400,23 @@ public class Surface
         Assert.Contains("<path", Svg(canvas));
         Assert.Contains("<path", Svg(Chart.Canvas(0.0, 1.0, 0.0, 1.0).Add(Chart.Arrow(0.0, 0.0, 1.0, 1.0)).WithoutHead()));
     }
+    // M12b: the marks a physics figure draws, each added with Add, sized and braced by key.
+    [Fact]
+    public void TheMarksOfADiagram()
+    {
+        var canvas = Chart.Canvas(-2.0, 2.0, -1.125, 1.125, xUnit: Units.Metre, yUnit: Units.Metre)
+            .Add(Chart.Arrow(-1.0, 0.2, 1.5, 0.6, xUnit: Units.Metre, yUnit: Units.Metre))
+            .WithName("force")
+            .AddBraceUnder("force", "F")
+            .Add(Chart.Brace(-1.0, 0.8, 1.0, 0.8, "L", xUnit: Units.Metre, yUnit: Units.Metre))
+            .WithMarkSize(12.0)
+            .Add(Chart.Angle(0.0, 0.0, 1.0, 0.0, 1.0, 0.5, "θ", xUnit: Units.Metre, yUnit: Units.Metre))
+            .Add(Chart.Dimension(0.0, -0.5, 0.0042, -0.5, xUnit: Units.Metre, yUnit: Units.Metre))
+            .Add(Chart.NumberLine(-1.5, -0.9, 1.5, -0.9, 0.0, 0.004, label: "t", unit: Units.Second, xUnit: Units.Metre, yUnit: Units.Metre))
+            .Add(Chart.Spring(-1.5, 0.0, -0.5, 0.0, 6, xUnit: Units.Metre, yUnit: Units.Metre))
+            .Add(Chart.Ground(-2.0, -1.0, 2.0, -1.0, xUnit: Units.Metre, yUnit: Units.Metre));
+        var svg = Svg(canvas);
+        Assert.Contains(">4.2 mm<", svg);
+        Assert.Contains("t [ms]", svg);
+    }
 }

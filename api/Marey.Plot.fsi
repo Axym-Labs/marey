@@ -586,6 +586,33 @@ namespace Marey
 
         | ShapeDot of x: float<'p> * y: float<'p> * radius: float<px>
 
+    [<NoComparison>]
+    type MarkOf<[<Measure>] 'p> =
+
+        | MarkBrace of
+          x0: float<'p> * y0: float<'p> * x1: float<'p> * y1: float<'p> *
+          depth: float<px> * label: string
+
+        | MarkAngle of
+          cx: float<'p> * cy: float<'p> * x0: float<'p> * y0: float<'p> *
+          x1: float<'p> * y1: float<'p> * radius: float<px> * label: string
+
+        | MarkDimension of
+          x0: float<'p> * y0: float<'p> * x1: float<'p> * y1: float<'p> *
+          offset: float<px> * label: string
+
+        | MarkNumberLine of
+          x0: float<'p> * y0: float<'p> * x1: float<'p> * y1: float<'p> *
+          ticks: (float * string) array * title: string
+
+        | MarkSpring of
+          x0: float<'p> * y0: float<'p> * x1: float<'p> * y1: float<'p> *
+          coils: int * width: float<px>
+
+        | MarkGround of
+          x0: float<'p> * y0: float<'p> * x1: float<'p> * y1: float<'p> *
+          depth: float<px>
+
     type ArrowStyle =
         | ArrowNone
         | ArrowStraight
@@ -641,6 +668,8 @@ namespace Marey
         | GeomTri of tri: TriPayload<'p> * mark: FieldMark
 
         | GeomShape of shape: ShapeOf<'p>
+
+        | GeomMark of mark: MarkOf<'p>
 
     type Geom = GeomOf<1>
 
@@ -1480,6 +1509,8 @@ namespace Marey
 
         val withHead: head: ArrowHead option -> fig: Figure -> Figure
 
+        val withMarkSize: size: float<px> -> fig: Figure -> Figure
+
         val withInset:
           x0: float * y0: float * x1: float * y1: float ->
             inset: Figure -> fig: Figure -> Figure
@@ -1584,6 +1615,16 @@ namespace Marey
     type Chart =
 
         static member
+          Angle: vx: float * vy: float * ax: float * ay: float * bx: float *
+                 by: float * label: string *
+                 [<System.Runtime.InteropServices.Optional;
+                   System.Runtime.InteropServices.DefaultParameterValue
+                   ((null :> obj))>] xUnit: IUnit *
+                 [<System.Runtime.InteropServices.Optional;
+                   System.Runtime.InteropServices.DefaultParameterValue
+                   ((null :> obj))>] yUnit: IUnit -> Figure
+
+        static member
           Annotation: x: float * y: float * text: string *
                       [<System.Runtime.InteropServices.Optional;
                         System.Runtime.InteropServices.DefaultParameterValue
@@ -1629,6 +1670,15 @@ namespace Marey
                  ((null :> obj))>] yUnit: IUnit -> Figure
 
         static member
+          Brace: x0: float * y0: float * x1: float * y1: float * label: string *
+                 [<System.Runtime.InteropServices.Optional;
+                   System.Runtime.InteropServices.DefaultParameterValue
+                   ((null :> obj))>] xUnit: IUnit *
+                 [<System.Runtime.InteropServices.Optional;
+                   System.Runtime.InteropServices.DefaultParameterValue
+                   ((null :> obj))>] yUnit: IUnit -> Figure
+
+        static member
           Canvas: x0: float * x1: float * y0: float * y1: float *
                   [<System.Runtime.InteropServices.Optional;
                     System.Runtime.InteropServices.DefaultParameterValue
@@ -1663,6 +1713,15 @@ namespace Marey
                    [<System.Runtime.InteropServices.Optional;
                      System.Runtime.InteropServices.DefaultParameterValue
                      ((null :> obj))>] unit: IUnit -> Figure
+
+        static member
+          Dimension: x0: float * y0: float * x1: float * y1: float *
+                     [<System.Runtime.InteropServices.Optional;
+                       System.Runtime.InteropServices.DefaultParameterValue
+                       ((null :> obj))>] xUnit: IUnit *
+                     [<System.Runtime.InteropServices.Optional;
+                       System.Runtime.InteropServices.DefaultParameterValue
+                       ((null :> obj))>] yUnit: IUnit -> Figure
 
         static member
           Dot: x: float * y: float * radius: float *
@@ -1705,6 +1764,15 @@ namespace Marey
                [<System.Runtime.InteropServices.Optional;
                  System.Runtime.InteropServices.DefaultParameterValue
                  ((null :> obj))>] yUnit: IUnit -> Figure
+
+        static member
+          Ground: x0: float * y0: float * x1: float * y1: float *
+                  [<System.Runtime.InteropServices.Optional;
+                    System.Runtime.InteropServices.DefaultParameterValue
+                    ((null :> obj))>] xUnit: IUnit *
+                  [<System.Runtime.InteropServices.Optional;
+                    System.Runtime.InteropServices.DefaultParameterValue
+                    ((null :> obj))>] yUnit: IUnit -> Figure
 
         static member
           HLine: y: float *
@@ -1837,6 +1905,22 @@ namespace Marey
                   ((null :> obj))>] valueUnit: IUnit -> Figure
 
         static member
+          NumberLine: x0: float * y0: float * x1: float * y1: float * lo: float *
+                      hi: float *
+                      [<System.Runtime.InteropServices.Optional;
+                        System.Runtime.InteropServices.DefaultParameterValue
+                        (("" :> obj))>] label: string *
+                      [<System.Runtime.InteropServices.Optional;
+                        System.Runtime.InteropServices.DefaultParameterValue
+                        ((null :> obj))>] unit: IUnit *
+                      [<System.Runtime.InteropServices.Optional;
+                        System.Runtime.InteropServices.DefaultParameterValue
+                        ((null :> obj))>] xUnit: IUnit *
+                      [<System.Runtime.InteropServices.Optional;
+                        System.Runtime.InteropServices.DefaultParameterValue
+                        ((null :> obj))>] yUnit: IUnit -> Figure
+
+        static member
           Path: segments: PathSeg seq *
                 [<System.Runtime.InteropServices.Optional;
                   System.Runtime.InteropServices.DefaultParameterValue
@@ -1911,6 +1995,15 @@ namespace Marey
                       [<System.Runtime.InteropServices.Optional;
                         System.Runtime.InteropServices.DefaultParameterValue
                         ((null :> obj))>] unit: IUnit -> (Figure -> Figure)
+
+        static member
+          Spring: x0: float * y0: float * x1: float * y1: float * coils: int *
+                  [<System.Runtime.InteropServices.Optional;
+                    System.Runtime.InteropServices.DefaultParameterValue
+                    ((null :> obj))>] xUnit: IUnit *
+                  [<System.Runtime.InteropServices.Optional;
+                    System.Runtime.InteropServices.DefaultParameterValue
+                    ((null :> obj))>] yUnit: IUnit -> Figure
 
         static member
           StackArea: x: float seq * series: (string * float seq) seq *
@@ -2770,6 +2863,89 @@ namespace Marey.UnitsOfMeasure
             float<'ux> * float<'uy> ->
               float<'ux> * float<'uy> -> fig: Marey.Figure -> Marey.Figure
 
+        val brace:
+          ux: Marey.U<'ux> ->
+            uy: Marey.U<'uy> ->
+            float<'ux> * float<'uy> ->
+              float<'ux> * float<'uy> -> label: string -> Marey.Figure
+
+        val addBrace:
+          ux: Marey.U<'ux> ->
+            uy: Marey.U<'uy> ->
+            float<'ux> * float<'uy> ->
+              float<'ux> * float<'uy> ->
+                label: string -> fig: Marey.Figure -> Marey.Figure
+
+        val addBraceUnder:
+          key: string -> label: string -> fig: Marey.Figure -> Marey.Figure
+
+        val angle:
+          ux: Marey.U<'ux> ->
+            uy: Marey.U<'uy> ->
+            float<'ux> * float<'uy> ->
+              float<'ux> * float<'uy> ->
+                float<'ux> * float<'uy> -> label: string -> Marey.Figure
+
+        val addAngle:
+          ux: Marey.U<'ux> ->
+            uy: Marey.U<'uy> ->
+            float<'ux> * float<'uy> ->
+              float<'ux> * float<'uy> ->
+                float<'ux> * float<'uy> ->
+                  label: string -> fig: Marey.Figure -> Marey.Figure
+
+        val dimension:
+          ux: Marey.U<'ux> ->
+            uy: Marey.U<'uy> ->
+            float<'ux> * float<'uy> -> float<'ux> * float<'uy> -> Marey.Figure
+
+        val addDimension:
+          ux: Marey.U<'ux> ->
+            uy: Marey.U<'uy> ->
+            float<'ux> * float<'uy> ->
+              float<'ux> * float<'uy> -> fig: Marey.Figure -> Marey.Figure
+
+        val numberLine:
+          ux: Marey.U<'ux> ->
+            uy: Marey.U<'uy> ->
+            float<'ux> * float<'uy> ->
+              float<'ux> * float<'uy> ->
+                v: Marey.U<'v> ->
+                float<'v> * float<'v> -> label: string -> Marey.Figure
+
+        val addNumberLine:
+          ux: Marey.U<'ux> ->
+            uy: Marey.U<'uy> ->
+            float<'ux> * float<'uy> ->
+              float<'ux> * float<'uy> ->
+                v: Marey.U<'v> ->
+                float<'v> * float<'v> ->
+                  label: string -> fig: Marey.Figure -> Marey.Figure
+
+        val spring:
+          ux: Marey.U<'ux> ->
+            uy: Marey.U<'uy> ->
+            float<'ux> * float<'uy> ->
+              float<'ux> * float<'uy> -> coils: int -> Marey.Figure
+
+        val addSpring:
+          ux: Marey.U<'ux> ->
+            uy: Marey.U<'uy> ->
+            float<'ux> * float<'uy> ->
+              float<'ux> * float<'uy> ->
+                coils: int -> fig: Marey.Figure -> Marey.Figure
+
+        val ground:
+          ux: Marey.U<'ux> ->
+            uy: Marey.U<'uy> ->
+            float<'ux> * float<'uy> -> float<'ux> * float<'uy> -> Marey.Figure
+
+        val addGround:
+          ux: Marey.U<'ux> ->
+            uy: Marey.U<'uy> ->
+            float<'ux> * float<'uy> ->
+              float<'ux> * float<'uy> -> fig: Marey.Figure -> Marey.Figure
+
         val histogramIn: u: Marey.U<'u> -> xs: float<'u> seq -> Marey.Figure
 
         val histogram: xs: Marey.Q<'u> -> Marey.Figure
@@ -3191,6 +3367,36 @@ namespace Marey.UnitsOfMeasure
         val Vector: obj -> Marey.Figure
 
         [<System.Obsolete
+          ("Marey.UnitsOfMeasure is open, so a chart takes a witness per axis: Chart.brace. Chart.Brace(…) is the unit-optional spelling, for code that does not open this namespace.",
+           true)>]
+        val Brace: obj -> Marey.Figure
+
+        [<System.Obsolete
+          ("Marey.UnitsOfMeasure is open, so a chart takes a witness per axis: Chart.angle. Chart.Angle(…) is the unit-optional spelling, for code that does not open this namespace.",
+           true)>]
+        val Angle: obj -> Marey.Figure
+
+        [<System.Obsolete
+          ("Marey.UnitsOfMeasure is open, so a chart takes a witness per axis: Chart.dimension. Chart.Dimension(…) is the unit-optional spelling, for code that does not open this namespace.",
+           true)>]
+        val Dimension: obj -> Marey.Figure
+
+        [<System.Obsolete
+          ("Marey.UnitsOfMeasure is open, so a chart takes a witness per axis: Chart.numberLine. Chart.NumberLine(…) is the unit-optional spelling, for code that does not open this namespace.",
+           true)>]
+        val NumberLine: obj -> Marey.Figure
+
+        [<System.Obsolete
+          ("Marey.UnitsOfMeasure is open, so a chart takes a witness per axis: Chart.spring. Chart.Spring(…) is the unit-optional spelling, for code that does not open this namespace.",
+           true)>]
+        val Spring: obj -> Marey.Figure
+
+        [<System.Obsolete
+          ("Marey.UnitsOfMeasure is open, so a chart takes a witness per axis: Chart.ground. Chart.Ground(…) is the unit-optional spelling, for code that does not open this namespace.",
+           true)>]
+        val Ground: obj -> Marey.Figure
+
+        [<System.Obsolete
           ("Marey.UnitsOfMeasure is open, so a chart takes a witness per axis: Chart.text. Chart.Text(…) is the unit-optional spelling, for code that does not open this namespace.",
            true)>]
         val Text: obj -> Marey.Figure
@@ -3498,6 +3704,11 @@ namespace Marey.CSharp
         static member
           AddBarLabels: fig: Marey.Figure * format: Marey.TickFormat ->
                           Marey.Figure
+
+        [<System.Runtime.CompilerServices.Extension>]
+        static member
+          AddBraceUnder: fig: Marey.Figure * key: string * label: string ->
+                           Marey.Figure
 
         [<System.Runtime.CompilerServices.Extension>]
         static member
@@ -3874,6 +4085,10 @@ namespace Marey.CSharp
         [<System.Runtime.CompilerServices.Extension>]
         static member
           WithLegendFrame: fig: Marey.Figure * framed: bool -> Marey.Figure
+
+        [<System.Runtime.CompilerServices.Extension>]
+        static member
+          WithMarkSize: fig: Marey.Figure * size: float -> Marey.Figure
 
         [<System.Runtime.CompilerServices.Extension>]
         static member

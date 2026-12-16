@@ -322,3 +322,229 @@ module Heads =
         let fig = Marey.Chart.Canvas(-2.0, 2.0, -1.0, 1.0) |> Marey.Chart.add (Marey.Chart.Arrow(0.0, 0.0, 1.0, 0.5))
         let _, scene = viewOf (Chart.size 640.0 360.0) fig
         Assert.Equal(2, pathsUnder (layer 1) scene |> List.length)
+
+// ======================================================================================
+// Marks (phase B2): brace, angle, dimension, number line, spring, ground
+// ======================================================================================
+
+module Marks =
+
+    /// Every text run under a key.
+    let private textsUnder (key: Key) (n: Node) =
+        match Scene.tryFindKey key n with
+        | Some sub -> sub |> Scene.fold (fun acc x -> match x with Text r -> acc @ [ r ] | _ -> acc) []
+        | None -> failwithf "no node keyed %A" key
+
+    let private extent = Chart.size 640.0 360.0
+
+    let private millimetres =
+        Chart.canvas U.metre U.metre (-0.001<m>, 0.008<m>) (-0.0025<m>, 0.0025<m>)
+
+    /// **Gate B3 (dimension), its first half.** A dimension line between (0, 0) and (0.0042 m, 0)
+    /// reads `4.2 mm`: the length in its unit, with the prefix the axis compiler chooses. Its
+    /// heads' tips are the two points. *Break:* format without the prefix choice (it reads
+    /// `0.0042 m`).
+    [<Fact>]
+    let ``a dimension reads its length with a prefix (gate B3)`` () =
+        let fig = millimetres |> Chart.addDimension U.metre U.metre (0.0<m>, 0.0<m>) (0.0042<m>, 0.0<m>)
+        let v, scene = viewOf extent fig
+        let texts = textsUnder (layer 1) scene
+        Assert.Equal<string list>([ "4.2 mm" ], texts |> List.map (fun r -> r.Text))
+
+        // Heads at both ends, their tips on the points.
+        let heads = pathsUnder (layer 1) scene |> List.filter (fun (_, st, f) -> st.IsNone && f.IsSome)
+        Assert.Equal(1, heads.Length)
+        let segs, _, _ = heads.Head
+        let tips = segs |> Array.choose (function MoveTo p -> Some(toPx v p) | _ -> None)
+        let a = toPx v { X = v.X.Project 0.0; Y = v.Y.Project 0.0 }
+        let b = toPx v { X = v.X.Project 0.0042; Y = v.Y.Project 0.0 }
+        Assert.Equal(2, tips.Length)
+        for (ex, ey) in [ b; a ] do
+            Assert.True(tips |> Array.exists (fun (x, y) -> abs (x - ex) < 0.01 && abs (y - ey) < 0.01), sprintf "no tip at %A in %A" (ex, ey) tips)
+
+    /// A dimension writes what an axis would: a prefix chosen by the length, a unit's own
+    /// symbol, a vertical one in y's unit, a slant in x's when the two share a dimension.
+    [<Theory>]
+    [<InlineData(0.0042, 0.0, "4.2 mm")>]
+    [<InlineData(1500.0, 0.0, "1.5 km")>]
+    [<InlineData(0.0, 0.25, "250 mm")>]
+    [<InlineData(3.0, 4.0, "5 m")>]
+    [<InlineData(2.0, 0.0, "2 m")>]
+    let ``a dimension's text`` (dx: float, dy: float, expected: string) =
+        let fig =
+            Chart.canvas U.metre U.metre (-1.0<m>, 1.0<m>) (-1.0<m>, 1.0<m>)
+            |> Chart.addDimension U.metre U.metre (0.0<m>, 0.0<m>) (dx * 1.0<m>, dy * 1.0<m>)
+
+        let _, scene = viewOf extent fig
+        Assert.Equal<string list>([ expected ], textsUnder (layer 1) scene |> List.map (fun r -> r.Text))
+
+    /// A slant across two dimensions has no length, and is refused by name.
+    [<Fact>]
+    let ``a dimension across two dimensions along a slant is refused`` () =
+        let ex =
+            Assert.Throws<ArgumentException>(fun () ->
+                Chart.dimension U.second U.metre (0.0<s>, 0.0<m>) (1.0<s>, 1.0<m>) |> ignore)
+
+        Assert.Contains("one dimension", ex.Message)
+
+    /// **Gate B3, its second half.** A brace under a key spans exactly that layer's bounds, to
+    /// 0.5 px: an arrow from (−1, 0.2) m to (1.5, 0.6) m is braced from x = −1 to 1.5, at y = 0.2.
+    [<Fact>]
+    let ``a brace under a key spans its bounds (gate B3)`` () =
+        let fig =
+            Chart.canvas U.metre U.metre (-2.0<m>, 2.0<m>) (-1.125<m>, 1.125<m>)
+            |> Chart.addArrow U.metre U.metre (-1.0<m>, 0.2<m>) (1.5<m>, 0.6<m>)
+            |> Chart.withName "force"
+            |> Chart.addBraceUnder "force" "F"
+
+        let v, scene = viewOf extent fig
+        let segs, _, _ = pathsUnder (layer 2) scene |> List.head
+        let pts = pointsOf segs |> Array.map (toPx v)
+        let ax, ay = toPx v { X = v.X.Project -1.0; Y = v.Y.Project 0.2 }
+        let bx, by = toPx v { X = v.X.Project 1.5; Y = v.Y.Project 0.2 }
+        let fx, fy = pts.[0]
+        let lx, ly = pts.[pts.Length - 1]
+        Assert.InRange(fx - ax, -0.5, 0.5)
+        Assert.InRange(fy - ay, -0.5, 0.5)
+        Assert.InRange(lx - bx, -0.5, 0.5)
+        Assert.InRange(ly - by, -0.5, 0.5)
+
+        // Its tip 8 px below the span's middle, and its label below that.
+        let tip = pts |> Array.maxBy snd
+        Assert.InRange(snd tip - ay - 8.0, -1e-9, 1e-9)
+        let label = textsUnder (layer 2) scene |> List.exactlyOne
+        Assert.Equal("F", label.Text)
+        Assert.Equal(BaselineHanging, label.Baseline)
+
+    /// A brace needs a key that names one layer, and says which names there are.
+    [<Fact>]
+    let ``a brace under a missing key names the layers there are`` () =
+        let fig =
+            Chart.canvas U.metre U.metre (-2.0<m>, 2.0<m>) (-1.0<m>, 1.0<m>)
+            |> Chart.addCircle U.metre U.metre (0.0<m>, 0.0<m>) 0.5<m>
+            |> Chart.withName "wheel"
+
+        let ex = Assert.Throws<ArgumentException>(fun () -> Chart.addBraceUnder "axle" "" fig |> ignore)
+        Assert.Contains("wheel", ex.Message)
+
+    /// An angle is an arc at the radius about the vertex, the shorter way round, or a square
+    /// corner when it is right; its label sits past the arc's middle.
+    [<Fact>]
+    let ``an angle is an arc at its radius, a right angle a corner`` () =
+        let canvas = Chart.canvas U.metre U.metre (-2.0<m>, 2.0<m>) (-1.125<m>, 1.125<m>)
+        let fig = canvas |> Chart.addAngle U.metre U.metre (0.0<m>, 0.0<m>) (1.0<m>, 0.0<m>) (1.0<m>, 0.577<m>) "θ"
+        let v, scene = viewOf extent fig
+        let segs, _, _ = pathsUnder (layer 1) scene |> List.head
+        let o = toPx v { X = v.X.Project 0.0; Y = v.Y.Project 0.0 }
+        let ends = segs |> Array.choose (function MoveTo p | CubicTo(_, _, p) -> Some(toPx v p) | _ -> None)
+        Assert.True(ends.Length >= 2)
+        for (x, y) in ends do
+            Assert.InRange(sqrt ((x - fst o) ** 2.0 + (y - snd o) ** 2.0) - 18.0, -1e-9, 1e-9)
+        // Counter-clockwise from x: the arc rises (y down on the page).
+        Assert.True(snd ends.[ends.Length - 1] < snd ends.[0])
+        Assert.Equal("θ", (textsUnder (layer 1) scene |> List.exactlyOne).Text)
+
+        let right = canvas |> Chart.addAngle U.metre U.metre (0.0<m>, 0.0<m>) (1.0<m>, 0.0<m>) (0.0<m>, 1.0<m>) ""
+        let _, rscene = viewOf extent right
+        let rsegs, _, _ = pathsUnder (layer 1) rscene |> List.exactlyOne
+        Assert.False(rsegs |> Array.exists (function CubicTo _ -> true | _ -> false))
+        Assert.Equal(3, rsegs.Length)
+
+    /// A number line is the axis compiler's: its tick labels and title are what an axis over
+    /// the same range would write, prefix included.
+    [<Fact>]
+    let ``a number line ticks as an axis does`` () =
+        let fig =
+            Chart.canvas U.metre U.metre (-2.0<m>, 2.0<m>) (-1.125<m>, 1.125<m>)
+            |> Chart.addNumberLine U.metre U.metre (-1.5<m>, 0.0<m>) (1.5<m>, 0.0<m>) U.second (0.0<s>, 0.004<s>) "t"
+
+        let _, scene = viewOf extent fig
+        let spec = Axis.auto Unicode "t" (Scale.linear U.second (0.0<s>, 0.004<s>))
+        let texts = textsUnder (layer 1) scene |> List.map (fun r -> r.Text)
+        Assert.Equal<string list>((spec.Ticks |> Array.map (fun t -> t.Label) |> List.ofArray) @ [ spec.Title ], texts)
+        Assert.Equal("t [ms]", spec.Title)
+
+    /// A spring is a zigzag of two strokes a coil, its width across on the page, its ends the
+    /// points.
+    [<Fact>]
+    let ``a spring zigzags between its ends`` () =
+        let fig =
+            Chart.canvas U.metre U.metre (-2.0<m>, 2.0<m>) (-1.125<m>, 1.125<m>)
+            |> Chart.addSpring U.metre U.metre (-1.0<m>, 0.0<m>) (1.0<m>, 0.0<m>) 5
+
+        let v, scene = viewOf extent fig
+        let segs, _, _ = pathsUnder (layer 1) scene |> List.exactlyOne
+        let pts = pointsOf segs |> Array.map (toPx v)
+        Assert.Equal(2 * 5 + 4, pts.Length)
+        let ys = pts |> Array.map snd
+        Assert.InRange(Array.max ys - Array.min ys - 10.0, -1e-9, 1e-9)
+        let a = toPx v { X = v.X.Project -1.0; Y = v.Y.Project 0.0 }
+        Assert.InRange(fst pts.[0] - fst a, -1e-9, 1e-9)
+
+    /// A ground is a line with hatching under a clip of a strip on its side.
+    [<Fact>]
+    let ``a ground is a line over a clipped hatch`` () =
+        let fig =
+            Chart.canvas U.metre U.metre (-2.0<m>, 2.0<m>) (-1.125<m>, 1.125<m>)
+            |> Chart.addGround U.metre U.metre (-1.0<m>, -0.5<m>) (1.0<m>, -0.5<m>)
+
+        let v, scene = viewOf extent fig
+
+        match Scene.tryFindKey (layer 1) scene with
+        | Some sub ->
+            let clips = sub |> Scene.fold (fun acc x -> match x with Clip(s, _) -> s :: acc | _ -> acc) []
+            Assert.Equal(1, clips.Length)
+            let ys = pointsOf clips.Head |> Array.map (toPx v >> snd)
+            Assert.InRange(Array.max ys - Array.min ys - 8.0, -1e-9, 1e-9)
+            // Below the line, on a ground drawn left to right.
+            let line = toPx v { X = v.X.Project 0.0; Y = v.Y.Project -0.5 }
+            Assert.InRange(Array.min ys - snd line, -1e-9, 1e-9)
+        | None -> failwith "no ground"
+
+    /// Sizes across are px: a deeper brace, a wider spring, an offset dimension with extension
+    /// lines; a number line has none, and a layer that is not a mark is refused.
+    [<Fact>]
+    let ``withMarkSize sizes the last mark`` () =
+        let canvas = Chart.canvas U.metre U.metre (-2.0<m>, 2.0<m>) (-1.125<m>, 1.125<m>)
+        let v, scene = viewOf extent (canvas |> Chart.addBrace U.metre U.metre (-1.0<m>, 0.0<m>) (1.0<m>, 0.0<m>) "" |> Chart.withMarkSize 20.0<px>)
+        let segs, _, _ = pathsUnder (layer 1) scene |> List.head
+        let y0 = snd (toPx v { X = v.X.Project 0.0; Y = v.Y.Project 0.0 })
+        Assert.InRange((pointsOf segs |> Array.map (toPx v >> snd) |> Array.max) - y0 - 20.0, -1e-9, 1e-9)
+
+        let _, dscene = viewOf extent (canvas |> Chart.addDimension U.metre U.metre (-1.0<m>, 0.0<m>) (1.0<m>, 0.0<m>) |> Chart.withMarkSize 12.0<px>)
+        let shaft, _, _ = pathsUnder (layer 1) dscene |> List.find (fun (_, st, _) -> st.IsSome)
+        Assert.Equal(3, shaft |> Array.filter (function MoveTo _ -> true | _ -> false) |> Array.length)
+
+        Assert.Throws<ArgumentException>(fun () -> canvas |> Chart.withMarkSize 4.0<px> |> ignore) |> ignore
+        Assert.Throws<ArgumentException>(fun () -> canvas |> Chart.addBrace U.metre U.metre (0.0<m>, 0.0<m>) (1.0<m>, 0.0<m>) "" |> Chart.withMarkSize -1.0<px> |> ignore) |> ignore
+
+    /// The unit-optional spellings are the typed ones.
+    [<Fact>]
+    let ``Chart.Dimension added to Chart.Canvas is Chart.addDimension`` () =
+        let typed =
+            Chart.canvas U.metre U.metre (-1.0<m>, 1.0<m>) (-1.0<m>, 1.0<m>)
+            |> Chart.addDimension U.metre U.metre (0.0<m>, 0.0<m>) (0.5<m>, 0.0<m>)
+            |> Chart.addSpring U.metre U.metre (0.0<m>, 0.5<m>) (0.5<m>, 0.5<m>) 4
+
+        let erased =
+            Marey.Chart.Canvas(-1.0, 1.0, -1.0, 1.0, U.metre, U.metre)
+            |> Marey.Chart.add (Marey.Chart.Dimension(0.0, 0.0, 0.5, 0.0, U.metre, U.metre))
+            |> Marey.Chart.add (Marey.Chart.Spring(0.0, 0.5, 0.5, 0.5, 4, U.metre, U.metre))
+
+        Assert.Equal(Chart.render SvgBackend.render extent typed, Chart.render SvgBackend.render extent erased)
+
+    /// A mark draws on: its strokes by arc length over the first four fifths, its text over the
+    /// last, so halfway through five eighths of the brace is drawn.
+    [<Fact>]
+    let ``a mark draws on by arc length`` () =
+        let fig =
+            Chart.canvas U.metre U.metre (-2.0<m>, 2.0<m>) (-1.125<m>, 1.125<m>)
+            |> Chart.addBrace U.metre U.metre (-1.0<m>, 0.0<m>) (1.0<m>, 0.0<m>) "L"
+
+        let reveal = Reveal.ofGeom 0.0 (fig.Panels.[0].Layers.[1].Geom)
+        let _, scene = viewOf extent fig
+        let sub = (Scene.tryFindKey (layer 1) scene).Value
+        let half = reveal 0.5 sub
+        let full = sub |> Scene.fold (fun acc x -> match x with Path(s, Some _, _, _) -> acc + float (PathSeg.length s) | _ -> acc) 0.0
+        let drawn = half |> Scene.fold (fun acc x -> match x with Path(s, Some _, _, _) -> acc + float (PathSeg.length s) | _ -> acc) 0.0
+        Assert.InRange(drawn / full - 0.625, -1e-6, 1e-6)

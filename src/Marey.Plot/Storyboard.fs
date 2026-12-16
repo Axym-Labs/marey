@@ -486,6 +486,8 @@ module internal Reveal =
         // A shape is created: its border by arc length, its fill over the last fifth. An arc or
         // an open outline has no fill and is only drawn on.
         | GeomShape _ -> outlines true lag
+        // A mark is drawn on by arc length, its heads and its text over the last fifth.
+        | GeomMark _ -> outlines false lag
         | _ -> fun u n -> Scene.opacity u n
 
 /// The storyboard.

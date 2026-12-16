@@ -238,6 +238,15 @@ type FigureExtensions =
     [<Extension>]
     static member WithoutHead(fig: Figure) = Chart.withHead None fig
 
+    /// The last layer's mark sized across, in px: a brace's depth, an angle's radius, a
+    /// dimension's offset, a spring's width or a ground's depth.
+    [<Extension>]
+    static member WithMarkSize(fig: Figure, size: float) = Chart.withMarkSize (size * 1.0<px>) fig
+
+    /// A brace under the last panel's layer named `key`, its label below.
+    [<Extension>]
+    static member AddBraceUnder(fig: Figure, key: string, label: string) = Chart.addBraceUnder key label fig
+
     [<Extension>]
     static member AddPanelText(fig: Figure, x: float, y: float, text: string) = Chart.addPanelText x y text fig
 
