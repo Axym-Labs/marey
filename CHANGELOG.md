@@ -97,7 +97,7 @@ of them.
   in data coordinates in a unit: axes hidden, one unit as long on y as on x, drawn edge to edge, its
   stated domain the least it shows (it widens about its centre to fill an extent of another shape).
   A figure of canvases alone has no padding; what is added to a canvas does not widen it, and a live
-  view does not zoom or pan one. On a canvas or over any plot: `circle`, `ellipse`, `arc`,
+  view does not zoom or pan one. A canvas draws no legend unless `withLegend` asks for one. On a canvas or over any plot: `circle`, `ellipse`, `arc`,
   `polygon`, `rect`, `path` (its points in the axes' numbers), `dot` (its radius in px), `arrow` and
   `vector` (an arrow from a point by a displacement), each with an `add…` form, in the typed module
   with a witness per axis and unit-optional as `Chart.Canvas(…)`, `Chart.Circle(…)`, … for

@@ -1,0 +1,89 @@
+\begin{tikzpicture}[every node/.style={inner sep=0bp,outer sep=0bp}]
+  \definecolor{qcA}{rgb}{1,1,1}
+  \definecolor{qcB}{rgb}{0.905882,0.913725,0.929412}
+  \definecolor{qcC}{rgb}{0,0.447059,0.698039}
+  \definecolor{qcD}{rgb}{0.835294,0.368627,0}
+  \definecolor{qcE}{rgb}{0,0.619608,0.45098}
+  \definecolor{qcF}{rgb}{0.901961,0.623529,0}
+  \definecolor{qcG}{rgb}{0.078431,0.094118,0.121569}
+  \definecolor{qcH}{rgb}{0.223529,0.254902,0.301961}
+  \useasboundingbox (0bp,0bp) rectangle (480bp,270bp);
+  % marey-key: figure
+  \path[fill=qcA] (0bp,0bp) -- (480bp,0bp) -- (480bp,270bp) -- (0bp,270bp) -- cycle;
+  % marey-key: figure/panel-0-0
+  % marey-role: other:panel -- panel
+  % marey-data: row = 0
+  % marey-data: col = 0
+  % marey-data: layers = 5
+  % marey-data: x-tick-rule = all
+  % marey-data: y-tick-rule = all
+  % marey-key: figure/panel-0-0/grid
+  % marey-role: decoration -- gridlines
+  % marey-data: lines = 4
+  \path[draw=qcB,line width=0.75bp] (42.76bp,41.109bp) -- (463.245bp,41.109bp) (42.76bp,91.798bp) -- (463.245bp,91.798bp) (42.76bp,142.486bp) -- (463.245bp,142.486bp) (42.76bp,193.174bp) -- (463.245bp,193.174bp);
+  \begin{scope}
+    \clip (42.76bp,38.575bp) -- (463.245bp,38.575bp) -- (463.245bp,232.838bp) -- (42.76bp,232.838bp) -- cycle;
+    % marey-key: figure/panel-0-0/layer-0
+    % marey-role: series -- series
+    % marey-data: series =
+    % marey-data: points = 4
+    \path[draw=qcC,line width=1.5bp,line cap=round,line join=round] (61.873bp,61.385bp) -- (189.293bp,132.348bp) -- (316.712bp,152.623bp) -- (442.041bp,202.48bp);
+    \path[fill=qcC] (444.132bp,203.312bp) -- (439.285bp,203.321bp) -- (440.616bp,199.976bp) -- cycle;
+    % marey-key: figure/panel-0-0/layer-1
+    % marey-role: series -- series
+    % marey-data: series =
+    % marey-data: points = 1
+    \path[draw=qcD,line width=1.5bp,line cap=round,line join=round] (127.833bp,223.587bp) -- (378.172bp,223.587bp);
+    \path[fill=qcD] (380.422bp,223.587bp) -- (375.922bp,225.387bp) -- (375.922bp,221.787bp) -- cycle (125.583bp,223.587bp) -- (130.083bp,221.787bp) -- (130.083bp,225.387bp) -- cycle;
+    % marey-key: figure/panel-0-0/layer-2
+    % marey-role: series -- series
+    % marey-data: series =
+    % marey-data: points = 1
+    \path[draw=qcE,line width=1.5bp,line cap=round,line join=round] (125.583bp,41.109bp) -- (250.563bp,90.827bp);
+    \path[fill=qcE] (253.003bp,91.798bp) -- (247.348bp,91.808bp) -- (248.901bp,87.906bp) -- cycle;
+    % marey-key: figure/panel-0-0/layer-3
+    % marey-role: series -- series
+    % marey-data: series =
+    % marey-data: points = 1
+    \path[draw=qcF,line width=1.5bp,line cap=round,line join=round] (316.712bp,61.385bp) -- (390.539bp,61.385bp);
+    \path[fill=qcF] (393.164bp,61.385bp) -- (387.914bp,63.485bp) -- (387.914bp,59.285bp) -- cycle;
+  \end{scope}
+  % marey-key: figure/panel-0-0/layer-4
+  % marey-role: annotation -- series
+  % marey-data: series =
+  % marey-data: points = 1
+  \path[draw=qcG,line width=0.675bp,line join=round] (338.152bp,131.184bp) -- (319.576bp,149.76bp);
+  \path[fill=qcG] (318.303bp,151.032bp) -- (319.831bp,147.469bp) -- (321.867bp,149.505bp) -- cycle;
+  \node[anchor=north west,text=qcG,font=\fontsize{9}{10.8}\selectfont] at (339.212bp,130.123bp) {peak};
+  % marey-key: figure/panel-0-0/axis-x
+  % marey-role: axis -- t [s]
+  % marey-data: side = bottom
+  % marey-data: unit = s
+  % marey-data: prefix =
+  % marey-data: ticks = 7
+  % marey-data: tick-rule = all
+  \path[draw=qcH,line width=0.675bp] (42.76bp,38.575bp) -- (463.245bp,38.575bp);
+  \path[draw=qcH,line width=0.675bp] (61.873bp,38.575bp) -- (61.873bp,36.325bp) (125.583bp,38.575bp) -- (125.583bp,36.325bp) (189.293bp,38.575bp) -- (189.293bp,36.325bp) (253.003bp,38.575bp) -- (253.003bp,36.325bp) (316.712bp,38.575bp) -- (316.712bp,36.325bp) (380.422bp,38.575bp) -- (380.422bp,36.325bp) (444.132bp,38.575bp) -- (444.132bp,36.325bp);
+  \node[anchor=north,text=qcG,font=\fontsize{9}{10.8}\selectfont] at (61.873bp,33.325bp) {0.0};
+  \node[anchor=north,text=qcG,font=\fontsize{9}{10.8}\selectfont] at (125.583bp,33.325bp) {0.5};
+  \node[anchor=north,text=qcG,font=\fontsize{9}{10.8}\selectfont] at (189.293bp,33.325bp) {1.0};
+  \node[anchor=north,text=qcG,font=\fontsize{9}{10.8}\selectfont] at (253.003bp,33.325bp) {1.5};
+  \node[anchor=north,text=qcG,font=\fontsize{9}{10.8}\selectfont] at (316.712bp,33.325bp) {2.0};
+  \node[anchor=north,text=qcG,font=\fontsize{9}{10.8}\selectfont] at (380.422bp,33.325bp) {2.5};
+  \node[anchor=north,text=qcG,font=\fontsize{9}{10.8}\selectfont] at (444.132bp,33.325bp) {3.0};
+  \node[anchor=north,text=qcG,font=\fontsize{10}{12}\selectfont] at (253.003bp,19.75bp) {t [s]};
+  % marey-key: figure/panel-0-0/axis-y
+  % marey-role: axis -- x [m]
+  % marey-data: side = left
+  % marey-data: unit = m
+  % marey-data: prefix =
+  % marey-data: ticks = 4
+  % marey-data: tick-rule = all
+  \path[draw=qcH,line width=0.675bp] (42.76bp,38.575bp) -- (42.76bp,232.838bp);
+  \path[draw=qcH,line width=0.675bp] (42.76bp,41.109bp) -- (40.51bp,41.109bp) (42.76bp,91.798bp) -- (40.51bp,91.798bp) (42.76bp,142.486bp) -- (40.51bp,142.486bp) (42.76bp,193.174bp) -- (40.51bp,193.174bp);
+  \node[anchor=east,text=qcG,font=\fontsize{9}{10.8}\selectfont] at (37.51bp,41.109bp) {0.0};
+  \node[anchor=east,text=qcG,font=\fontsize{9}{10.8}\selectfont] at (37.51bp,91.798bp) {0.5};
+  \node[anchor=east,text=qcG,font=\fontsize{9}{10.8}\selectfont] at (37.51bp,142.486bp) {1.0};
+  \node[anchor=east,text=qcG,font=\fontsize{9}{10.8}\selectfont] at (37.51bp,193.174bp) {1.5};
+  \node[anchor=base,text=qcG,rotate=90,font=\fontsize{10}{12}\selectfont] at (19.75bp,135.706bp) {x [m]};
+\end{tikzpicture}

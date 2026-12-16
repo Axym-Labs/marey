@@ -1109,3 +1109,15 @@ module ShapeMorph =
         let before = x0 fig
         let after = x0 ((Storyboard.stages story).At 1.0<s>).Figure.Value
         Assert.Equal(before, after, 9)
+
+    /// **A canvas draws no legend** unless asked: its layers are named to be placed and told
+    /// about, not keyed. `withLegend` still puts one on.
+    [<Fact>]
+    let ``a canvas has no legend unless asked`` () =
+        let fig =
+            Chart.canvas U.metre U.metre (-1.0<m>, 1.0<m>) (-1.0<m>, 1.0<m>)
+            |> Chart.addCircle U.metre U.metre (0.0<m>, 0.0<m>) 0.5<m>
+            |> Chart.withName "c"
+
+        Assert.Equal(LegendNone, fig.Panels.[0].Legend)
+        Assert.Equal(LegendTopRight, (fig |> Chart.withLegend LegendTopRight).Panels.[0].Legend)

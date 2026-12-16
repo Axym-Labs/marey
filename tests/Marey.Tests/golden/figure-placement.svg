@@ -1,0 +1,60 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="640" height="360" viewBox="0 0 640 360">
+  <defs>
+    <clipPath id="qc" clipPathUnits="userSpaceOnUse"><path d="M0 360L640 360L640 0L0 0Z"/></clipPath>
+  </defs>
+  <g id="figure">
+    <path d="M0 360L640 360L640 0L0 0Z" fill="#ffffff"/>
+    <g id="figure_panel-0-0">
+      <g role="graphics-object" data-marey-role="other:panel" aria-label="panel" data-row="0" data-col="0" data-layers="10" data-x-tick-rule="all" data-y-tick-rule="all">
+        <g clip-path="url(#qc)">
+          <g id="figure_panel-0-0_layer-1">
+            <g role="graphics-object" data-marey-role="series" aria-label="F" data-series="F" data-points="1">
+              <path d="M160 228L380.87 117.565" fill="none" stroke="#d55e00" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+              <path d="M384 116L376.487 116.626L378.991 121.635Z" fill="#d55e00"/>
+            </g>
+          </g>
+          <g id="figure_panel-0-0_layer-2">
+            <g role="graphics-object" data-marey-role="series" aria-label="series" data-series="" data-points="1">
+              <text x="403.67" y="175.066" font-family="Inter, -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, Helvetica Neue, Arial, sans-serif" font-size="12" text-anchor="middle" fill="#009e73">right</text>
+            </g>
+          </g>
+          <g id="figure_panel-0-0_layer-3">
+            <g role="graphics-object" data-marey-role="series" aria-label="series" data-series="" data-points="1">
+              <text x="143.996" y="175.066" font-family="Inter, -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, Helvetica Neue, Arial, sans-serif" font-size="12" text-anchor="middle" fill="#e69f00">left</text>
+            </g>
+          </g>
+          <g id="figure_panel-0-0_layer-4">
+            <g role="graphics-object" data-marey-role="series" aria-label="series" data-series="" data-points="1">
+              <text x="272" y="109.516" font-family="Inter, -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, Helvetica Neue, Arial, sans-serif" font-size="12" text-anchor="middle" fill="#56b4e9">above</text>
+            </g>
+          </g>
+          <g id="figure_panel-0-0_layer-5">
+            <g role="graphics-object" data-marey-role="series" aria-label="series" data-series="" data-points="1">
+              <text x="272" y="240.616" font-family="Inter, -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, Helvetica Neue, Arial, sans-serif" font-size="12" text-anchor="middle" fill="#cc79a7">below</text>
+            </g>
+          </g>
+          <g id="figure_panel-0-0_layer-6">
+            <g role="graphics-object" data-marey-role="series" aria-label="series" data-series="" data-points="1">
+              <text x="528" y="124.616" font-family="Inter, -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, Helvetica Neue, Arial, sans-serif" font-size="12" text-anchor="middle" fill="#f0e442">top edge</text>
+            </g>
+          </g>
+          <g id="figure_panel-0-0_layer-7">
+            <g role="graphics-object" data-marey-role="series" aria-label="a" data-series="a" data-points="1">
+              <text x="464" y="301" font-family="Inter, -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, Helvetica Neue, Arial, sans-serif" font-size="12" text-anchor="middle" fill="#000000">one</text>
+            </g>
+          </g>
+          <g id="figure_panel-0-0_layer-8">
+            <g role="graphics-object" data-marey-role="series" aria-label="b" data-series="b" data-points="1">
+              <text x="489.344" y="301" font-family="Inter, -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, Helvetica Neue, Arial, sans-serif" font-size="12" text-anchor="middle" fill="#0072b2">two</text>
+            </g>
+          </g>
+          <g id="figure_panel-0-0_layer-9">
+            <g role="graphics-object" data-marey-role="series" aria-label="c" data-series="c" data-points="1">
+              <text x="518.354" y="301" font-family="Inter, -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, Helvetica Neue, Arial, sans-serif" font-size="12" text-anchor="middle" fill="#d55e00">three</text>
+            </g>
+          </g>
+        </g>
+      </g>
+    </g>
+  </g>
+</svg>

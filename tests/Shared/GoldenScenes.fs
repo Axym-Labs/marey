@@ -1717,6 +1717,105 @@ module Films =
         |> Chart.withYDomain 0.0 3.2
         |> drawnOn (drawOnWith 0.3)
 
+/// M12b's diagrams: a canvas of shapes, arrowheads, the physics marks, placement, and a cast
+/// revealed part by part.
+module Diagrams =
+
+    open Marey.Storyboard
+
+    let surface: Extent<px> = { Width = 640.0<px>; Height = 360.0<px> }
+    let private canvas = Chart.canvas U.metre U.metre (-2.0<m>, 2.0<m>) (-1.125<m>, 1.125<m>)
+
+    /// Every shape kind on a canvas edge to edge: a circle, an ellipse, an arc, a filled polygon,
+    /// a rectangle, a path of a cubic, and a dot.
+    let shapes: Figure =
+        canvas
+        |> Chart.addCircle U.metre U.metre (-1.4<m>, 0.5<m>) 0.4<m>
+        |> Chart.addEllipse U.metre U.metre (-0.4<m>, 0.5<m>) 0.5<m> 0.3<m>
+        |> Chart.addArc U.metre U.metre (0.7<m>, 0.4<m>) 0.4<m> 0.0<rad> 2.0<rad>
+        |> Chart.addPolygon U.metre U.metre [ 1.2<m>; 1.8<m>; 1.5<m> ] [ 0.2<m>; 0.2<m>; 0.9<m> ]
+        |> Chart.withStyle (Geom.withFillOpacity 0.4)
+        |> Chart.addRect U.metre U.metre (-1.8<m>, -0.9<m>) (-1.0<m>, -0.3<m>)
+        |> Chart.addPath
+            U.metre
+            U.metre
+            [ MoveTo { X = -0.6<nd>; Y = -0.8<nd> }
+              CubicTo({ X = -0.2<nd>; Y = 0.0<nd> }, { X = 0.4<nd>; Y = -1.0<nd> }, { X = 0.8<nd>; Y = -0.3<nd> }) ]
+        |> Chart.addDot U.metre U.metre (1.4<m>, -0.6<m>) 6.0<px>
+
+    /// Heads on a segment (both ends), on a line's last point, on an arrow and a vector, and on an
+    /// annotation's arrow, in a plot with axes.
+    let arrows: Figure =
+        Chart.lineIn U.second U.metre [ 0.0<s>; 1.0<s>; 2.0<s>; 3.0<s> ] [ 0.2<m>; 0.9<m>; 1.1<m>; 1.6<m> ]
+        |> Chart.withHead (Some(Geom.headFor 1.5<px>))
+        |> Chart.addSegmentIn U.second U.metre [| 0.5<s> |] [| 1.8<m> |] [| 2.5<s> |] [| 1.8<m> |]
+        |> Chart.withHead (Some { Geom.headFor 1.5<px> with At = HeadAtBoth })
+        |> Chart.addArrow U.second U.metre (0.5<s>, 0.0<m>) (1.5<s>, 0.5<m>)
+        |> Chart.addVector U.second U.metre (2.0<s>, 0.2<m>) (0.6<s>, 0.0<m>)
+        |> Chart.annotate U.second U.metre 2.0<s> 1.1<m> "peak"
+        |> Chart.withTextOffset 30.0<px> -30.0<px>
+        |> Chart.withArrow ArrowStraight
+
+    /// The six marks: a brace with its label, an angle and a right angle, a dimension with its
+    /// prefixed length, a number line, a spring and a ground.
+    let marks: Figure =
+        canvas
+        |> Chart.addBrace U.metre U.metre (-1.8<m>, 0.6<m>) (-0.6<m>, 0.6<m>) "L"
+        |> Chart.addSegmentIn U.metre U.metre [| 0.0<m>; 0.0<m> |] [| 0.2<m>; 0.2<m> |] [| 0.8<m>; 0.6<m> |] [| 0.2<m>; 0.75<m> |]
+        |> Chart.addAngle U.metre U.metre (0.0<m>, 0.2<m>) (0.8<m>, 0.2<m>) (0.6<m>, 0.75<m>) "α"
+        |> Chart.addSegmentIn U.metre U.metre [| 1.2<m>; 1.2<m> |] [| 0.2<m>; 0.2<m> |] [| 1.8<m>; 1.2<m> |] [| 0.2<m>; 0.8<m> |]
+        |> Chart.addAngle U.metre U.metre (1.2<m>, 0.2<m>) (1.8<m>, 0.2<m>) (1.2<m>, 0.8<m>) ""
+        |> Chart.addDimension U.metre U.metre (-1.8<m>, -0.1<m>) (-1.8<m> + 0.0042<m>, -0.1<m>)
+        |> Chart.addDimension U.metre U.metre (-1.2<m>, -0.1<m>) (-0.2<m>, -0.1<m>)
+        |> Chart.addNumberLine U.metre U.metre (0.2<m>, -0.2<m>) (1.5<m>, -0.2<m>) U.second (0.0<s>, 0.004<s>) "t"
+        |> Chart.addSpring U.metre U.metre (-1.8<m>, -0.7<m>) (-0.4<m>, -0.7<m>) 6
+        |> Chart.addGround U.metre U.metre (0.0<m>, -0.9<m>) (1.8<m>, -0.9<m>)
+
+    /// Labels placed against an arrow on its four sides, one aligned to its top edge, and three
+    /// arranged in a row.
+    let placement: Figure =
+        let label (text: string) (fig: Figure) = fig |> Chart.addTextIn U.metre U.metre [ 0.0<m> ] [ 0.0<m> ] [ text ]
+
+        canvas
+        |> Chart.addArrow U.metre U.metre (-1.0<m>, -0.3<m>) (0.4<m>, 0.4<m>)
+        |> Chart.withName "F"
+        |> label "right" |> Chart.nextTo "F" Side.Right 8.0<px>
+        |> label "left" |> Chart.nextTo "F" Side.Left 8.0<px>
+        |> label "above" |> Chart.nextTo "F" Side.Above 4.0<px>
+        |> label "below" |> Chart.nextTo "F" Side.Below 4.0<px>
+        // Aligned only across: its x is its own data's, its top on the arrow's top.
+        |> Chart.addTextIn U.metre U.metre [ 1.3<m> ] [ 0.0<m> ] [ "top edge" ]
+        |> Chart.alignTo "F" Edge.Top
+        |> Chart.addTextIn U.metre U.metre [ 0.9<m> ] [ -0.8<m> ] [ "one" ]
+        |> Chart.withName "a"
+        |> label "two" |> Chart.withName "b"
+        |> label "three" |> Chart.withName "c"
+        |> Chart.arrange [ "a"; "b"; "c" ] Side.Right 6.0<px>
+
+    /// A cast staged hidden and revealed in turn: ground, a block, a force grown from its tail and
+    /// its label, then indicated.
+    let castReveal: Story<unit> =
+        let fig =
+            Chart.canvas U.metre U.metre (-1.0<m>, 1.0<m>) (-0.625<m>, 0.625<m>)
+            |> Chart.addGround U.metre U.metre (-0.9<m>, -0.3<m>) (0.9<m>, -0.3<m>)
+            |> Chart.withName "ground"
+            |> Chart.addRect U.metre U.metre (-0.25<m>, -0.3<m>) (0.25<m>, 0.1<m>)
+            |> Chart.withName "block"
+            |> Chart.addVector U.metre U.metre (0.25<m>, -0.1<m>) (0.4<m>, 0.0<m>)
+            |> Chart.withName "push"
+            |> Chart.addTextIn U.metre U.metre [ 0.0<m> ] [ 0.0<m> ] [ "F" ]
+            |> Chart.nextTo "push" Side.Above 4.0<px>
+            |> Chart.withName "label"
+
+        scene {
+            let! h = stage fig
+            do! reveal (h.Layer "ground") |> over 0.4<s>
+            do! reveal (h.Layer "block") |> over 0.4<s>
+            do! growFrom (h.Layer "push") |> over 0.6<s>
+            do! reveal (h.Layer "label") |> over 0.2<s>
+            do! indicate (h.Layer "push") |> over 0.4<s>
+        }
+
 /// Every SVG baseline, by file name without the extension, and how to render it.
 /// Every golden's scene, the figures compiled against a measurer: what a backend other than SVG
 /// draws (the GPU's gate 6, the canvas's gate 13).
@@ -1772,7 +1871,12 @@ let scenesWith (m: ITextMeasurer) : (string * Extent<px> * Node) list =
         fig "figure-image-array" GridsAndMarks.surface GridsAndMarks.imageArray
         "film-draw-on-line", Films.surface, Films.sheet m Films.line
         "film-draw-on-bars", Films.surface, Films.sheet m Films.bars
-        "film-create-shape", Films.surface, Films.sheet m Films.shapes ]
+        "film-create-shape", Films.surface, Films.sheet m Films.shapes
+        fig "figure-canvas-shapes" Diagrams.surface Diagrams.shapes
+        fig "figure-arrows" Diagrams.surface Diagrams.arrows
+        fig "figure-marks" Diagrams.surface Diagrams.marks
+        fig "figure-placement" Diagrams.surface Diagrams.placement
+        "film-cast-reveal", Films.surface, Films.sheet m Diagrams.castReveal ]
 
 let svg: (string * (unit -> string)) list =
     let wide = Chart.size 480.0 300.0
@@ -1825,7 +1929,12 @@ let svg: (string * (unit -> string)) list =
         "figure-image-array", figureAt GridsAndMarks.surface GridsAndMarks.imageArray
         "film-draw-on-line", (fun () -> SvgBackend.render Films.surface (Films.sheet TextMeasure.approx Films.line))
         "film-draw-on-bars", (fun () -> SvgBackend.render Films.surface (Films.sheet TextMeasure.approx Films.bars))
-        "film-create-shape", (fun () -> SvgBackend.render Films.surface (Films.sheet TextMeasure.approx Films.shapes)) ]
+        "film-create-shape", (fun () -> SvgBackend.render Films.surface (Films.sheet TextMeasure.approx Films.shapes))
+        "figure-canvas-shapes", figureAt Diagrams.surface Diagrams.shapes
+        "figure-arrows", figureAt Diagrams.surface Diagrams.arrows
+        "figure-marks", figureAt Diagrams.surface Diagrams.marks
+        "figure-placement", figureAt Diagrams.surface Diagrams.placement
+        "film-cast-reveal", (fun () -> SvgBackend.render Films.surface (Films.sheet TextMeasure.approx Diagrams.castReveal)) ]
 #if !FABLE_COMPILER
     @ [ "figure-rasterized", Rasterized.svg ]
 #endif

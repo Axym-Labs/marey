@@ -381,6 +381,20 @@ module Figures =
               "film-create-shape", GoldenScenes.Films.shapes ] do
             check (name + ".tex") (TikzBackend.render GoldenScenes.Films.surface (GoldenScenes.Films.sheet TextMeasure.approx story))
 
+    /// M12b's diagrams: a canvas of shapes, arrowheads, the marks, placement, and a cast revealed.
+    [<Fact>]
+    let ``diagrams`` () =
+        let d = GoldenScenes.Diagrams.surface
+
+        for name, fig in
+            [ "figure-canvas-shapes", GoldenScenes.Diagrams.shapes
+              "figure-arrows", GoldenScenes.Diagrams.arrows
+              "figure-marks", GoldenScenes.Diagrams.marks
+              "figure-placement", GoldenScenes.Diagrams.placement ] do
+            check (name + ".tex") (Chart.render TikzBackend.render d fig)
+
+        check "film-cast-reveal.tex" (TikzBackend.render GoldenScenes.Films.surface (GoldenScenes.Films.sheet TextMeasure.approx GoldenScenes.Diagrams.castReveal))
+
     /// The publication box: frame, inward and mirrored ticks, minor ticks.
     [<Fact>]
     let ``the publication theme`` () =

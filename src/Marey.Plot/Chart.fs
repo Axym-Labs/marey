@@ -2760,6 +2760,9 @@ module Chart =
     ///
     /// Layers added to a canvas (`addCircle`, `addArrow`, `addLine`, …) do not widen its domain.
     /// A canvas holds one layer of its own, which draws nothing and carries the domain.
+    ///
+    /// A canvas draws **no legend** unless `withLegend` asks for one: its layers are named to be
+    /// placed against (`nextTo`) and told about (`h.Layer`), and a diagram labels its parts.
     let internal canvas (ux: U<'ux>) (uy: U<'uy>) (x0: float<'ux>, x1: float<'ux>) (y0: float<'uy>, y1: float<'uy>) : Figure =
         let ok (a: float) (b: float) = finiteNum a && finiteNum b && a < b
 
@@ -2775,7 +2778,7 @@ module Chart =
 
         ofSeries (GeomShape(ShapePath [||])) s
         |> withAxesLook AxisHidden
-        |> mapLast (fun p -> { p with Canvas = true; Aspect = Some Aspect.Equal })
+        |> mapLast (fun p -> { p with Canvas = true; Aspect = Some Aspect.Equal; Legend = LegendNone })
 
     /// A shape's series: its own points, which put it in the domain of a panel that is not a
     /// canvas.

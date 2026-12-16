@@ -1,0 +1,81 @@
+canvas.width = 1280
+canvas.height = 720
+setTransform 2 0 0 2 0 0
+clearRect 0 0 640 360
+fillStyle = rgba(255,255,255,1)
+fillRect 0 0 640 360
+beginPath
+moveTo 0 360
+lineTo 640 360
+lineTo 640 0
+lineTo 0 0
+closePath
+fillStyle = rgba(255,255,255,1)
+fill nonzero
+save
+beginPath
+moveTo 0 360
+lineTo 640 360
+lineTo 640 0
+lineTo 0 0
+closePath
+clip nonzero
+beginPath
+moveTo 160 228
+lineTo 380.87 117.565
+strokeStyle = rgba(213,94,0,1)
+lineWidth = 2
+miterLimit = 4
+lineCap = round
+lineJoin = round
+setLineDash []
+lineDashOffset = 0
+stroke
+beginPath
+moveTo 384 116
+lineTo 376.487 116.626
+lineTo 378.991 121.635
+closePath
+fillStyle = rgba(213,94,0,1)
+fill nonzero
+save
+font = 400 12px "Inter", "-apple-system", "BlinkMacSystemFont", "Segoe UI", "Roboto", "Helvetica Neue", "Arial", sans-serif
+fillStyle = rgba(0,158,115,1)
+fillText 392 175.066 "right"
+restore
+save
+font = 400 12px "Inter", "-apple-system", "BlinkMacSystemFont", "Segoe UI", "Roboto", "Helvetica Neue", "Arial", sans-serif
+fillStyle = rgba(230,159,0,1)
+fillText 135.992 175.066 "left"
+restore
+save
+font = 400 12px "Inter", "-apple-system", "BlinkMacSystemFont", "Segoe UI", "Roboto", "Helvetica Neue", "Arial", sans-serif
+fillStyle = rgba(86,180,233,1)
+fillText 255.656 109.516 "above"
+restore
+save
+font = 400 12px "Inter", "-apple-system", "BlinkMacSystemFont", "Segoe UI", "Roboto", "Helvetica Neue", "Arial", sans-serif
+fillStyle = rgba(204,121,167,1)
+fillText 256.328 240.616 "below"
+restore
+save
+font = 400 12px "Inter", "-apple-system", "BlinkMacSystemFont", "Segoe UI", "Roboto", "Helvetica Neue", "Arial", sans-serif
+fillStyle = rgba(240,228,66,1)
+fillText 504.648 124.616 "top edge"
+restore
+save
+font = 400 12px "Inter", "-apple-system", "BlinkMacSystemFont", "Segoe UI", "Roboto", "Helvetica Neue", "Arial", sans-serif
+fillStyle = rgba(0,0,0,1)
+fillText 453.992 301 "one"
+restore
+save
+font = 400 12px "Inter", "-apple-system", "BlinkMacSystemFont", "Segoe UI", "Roboto", "Helvetica Neue", "Arial", sans-serif
+fillStyle = rgba(0,114,178,1)
+fillText 480.008 301 "two"
+restore
+save
+font = 400 12px "Inter", "-apple-system", "BlinkMacSystemFont", "Segoe UI", "Roboto", "Helvetica Neue", "Arial", sans-serif
+fillStyle = rgba(213,94,0,1)
+fillText 504.68 301 "three"
+restore
+restore

@@ -1,0 +1,122 @@
+canvas.width = 1280
+canvas.height = 720
+setTransform 2 0 0 2 0 0
+clearRect 0 0 640 360
+fillStyle = rgba(255,255,255,1)
+fillRect 0 0 640 360
+beginPath
+moveTo 0 360
+lineTo 640 360
+lineTo 640 0
+lineTo 0 0
+closePath
+fillStyle = rgba(255,255,255,1)
+fill nonzero
+save
+beginPath
+moveTo 0 360
+lineTo 640 360
+lineTo 640 0
+lineTo 0 0
+closePath
+clip nonzero
+beginPath
+moveTo 160 100
+bezierCurveTo 160 64.654 131.346 36 96 36
+bezierCurveTo 60.654 36 32 64.654 32 100
+bezierCurveTo 32 135.346 60.654 164 96 164
+bezierCurveTo 131.346 164 160 135.346 160 100
+closePath
+strokeStyle = rgba(213,94,0,1)
+lineWidth = 2
+miterLimit = 4
+lineCap = round
+lineJoin = round
+setLineDash []
+lineDashOffset = 0
+stroke
+beginPath
+moveTo 336 100
+bezierCurveTo 336 73.49 300.183 52 256 52
+bezierCurveTo 211.817 52 176 73.49 176 100
+bezierCurveTo 176 126.51 211.817 148 256 148
+bezierCurveTo 300.183 148 336 126.51 336 100
+closePath
+strokeStyle = rgba(0,158,115,1)
+lineWidth = 2
+miterLimit = 4
+lineCap = round
+lineJoin = round
+setLineDash []
+lineDashOffset = 0
+stroke
+beginPath
+moveTo 496 116
+bezierCurveTo 496 94.211 484.914 73.919 466.579 62.146
+bezierCurveTo 448.244 50.373 425.179 48.737 405.367 57.805
+strokeStyle = rgba(230,159,0,1)
+lineWidth = 2
+miterLimit = 4
+lineCap = round
+lineJoin = round
+setLineDash []
+lineDashOffset = 0
+stroke
+beginPath
+moveTo 512 148
+lineTo 608 148
+lineTo 560 36
+closePath
+fillStyle = rgba(86,180,233,0.4)
+fill nonzero
+strokeStyle = rgba(86,180,233,1)
+lineWidth = 2
+miterLimit = 4
+lineCap = round
+lineJoin = round
+setLineDash []
+lineDashOffset = 0
+stroke
+beginPath
+moveTo 32 324
+lineTo 160 324
+lineTo 160 228
+lineTo 32 228
+closePath
+strokeStyle = rgba(204,121,167,1)
+lineWidth = 2
+miterLimit = 4
+lineCap = round
+lineJoin = round
+setLineDash []
+lineDashOffset = 0
+stroke
+beginPath
+moveTo 224 308
+bezierCurveTo 288 180 384 340 448 228
+strokeStyle = rgba(240,228,66,1)
+lineWidth = 2
+miterLimit = 4
+lineCap = round
+lineJoin = round
+setLineDash []
+lineDashOffset = 0
+stroke
+beginPath
+moveTo 550 276
+bezierCurveTo 550 272.686 547.314 270 544 270
+bezierCurveTo 540.686 270 538 272.686 538 276
+bezierCurveTo 538 279.314 540.686 282 544 282
+bezierCurveTo 547.314 282 550 279.314 550 276
+closePath
+fillStyle = rgba(0,0,0,1)
+fill nonzero
+strokeStyle = rgba(0,0,0,1)
+lineWidth = 2
+miterLimit = 4
+lineCap = round
+lineJoin = round
+setLineDash []
+lineDashOffset = 0
+stroke
+restore
