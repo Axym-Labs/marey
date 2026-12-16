@@ -67,7 +67,9 @@ of them.
   bars, band or peak fits: `Chart.uncertain l t |> Chart.withUncertaintyName "Standardunsicherheit"`.
   `Chart.renameLegendEntry` renames an entry on every panel by its text.
 - **`Layer.JoinsNext`** marks a layer drawn as part of the series of the layer after it, as the
-  error bars of `Chart.uncertain` and the band of `Chart.fitBand` are.
+  error bars of `Chart.uncertain` and the band of `Chart.fitBand` are. A record expression that
+  names every field, and C#'s `new Layer(…)`, now name it too; package validation records the old
+  constructor as gone (`src/Marey.Plot/CompatibilitySuppressions.xml`).
 - **A decimal comma in a report.** `ReportFormat` has a `DecimalMark`, so
   `{ Uncertain.reportFormat with DecimalMark = "," }` writes `9,811(44) m·s⁻²` for a German or
   French text. `Latex` writes the comma as `{,}`; `Siunitx` keeps the point, which the document's
