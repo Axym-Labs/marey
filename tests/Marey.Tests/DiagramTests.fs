@@ -1087,3 +1087,25 @@ module ShapeMorph =
             Assert.Equal(0.0, float y, 9)
             Assert.Equal(6.0<px>, r)
         | g -> failwithf "expected a dot, got %A" g
+
+    /// **A moved dot keeps the axis where it was.** A lone point's domain is only the padding it
+    /// was given; moved, it is given afresh, or the axis would read the old padding as a domain to
+    /// keep (`examples/incline.fsx`: a dot moved to t = 0.3 s held the time axis open to −1 s).
+    [<Fact>]
+    let ``a moved dot does not widen its axis`` () =
+        let fig =
+            Chart.lineIn U.second U.metre [ 0.0<s>; 1.0<s> ] [ 0.0<m>; 1.0<m> ]
+            |> Chart.addDot U.second U.metre (0.0<s>, 0.0<m>) 5.0<px>
+            |> Chart.withName "now"
+
+        let story =
+            scene {
+                let! h = draw fig
+                do! moveBy (0.3, 0.3) (h.Layer "now") |> over 1.0<s>
+            }
+
+        let shot = Chart.arrangeFor TextMeasure.approx (Chart.size 400.0 300.0) fig
+        let x0 (f: Figure) = (Chart.panelsIn TextMeasure.approx shot f).[0].X.Invert 0.0<nd>
+        let before = x0 fig
+        let after = x0 ((Storyboard.stages story).At 1.0<s>).Figure.Value
+        Assert.Equal(before, after, 9)

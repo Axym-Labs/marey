@@ -243,6 +243,15 @@ module Chart =
     let text (x: Q<'ux>) (y: Q<'uy>) (labels: seq<string>) : Figure =
         textIn x.Unit y.Unit x y labels
 
+    /// `textIn` added to the last panel as a layer of its own, as a diagram's labels are: one
+    /// label at a point, then `Chart.nextTo` to keep it beside a part (M12b).
+    let addTextIn (ux: U<'ux>) (uy: U<'uy>) (x: seq<float<'ux>>) (y: seq<float<'uy>>) (labels: seq<string>) (fig: Figure) : Figure =
+        Marey.Chart.add (textIn ux uy x y labels) fig
+
+    /// `addTextIn` with the witnesses the series carry.
+    let addText (x: Q<'ux>) (y: Q<'uy>) (labels: seq<string>) (fig: Figure) : Figure =
+        addTextIn x.Unit y.Unit x y labels fig
+
 
     /// Add a second (third, …) series to the last panel.
     ///

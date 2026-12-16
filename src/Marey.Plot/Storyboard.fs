@@ -994,10 +994,28 @@ module Storyboard =
             l.Data.Accept
                 { new ISeriesConsumer<PackedSeries> with
                     member _.Apply<[<Measure>] 'ux, [<Measure>] 'uy>(s: Series<'ux, 'uy>) =
+                        // The domain goes with the data. One that was only the padding a series
+                        // is given is given afresh around the moved data, as a lone point's is not
+                        // its padding shifted, and an axis reads a padding it does not recognise
+                        // as a domain to keep (a dot at t = 0.3 s held the axis open to −1 s).
+                        // Any other domain, stated or widened, moves by the displacement.
+                        let move (sc: Scale<'u>) (xs: float<'u>[]) (xs': float<'u>[]) (d: float<'u>) =
+                            match sc.Kind, Scale.paddedDomain 0.05 xs, Scale.paddedDomain 0.05 xs' with
+                            | ScaleKind.Linear, Some auto, Some auto' when auto = sc.Domain -> Scale.withDomain auto' sc
+                            | ScaleKind.Linear, _, _ -> Scale.withDomain (fst sc.Domain + d, snd sc.Domain + d) sc
+                            | _ -> sc
+
+                        let ddx = LanguagePrimitives.FloatWithMeasure<'ux> dx
+                        let ddy = LanguagePrimitives.FloatWithMeasure<'uy> dy
+                        let x' = s.X |> Array.map (fun x -> x + ddx)
+                        let y' = s.Y |> Array.map (fun y -> y + ddy)
+
                         Erase.packSeries
                             { s with
-                                X = s.X |> Array.map (fun x -> x + LanguagePrimitives.FloatWithMeasure<'ux> dx)
-                                Y = s.Y |> Array.map (fun y -> y + LanguagePrimitives.FloatWithMeasure<'uy> dy) } }
+                                X = x'
+                                Y = y'
+                                XScale = move s.XScale s.X x' ddx
+                                YScale = move s.YScale s.Y y' ddy } }
 
         let px (x: float<'p>) = x + LanguagePrimitives.FloatWithMeasure<'p> dx
         let py (y: float<'p>) = y + LanguagePrimitives.FloatWithMeasure<'p> dy

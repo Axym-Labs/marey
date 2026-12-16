@@ -2729,6 +2729,18 @@ namespace Marey.UnitsOfMeasure
           x: Marey.Q<'ux> ->
             y: Marey.Q<'uy> -> labels: string seq -> Marey.Figure
 
+        val addTextIn:
+          ux: Marey.U<'ux> ->
+            uy: Marey.U<'uy> ->
+            x: float<'ux> seq ->
+            y: float<'uy> seq ->
+            labels: string seq -> fig: Marey.Figure -> Marey.Figure
+
+        val addText:
+          x: Marey.Q<'ux> ->
+            y: Marey.Q<'uy> ->
+            labels: string seq -> fig: Marey.Figure -> Marey.Figure
+
         val addLineIn:
           ux: Marey.U<'ux> ->
             uy: Marey.U<'uy> ->

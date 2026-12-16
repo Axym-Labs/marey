@@ -136,6 +136,10 @@ of them.
   into a circle) through `Morph.paths` with aligned starts, so it does not twist, and its colour,
   width and opacities go with it; two dots move and resize together. Anything else morphs by its
   data, as before.
+- **`Chart.addTextIn` and `Chart.addText`**: text as a layer of its own on the last panel, as a
+  diagram's labels are, to be kept beside a part by `Chart.nextTo`.
+- **`examples/incline.fsx`**: a free-body diagram staged part by part, then a block sliding with its
+  forces and labels while a dot follows its position on a plot beside it.
 - **`Storyboard.outline`**: a story as a timeline, one `OutlineStep` per step (its verb, the keys it
   acts on, its start and duration in seconds), read by running the story's builder once and drawing
   nothing, as `Storyboard.duration` does. For a timeline view such as Tambour's.
