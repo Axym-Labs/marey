@@ -117,6 +117,14 @@ of them.
   (`Chart.Brace(…)`, …). Their sizes across are px, set by `Chart.withMarkSize`; they are drawn in the
   theme's ink, as annotations are, and draw on by arc length. New: the `GeomMark` case over the open
   `MarkOf`.
+- **Placing one layer against another** (M12b). `Chart.nextTo key side gap` puts the last layer on
+  a `Side` of the layer named `key`, `gap` px from its box and centred on it; `Chart.alignTo key
+  edge` lines up one `Edge`; `Chart.arrange keys side gap` sets layers in a row; `Chart.withPlace`
+  takes a `Place` (`NextTo`, `AlignTo`, `At` a point). Places are resolved when the figure is laid
+  out, against what each layer measures there with the figure's own measurer, text included, so a
+  label stays beside an arrow's tip at any extent and in every frame of a film; a cycle is refused
+  naming its layers. A placed layer is moved by one translation inside its key and does not widen
+  its panel's domain. New: the field `Layer.Place: Place option`, and `Side`, `Edge`, `Place`.
 
 ### Changed
 

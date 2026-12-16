@@ -1,5 +1,41 @@
 namespace Marey
 
+/// The side of another object a placed one goes on (`Chart.nextTo`), on the page.
+///
+/// **An open union**: a minor release may add a case, so a `match` over it keeps a wildcard case.
+[<RequireQualifiedAccess>]
+type Side =
+    | Left
+    | Right
+    | Above
+    | Below
+
+/// An edge two objects share once one is aligned to the other (`Chart.alignTo`), on the page.
+///
+/// **An open union**: a minor release may add a case, so a `match` over it keeps a wildcard case.
+[<RequireQualifiedAccess>]
+type Edge =
+    | Left
+    | Right
+    | Top
+    | Bottom
+
+/// **Where a layer goes, relative to another** (M12b, D293): resolved when the figure is laid
+/// out, against what each layer measures on the page, text included, so a label set beside an
+/// arrow's tip stays beside it at any extent and in every frame of a film. The other layer is
+/// named by its name (`Chart.withName`) on the same panel. A placed layer is moved whole, by
+/// one translation, and does not widen its panel's domain.
+///
+/// **An open union**: a minor release may add a case, so a `match` over it keeps a wildcard case.
+[<RequireQualifiedAccess>]
+type Place =
+    /// Beside the layer named `key`, on `side`, `gap` px from its box, centred on it across.
+    | NextTo of key: string * side: Side * gap: float<px>
+    /// Moved across so that one of its edges is on the same edge of the layer named `key`.
+    | AlignTo of key: string * edge: Edge
+    /// Centred on a point, in the panel's own numbers.
+    | At of x: float * y: float
+
 /// One drawn thing: data, a geom, and a style.
 ///
 /// `Data` is a `PackedSeries` — a rank-2 existential — which is what lets a `Figure` hold a
@@ -64,7 +100,11 @@ type Layer =
       /// layers, error bars before their points or a band under its curve, sets it on every
       /// layer but the last, so `Chart.withColor` given after it paints the whole series rather
       /// than the last layer alone. `false` for a layer that is a series of its own.
-      JoinsNext: bool }
+      JoinsNext: bool
+
+      /// **Where the layer goes relative to another** (`Chart.nextTo`, `alignTo`, `arrange`),
+      /// resolved at layout against measured boxes, or `None` for where its data puts it.
+      Place: Place option }
 
 /// A secondary axis's map from the primary axis's numbers to its own and back, kept out
 /// of structural equality as `TickFormatter` is: it compares by reference.
@@ -815,6 +855,215 @@ module PanelView =
 ///    because the plan only ever coarsens the labels, and a coarser plan needs no more room.
 /// 3. **Outer then inner grid**: the figure is a grid of panels; each panel is a grid of
 ///    gutters. Same solver, twice, which is the entire argument for having a solver.
+/// **Placement** (M12b, D293): the box each layer measures on the page, and the translation
+/// that puts a placed layer where its `Place` says, resolved in dependency order in one pass.
+module internal Placement =
+
+    /// A box on the page, px, y up, the plot's corner at the origin.
+    type Box =
+        { X0: float
+          Y0: float
+          X1: float
+          Y1: float }
+
+    let private join (a: Box option) (b: Box option) =
+        match a, b with
+        | Some a, Some b ->
+            Some
+                { X0 = min a.X0 b.X0
+                  Y0 = min a.Y0 b.Y0
+                  X1 = max a.X1 b.X1
+                  Y1 = max a.Y1 b.Y1 }
+        | Some a, None -> Some a
+        | None, b -> b
+
+    let private ofPoints (pts: (float * float) seq) =
+        pts
+        |> Seq.filter (fun (x, y) -> not (System.Double.IsNaN x || System.Double.IsNaN y || System.Double.IsInfinity x || System.Double.IsInfinity y))
+        |> Seq.fold (fun acc (x, y) -> join acc (Some { X0 = x; Y0 = y; X1 = x; Y1 = y })) None
+
+    /// A cubic's values along one coordinate where it turns, for `t` strictly inside (0, 1):
+    /// with its ends, they bound the curve exactly, as its control points do not.
+    let private turns (p0: float) (p1: float) (p2: float) (p3: float) : float list =
+        let a = -p0 + 3.0 * p1 - 3.0 * p2 + p3
+        let b = 2.0 * (p0 - 2.0 * p1 + p2)
+        let c = p1 - p0
+
+        let ts =
+            if abs a < 1e-12 then
+                if abs b < 1e-12 then [] else [ -c / b ]
+            else
+                let d = b * b - 4.0 * a * c
+                if d < 0.0 then [] else [ (-b + sqrt d) / (2.0 * a); (-b - sqrt d) / (2.0 * a) ]
+
+        ts
+        |> List.filter (fun t -> t > 0.0 && t < 1.0)
+        |> List.map (fun t ->
+            let u = 1.0 - t
+            u * u * u * p0 + 3.0 * u * u * t * p1 + 3.0 * u * t * t * p2 + t * t * t * p3)
+
+    /// **A node's box on the page**: its paths' geometry (curves by where they turn), its text
+    /// as `m` measures it, its markers at their size. Strokes add no width.
+    let rec boxOf (m: ITextMeasurer) (toPx: Vec2<nd> -> float * float) (node: Node) : Box option =
+        match node with
+        | Path(segs, _, _, _) ->
+            let pts = ResizeArray<float * float>()
+            let mutable current = None
+
+            for seg in segs do
+                match seg with
+                | MoveTo p
+                | LineTo p ->
+                    let q = toPx p
+                    pts.Add q
+                    current <- Some q
+                | CubicTo(c1, c2, e) ->
+                    let a, b, d = toPx c1, toPx c2, toPx e
+
+                    match current with
+                    | Some(x0, y0) ->
+                        let xs = turns x0 (fst a) (fst b) (fst d)
+                        let ys = turns y0 (snd a) (snd b) (snd d)
+                        // A turn in x and a turn in y are taken at their own `t`, so each extends
+                        // only its own coordinate, paired with the start's other one.
+                        for x in xs do
+                            pts.Add(x, y0)
+
+                        for y in ys do
+                            pts.Add(x0, y)
+                    | None -> ()
+
+                    pts.Add d
+                    current <- Some d
+                | ClosePath -> ()
+
+            ofPoints pts
+        | Text r ->
+            let ax, ay = toPx r.At
+            let b = TextMeasure.bounds m r.Font r.Anchor r.Baseline r.Rotation r.Text
+            // The measured box is y down about the anchor; the page here is y up.
+            Some
+                { X0 = ax + float b.X0
+                  X1 = ax + float b.X1
+                  Y0 = ay - float b.Y1
+                  Y1 = ay - float b.Y0 }
+        | Markers mb ->
+            let r = float mb.Size / 2.0
+
+            mb.Points
+            |> Array.map toPx
+            |> Array.collect (fun (x, y) -> [| (x - r, y - r); (x + r, y + r) |])
+            |> ofPoints
+        | Group ns -> ns |> Array.fold (fun acc n -> join acc (boxOf m toPx n)) None
+        | Transform(t, n) -> boxOf m (fun p -> toPx (Affine.apply t p)) n
+        | Clip(_, n)
+        | Opacity(_, n)
+        | Keyed(_, n)
+        | Annotated(_, n) -> boxOf m toPx n
+        | _ -> None
+
+    let private describe (names: string[]) (i: int) =
+        if System.String.IsNullOrEmpty names.[i] then sprintf "layer %d" i else sprintf "'%s'" names.[i]
+
+    /// **The translation each layer is drawn with**, px, from the layers' names, places and
+    /// boxes: in dependency order (Kahn's), so a layer is placed against where the layer it names
+    /// was put. A cycle is refused naming its layers; so is a name no layer has, or two have.
+    /// `atPx i (x, y)` is a point in layer `i`'s own numbers on the page.
+    let resolve
+        (names: string[])
+        (places: Place option[])
+        (boxes: Box option[])
+        (atPx: int -> float * float -> float * float)
+        : (float * float)[] =
+        let n = names.Length
+
+        let target (i: int) (key: string) =
+            match names |> Array.indexed |> Array.filter (fun (_, nm) -> nm = key) |> Array.map fst with
+            | [| j |] -> j
+            | [||] ->
+                let known = names |> Array.filter (fun nm -> nm <> "") |> Array.distinct
+                invalidArg "fig" (sprintf "Marey: %s is placed against '%s', and no layer on its panel is named that; its named layers are [%s]." (describe names i) key (String.concat "; " known))
+            | many -> invalidArg "fig" (sprintf "Marey: %s is placed against '%s', which %d layers on its panel are named." (describe names i) key many.Length)
+
+        let dependsOn =
+            places
+            |> Array.mapi (fun i pl ->
+                match pl with
+                | Some(Place.NextTo(key, _, _))
+                | Some(Place.AlignTo(key, _)) -> Some(target i key)
+                | _ -> None)
+
+        // Kahn's order over "i is placed against j".
+        let waiting = dependsOn |> Array.map (fun d -> if d.IsSome then 1 else 0)
+        let order = ResizeArray<int>()
+        let queue = System.Collections.Generic.Queue<int>(seq { for i in 0 .. n - 1 do if waiting.[i] = 0 then i })
+
+        while queue.Count > 0 do
+            let j = queue.Dequeue()
+            order.Add j
+
+            for i in 0 .. n - 1 do
+                if dependsOn.[i] = Some j then
+                    waiting.[i] <- waiting.[i] - 1
+                    if waiting.[i] = 0 then queue.Enqueue i
+
+        if order.Count < n then
+            // A layer left over is on a cycle or hangs off one; walk from one to find the cycle.
+            let start = Seq.find (fun i -> not (order.Contains i)) (seq { 0 .. n - 1 })
+            let seen = System.Collections.Generic.List<int>()
+            let mutable i = start
+
+            while not (seen.Contains i) do
+                seen.Add i
+                i <- dependsOn.[i].Value
+
+            let cycle = seen |> Seq.skipWhile (fun k -> k <> i) |> Seq.toList
+            let path = (cycle @ [ i ]) |> List.map (describe names) |> String.concat " → "
+            invalidArg "fig" (sprintf "Marey: layers are placed against each other in a circle (%s); one of them has to stay where its data puts it." path)
+
+        let offsets = Array.create n (0.0, 0.0)
+
+        let shifted (j: int) =
+            boxes.[j]
+            |> Option.map (fun b ->
+                let dx, dy = offsets.[j]
+                { X0 = b.X0 + dx; X1 = b.X1 + dx; Y0 = b.Y0 + dy; Y1 = b.Y1 + dy })
+
+        for i in order do
+            match places.[i], boxes.[i] with
+            | Some place, Some own ->
+                let cx, cy = (own.X0 + own.X1) / 2.0, (own.Y0 + own.Y1) / 2.0
+
+                offsets.[i] <-
+                    match place with
+                    | Place.NextTo(_, side, gap) ->
+                        match shifted dependsOn.[i].Value with
+                        | None -> 0.0, 0.0
+                        | Some t ->
+                            let g = float gap
+                            let tcx, tcy = (t.X0 + t.X1) / 2.0, (t.Y0 + t.Y1) / 2.0
+
+                            match side with
+                            | Side.Right -> t.X1 + g - own.X0, tcy - cy
+                            | Side.Left -> t.X0 - g - own.X1, tcy - cy
+                            | Side.Above -> tcx - cx, t.Y1 + g - own.Y0
+                            | _ -> tcx - cx, t.Y0 - g - own.Y1
+                    | Place.AlignTo(_, edge) ->
+                        match shifted dependsOn.[i].Value with
+                        | None -> 0.0, 0.0
+                        | Some t ->
+                            match edge with
+                            | Edge.Left -> t.X0 - own.X0, 0.0
+                            | Edge.Right -> t.X1 - own.X1, 0.0
+                            | Edge.Top -> 0.0, t.Y1 - own.Y1
+                            | _ -> 0.0, t.Y0 - own.Y0
+                    | Place.At(x, y) ->
+                        let px, py = atPx i (x, y)
+                        px - cx, py - cy
+            | _ -> ()
+
+        offsets
+
 [<RequireQualifiedAccess>]
 module Figure =
 
@@ -3163,6 +3412,39 @@ module Figure =
                                     | None -> body
                                 )
                             ))
+
+                    // **Placed layers** (`Chart.nextTo`, M12b): each moved whole, by one
+                    // translation inside its key, against the boxes the layers measure here, text
+                    // by this figure's measurer. A panel that places nothing is untouched.
+                    let layers =
+                        let w, h = float plotSize.Width, float plotSize.Height
+
+                        if p.Layers |> Array.forall (fun l -> l.Place.IsNone) || w <= 0.0 || h <= 0.0 then
+                            layers
+                        else
+                            let toPx (v: Vec2<nd>) = float v.X * w, float v.Y * h
+                            let boxes = layers |> Array.map (Placement.boxOf m toPx)
+
+                            let atPx (i: int) (x: float, y: float) =
+                                let sx, sy = Erase.seriesScales p.Layers.[i].Data
+                                let v: Vec2<nd> = { X = sx.Project x; Y = sy.Project y }
+                                toPx (if Coord.isIdentity p.Coord then v else p.Coord.ToPanel v)
+
+                            let offsets =
+                                Placement.resolve (p.Layers |> Array.map (fun l -> l.Name)) (p.Layers |> Array.map (fun l -> l.Place)) boxes atPx
+
+                            Array.map2
+                                (fun node (dx: float, dy: float) ->
+                                    if dx = 0.0 && dy = 0.0 then
+                                        node
+                                    else
+                                        let t = Affine.translate { X = dx / w * 1.0<nd>; Y = dy / h * 1.0<nd> }
+
+                                        match node with
+                                        | Keyed(k, inner) -> Keyed(k, Transform(t, inner))
+                                        | other -> Transform(t, other))
+                                layers
+                                offsets
 
                     // An annotation's point is in the panel (one outside is dropped above),
                     // but its text and arrow may reach past the plot area, as matplotlib's do, so

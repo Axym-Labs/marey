@@ -274,7 +274,8 @@ module CategoricalAxes =
           InDomain = (true, true)
           SecondaryY = false
           Rasterize = None
-          JoinsNext = false }
+          JoinsNext = false
+          Place = None }
 
     /// The whole point of D45, rendered: a bar per level, a named tick per band, and no
     /// configuration beyond the level set.

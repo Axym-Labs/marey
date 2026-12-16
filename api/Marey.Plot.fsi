@@ -792,6 +792,29 @@ namespace Marey
 
 namespace Marey
 
+    [<RequireQualifiedAccess>]
+    type Side =
+        | Left
+        | Right
+        | Above
+        | Below
+
+    [<RequireQualifiedAccess>]
+    type Edge =
+        | Left
+        | Right
+        | Top
+        | Bottom
+
+    [<RequireQualifiedAccess>]
+    type Place =
+
+        | NextTo of key: string * side: Side * gap: float<px>
+
+        | AlignTo of key: string * edge: Edge
+
+        | At of x: float * y: float
+
     [<NoComparison>]
     type Layer =
         {
@@ -814,6 +837,8 @@ namespace Marey
           Rasterize: float option
 
           JoinsNext: bool
+
+          Place: Place option
         }
 
     [<Sealed>]
@@ -1510,6 +1535,17 @@ namespace Marey
         val withHead: head: ArrowHead option -> fig: Figure -> Figure
 
         val withMarkSize: size: float<px> -> fig: Figure -> Figure
+
+        val withPlace: place: Place option -> fig: Figure -> Figure
+
+        val nextTo:
+          key: string -> side: Side -> gap: float<px> -> fig: Figure -> Figure
+
+        val alignTo: key: string -> edge: Edge -> fig: Figure -> Figure
+
+        val arrange:
+          keys: string seq ->
+            side: Side -> gap: float<px> -> fig: Figure -> Figure
 
         val withInset:
           x0: float * y0: float * x1: float * y1: float ->
@@ -3730,6 +3766,16 @@ namespace Marey.CSharp
 
         [<System.Runtime.CompilerServices.Extension>]
         static member
+          AlignTo: fig: Marey.Figure * key: string * edge: Marey.Edge ->
+                     Marey.Figure
+
+        [<System.Runtime.CompilerServices.Extension>]
+        static member
+          Arrange: fig: Marey.Figure * keys: string seq * side: Marey.Side *
+                   gap: float -> Marey.Figure
+
+        [<System.Runtime.CompilerServices.Extension>]
+        static member
           Beside: fig: Marey.Figure * right: Marey.Figure -> Marey.Figure
 
         [<System.Runtime.CompilerServices.Extension>]
@@ -3767,6 +3813,11 @@ namespace Marey.CSharp
 
         [<System.Runtime.CompilerServices.Extension>]
         static member Horizontal: fig: Marey.Figure -> Marey.Figure
+
+        [<System.Runtime.CompilerServices.Extension>]
+        static member
+          NextTo: fig: Marey.Figure * key: string * side: Marey.Side *
+                  gap: float -> Marey.Figure
 
         [<System.Runtime.CompilerServices.Extension>]
         static member
@@ -4122,6 +4173,10 @@ namespace Marey.CSharp
         static member
           WithPanelYDomain: fig: Marey.Figure * row: int * col: int * lo: float *
                             hi: float -> Marey.Figure
+
+        [<System.Runtime.CompilerServices.Extension>]
+        static member
+          WithPlace: fig: Marey.Figure * place: Marey.Place -> Marey.Figure
 
         [<System.Runtime.CompilerServices.Extension>]
         static member

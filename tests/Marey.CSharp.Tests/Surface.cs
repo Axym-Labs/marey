@@ -419,4 +419,20 @@ public class Surface
         Assert.Contains(">4.2 mm<", svg);
         Assert.Contains("t [ms]", svg);
     }
+    // M12b: a label placed beside an arrow, aligned, arranged and placed at a point.
+    [Fact]
+    public void PlacingLayers()
+    {
+        var fig = Chart.Canvas(-2.0, 2.0, -1.125, 1.125, xUnit: Units.Metre, yUnit: Units.Metre)
+            .Add(Chart.Arrow(-1.0, -0.5, 0.5, 0.3, xUnit: Units.Metre, yUnit: Units.Metre))
+            .WithName("F")
+            .Add(Chart.Text(new[] { 0.0 }, new[] { 0.0 }, new[] { "F" }, xUnit: Units.Metre, yUnit: Units.Metre))
+            .NextTo("F", Side.Right, 8.0)
+            .Add(Chart.Text(new[] { 0.0 }, new[] { 0.0 }, new[] { "under" }, xUnit: Units.Metre, yUnit: Units.Metre))
+            .AlignTo("F", Edge.Left)
+            .Add(Chart.Text(new[] { 0.0 }, new[] { 0.0 }, new[] { "here" }, xUnit: Units.Metre, yUnit: Units.Metre))
+            .WithPlace(Place.NewAt(1.0, -0.5));
+        Assert.Contains(">here<", Svg(fig));
+        Assert.Contains(">F<", Svg(fig.Arrange(new[] { "F" }, Side.Below, 4.0)));
+    }
 }

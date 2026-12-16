@@ -112,7 +112,8 @@ module Chart =
           InDomain = (true, true)
           SecondaryY = false
           Rasterize = None
-          JoinsNext = false }
+          JoinsNext = false
+          Place = None }
 
     // ---- Constructors ------------------------------------------------------------------------
 
@@ -3197,6 +3198,77 @@ module Chart =
                     { l with Geom = GeomMark m' }
                 | _ -> invalidArg "fig" "Marey: withMarkSize sizes a brace, an angle, a dimension, a spring or a ground, and the last layer is none.")
             fig
+
+    // ---- Placement (M12b) -------------------------------------------------------------------
+
+    let private placedAs (place: Place option) (l: Layer) =
+        match place with
+        | Some _ -> { l with Place = place; InDomain = (false, false) }
+        | None -> { l with Place = None }
+
+    let private checkKey (key: string) =
+        if System.String.IsNullOrEmpty key then
+            invalidArg "key" "Marey: a layer is placed against another by its name, and the name is empty. Name it with Chart.withName."
+
+    /// **The last layer's place relative to another**, or `None` for where its data puts it.
+    /// Resolved when the figure is laid out, against what each layer measures there, text
+    /// included; see `Place`. A placed layer does not widen its panel's domain.
+    let withPlace (place: Place option) (fig: Figure) : Figure =
+        match place with
+        | Some(Place.NextTo(key, _, gap)) ->
+            checkKey key
+
+            if not (finiteNum (float gap)) then
+                invalidArg "gap" (sprintf "Marey: a gap is finite; got %g px." (float gap))
+        | Some(Place.AlignTo(key, _)) -> checkKey key
+        | Some(Place.At(x, y)) ->
+            if not (finiteNum x && finiteNum y) then
+                invalidArg "place" "Marey: a place is at a finite point."
+        | _ -> ()
+
+        mapLastLayer (placedAs place) fig
+
+    /// **The last layer beside another**: on `side` of the layer named `key` (`Chart.withName`),
+    /// `gap` px from its box and centred on it across, as measured at layout, so a label stays
+    /// `gap` from an arrow's tip at any extent and in every frame of a film.
+    let nextTo (key: string) (side: Side) (gap: float<px>) (fig: Figure) : Figure =
+        withPlace (Some(Place.NextTo(key, side, gap))) fig
+
+    /// **The last layer aligned to another**: moved across until `edge` of its box is on the
+    /// same edge of the box of the layer named `key`.
+    let alignTo (key: string) (edge: Edge) (fig: Figure) : Figure =
+        withPlace (Some(Place.AlignTo(key, edge))) fig
+
+    /// **Layers in a row**: each layer named in `keys` after the first is put on `side` of the one
+    /// before it, `gap` px apart; the first stays where its data puts it. The layers are found on
+    /// the last panel by name.
+    let arrange (keys: seq<string>) (side: Side) (gap: float<px>) (fig: Figure) : Figure =
+        let keys = Array.ofSeq keys
+        keys |> Array.iter checkKey
+
+        if keys.Length = 0 then
+            fig
+        else
+            let p = fig.Panels.[lastPanel fig]
+
+            for key in keys do
+                match p.Layers |> Array.filter (fun l -> l.Name = key) |> Array.length with
+                | 1 -> ()
+                | 0 -> invalidArg "keys" (sprintf "Marey: no layer on the last panel is named '%s' to arrange." key)
+                | k -> invalidArg "keys" (sprintf "Marey: %d layers on the last panel are named '%s'; arrange needs one." k key)
+
+            let after = keys |> Array.pairwise |> Array.map (fun (a, b) -> b, a) |> Map.ofArray
+
+            mapLast
+                (fun p ->
+                    { p with
+                        Layers =
+                            p.Layers
+                            |> Array.map (fun l ->
+                                match after.TryFind l.Name with
+                                | Some before -> placedAs (Some(Place.NextTo(before, side, gap))) l
+                                | None -> l) })
+                fig
 
     // ---- Insets ------------------------------------------------------------------------
 

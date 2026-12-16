@@ -548,3 +548,186 @@ module Marks =
         let full = sub |> Scene.fold (fun acc x -> match x with Path(s, Some _, _, _) -> acc + float (PathSeg.length s) | _ -> acc) 0.0
         let drawn = half |> Scene.fold (fun acc x -> match x with Path(s, Some _, _, _) -> acc + float (PathSeg.length s) | _ -> acc) 0.0
         Assert.InRange(drawn / full - 0.625, -1e-6, 1e-6)
+
+// ======================================================================================
+// Placement (phase B3): nextTo, alignTo, arrange, at
+// ======================================================================================
+
+module Placement =
+
+    /// A measurer no plain-text estimate agrees with: 12 px a character, 9 up and 3 down. A
+    /// placement resolved against anything but the figure's own measurer is off by the
+    /// difference.
+    let private wide =
+        { new ITextMeasurer with
+            member _.Measure _ text =
+                { Advance = 12.0<px> * float text.Length
+                  Ascent = 9.0<px>
+                  Descent = 3.0<px> } }
+
+    let private canvas = Chart.canvas U.metre U.metre (-2.0<m>, 2.0<m>) (-1.125<m>, 1.125<m>)
+
+    let private label (text: string) (fig: Figure) =
+        fig |> Marey.Chart.add (Chart.textIn U.metre U.metre [ 0.0<m> ] [ 0.0<m> ] [ text ])
+
+    let private sceneWith (m: ITextMeasurer) (extent: Extent<px>) (fig: Figure) =
+        let shot = Chart.arrangeFor m extent fig
+        (Chart.panelsIn m shot fig).[0], Chart.toSceneIn m shot fig, shot
+
+    /// A box on the surface, px, y down: (x0, y0, x1, y1).
+    let private boxOf (pts: (float * float)[]) =
+        let xs, ys = Array.map fst pts, Array.map snd pts
+        Array.min xs, Array.min ys, Array.max xs, Array.max ys
+
+    /// The surface box of the paths under a key, its geometry (an arrow's shaft and head).
+    let private pathBox (v: PanelView) (key: Key) (scene: Node) =
+        pathsUnder key scene |> List.collect (fun (s, _, _) -> pointsOf s |> Array.map (toPx v) |> List.ofArray) |> Array.ofList |> boxOf
+
+    /// The surface box of the one text run under a key, after the translation it was placed by,
+    /// measured by `m`.
+    let private textBox (m: ITextMeasurer) (v: PanelView) (key: Key) (scene: Node) =
+        let rec find (t: Affine<nd, nd>) (n: Node) =
+            match n with
+            | Text r -> Some(t, r)
+            | Transform(t', c) -> find (Affine.compose t' t) c
+            | Group ns -> ns |> Array.tryPick (find t)
+            | Keyed(_, c) | Annotated(_, c) | Opacity(_, c) | Clip(_, c) -> find t c
+            | _ -> None
+
+        match Scene.tryFindKey key scene |> Option.bind (find Affine.identity) with
+        | Some(t, r) ->
+            let ax, ay = toPx v (Affine.apply t r.At)
+            let b = TextMeasure.bounds m r.Font r.Anchor r.Baseline r.Rotation r.Text
+            ax + float b.X0, ay + float b.Y0, ax + float b.X1, ay + float b.Y1
+        | None -> failwithf "no text under %A" key
+
+    let private arrowTo (x: float<m>) (y: float<m>) =
+        canvas
+        |> Chart.addArrow U.metre U.metre (-1.0<m>, -0.5<m>) (x, y)
+        |> Chart.withName "F"
+        |> label "F = 9.81 N"
+        |> Chart.nextTo "F" Side.Right 8.0<px>
+
+    /// **Gate B4 (next to).** A label `nextTo` an arrow's tip, `Right`, 8 px, sits 8 px from the
+    /// arrow's box to 0.1 px, centred on it, at 640 × 360 and at 1280 × 720, under a measurer
+    /// whose widths no estimate shares. *Break:* resolve against the label's plain-text box (the
+    /// approximate measurer's) before measurement.
+    [<Theory>]
+    [<InlineData(640.0, 360.0)>]
+    [<InlineData(1280.0, 720.0)>]
+    let ``a label next to an arrow sits its gap from it (gate B4)`` (w: float, h: float) =
+        let v, scene, _ = sceneWith wide (Chart.size w h) (arrowTo 0.5<m> 0.3<m>)
+        let _, ay0, ax1, ay1 = pathBox v (layer 1) scene
+        let lx0, ly0, _, ly1 = textBox wide v (layer 2) scene
+        Assert.InRange(lx0 - (ax1 + 8.0), -0.1, 0.1)
+        Assert.InRange((ly0 + ly1) / 2.0 - (ay0 + ay1) / 2.0, -0.1, 0.1)
+
+    /// Gate B4 in a film: one shot, the arrow's tip moving from frame to frame, and the label
+    /// 8 px from it in each.
+    [<Fact>]
+    let ``a label follows a moving arrow through a film (gate B4)`` () =
+        let extent = Chart.size 640.0 360.0
+        let shot = Chart.arrangeFor wide extent (arrowTo 0.5<m> 0.3<m>)
+
+        for x in [ -0.2<m>; 0.4<m>; 1.1<m> ] do
+            let fig = arrowTo x (0.6<m> - x / 2.0)
+            let v = (Chart.panelsIn wide shot fig).[0]
+            let scene = Chart.toSceneIn wide shot fig
+            let _, ay0, ax1, ay1 = pathBox v (layer 1) scene
+            let lx0, ly0, _, ly1 = textBox wide v (layer 2) scene
+            Assert.InRange(lx0 - (ax1 + 8.0), -0.1, 0.1)
+            Assert.InRange((ly0 + ly1) / 2.0 - (ay0 + ay1) / 2.0, -0.1, 0.1)
+
+    /// The other sides, and alignment: above puts the label's bottom 8 px over the box, centred
+    /// along; alignTo's left edge puts the two left edges together.
+    [<Fact>]
+    let ``above, below, left and an aligned edge`` () =
+        let extent = Chart.size 640.0 360.0
+        let base' = canvas |> Chart.addArrow U.metre U.metre (-1.0<m>, -0.5<m>) (0.5<m>, 0.3<m>) |> Chart.withName "F" |> label "F"
+
+        let check (side: Side) (test: float * float * float * float -> float * float * float * float -> unit) =
+            let v, scene, _ = sceneWith wide extent (base' |> Chart.nextTo "F" side 6.0<px>)
+            test (pathBox v (layer 1) scene) (textBox wide v (layer 2) scene)
+
+        check Side.Above (fun (ax0, ay0, ax1, _) (lx0, _, lx1, ly1) ->
+            Assert.InRange(ay0 - 6.0 - ly1, -0.1, 0.1)
+            Assert.InRange((lx0 + lx1) / 2.0 - (ax0 + ax1) / 2.0, -0.1, 0.1))
+
+        check Side.Below (fun (_, _, _, ay1) (_, ly0, _, _) -> Assert.InRange(ly0 - (ay1 + 6.0), -0.1, 0.1))
+        check Side.Left (fun (ax0, _, _, _) (_, _, lx1, _) -> Assert.InRange(ax0 - 6.0 - lx1, -0.1, 0.1))
+
+        let v, scene, _ = sceneWith wide extent (base' |> Chart.alignTo "F" Edge.Left)
+        let ax0, _, _, _ = pathBox v (layer 1) scene
+        let lx0, _, _, _ = textBox wide v (layer 2) scene
+        Assert.InRange(lx0 - ax0, -0.1, 0.1)
+
+    /// `arrange` puts each named layer after the first beside the one before it; a placed
+    /// layer is placed against where the layer it names was put.
+    [<Fact>]
+    let ``arrange puts layers in a row`` () =
+        let fig =
+            canvas
+            |> label "a" |> Chart.withName "a"
+            |> label "bb" |> Chart.withName "b"
+            |> label "ccc" |> Chart.withName "c"
+            |> Chart.arrange [ "a"; "b"; "c" ] Side.Right 10.0<px>
+
+        let v, scene, _ = sceneWith wide (Chart.size 640.0 360.0) fig
+        let _, _, a1, _ = textBox wide v (layer 1) scene
+        let b0, _, b1, _ = textBox wide v (layer 2) scene
+        let c0, _, _, _ = textBox wide v (layer 3) scene
+        Assert.InRange(b0 - (a1 + 10.0), -0.1, 0.1)
+        Assert.InRange(c0 - (b1 + 10.0), -0.1, 0.1)
+
+    /// A place at a point centres the layer's box on it.
+    [<Fact>]
+    let ``a place at a point centres the layer on it`` () =
+        let fig = canvas |> label "centred" |> Chart.withPlace (Some(Place.At(1.0, -0.5)))
+        let v, scene, _ = sceneWith wide (Chart.size 640.0 360.0) fig
+        let x0, y0, x1, y1 = textBox wide v (layer 1) scene
+        let px, py = toPx v { X = v.X.Project 1.0; Y = v.Y.Project -0.5 }
+        Assert.InRange((x0 + x1) / 2.0 - px, -0.1, 0.1)
+        Assert.InRange((y0 + y1) / 2.0 - py, -0.1, 0.1)
+
+    /// A cycle is refused, naming its layers in order; so is a self-reference and a name no
+    /// layer has.
+    [<Fact>]
+    let ``a cycle of places is refused by name`` () =
+        let fig =
+            canvas
+            |> label "a" |> Chart.withName "a" |> Chart.nextTo "c" Side.Right 4.0<px>
+            |> label "b" |> Chart.withName "b" |> Chart.nextTo "a" Side.Right 4.0<px>
+            |> label "c" |> Chart.withName "c" |> Chart.nextTo "b" Side.Right 4.0<px>
+
+        let ex = Assert.Throws<ArgumentException>(fun () -> sceneWith wide (Chart.size 640.0 360.0) fig |> ignore)
+        Assert.Contains("'a' → 'c' → 'b' → 'a'", ex.Message)
+
+        let self = canvas |> label "a" |> Chart.withName "a" |> Chart.nextTo "a" Side.Right 4.0<px>
+        let ex = Assert.Throws<ArgumentException>(fun () -> sceneWith wide (Chart.size 640.0 360.0) self |> ignore)
+        Assert.Contains("'a' → 'a'", ex.Message)
+
+        let missing = canvas |> label "a" |> Chart.withName "a" |> label "b" |> Chart.nextTo "z" Side.Right 4.0<px>
+        let ex = Assert.Throws<ArgumentException>(fun () -> sceneWith wide (Chart.size 640.0 360.0) missing |> ignore)
+        Assert.Contains("'z'", ex.Message)
+        Assert.Contains("[a]", ex.Message)
+
+    /// A placed layer does not widen a plot's domain: a label whose data is far off is moved
+    /// beside the line, and the axes are the line's.
+    [<Fact>]
+    let ``a placed layer leaves a plot's domain alone`` () =
+        let line = Chart.lineIn U.second U.metre [ 0.0<s>; 1.0<s> ] [ 0.0<m>; 1.0<m> ] |> Chart.withName "line"
+        let far = line |> Marey.Chart.add (Chart.textIn U.second U.metre [ 50.0<s> ] [ 80.0<m> ] [ "far" ])
+        let v0, _, _ = sceneWith wide (Chart.size 640.0 360.0) line
+        let v1, _, _ = sceneWith wide (Chart.size 640.0 360.0) (far |> Chart.nextTo "line" Side.Above 4.0<px>)
+        Assert.Equal(v0.X.Domain, v1.X.Domain)
+        Assert.Equal(v0.Y.Domain, v1.Y.Domain)
+
+    /// A figure that places nothing draws as before: no translation in any layer.
+    [<Fact>]
+    let ``nothing placed, nothing moved`` () =
+        let fig = canvas |> Chart.addArrow U.metre U.metre (-1.0<m>, -0.5<m>) (0.5<m>, 0.3<m>) |> label "F"
+        let _, scene, _ = sceneWith wide (Chart.size 640.0 360.0) fig
+
+        match Scene.tryFindKey (layer 2) scene with
+        | Some(Transform _) -> failwith "an unplaced layer was translated"
+        | _ -> ()
