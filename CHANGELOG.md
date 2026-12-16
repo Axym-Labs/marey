@@ -68,6 +68,9 @@ of them.
   French text. `Latex` writes the comma as `{,}`; `Siunitx` keeps the point, which the document's
   `output-decimal-marker` sets. A record expression that names every field, and C#'s
   `new ReportFormat(form, style, digits)`, now name the mark too: `new ReportFormat(form, style, 2, ".")`.
+- **`Uncertain.number` and `Uncertain.toFloat`** for numbers with no unit: `Uncertain.number 2.0` is
+  `Uncertain.exact U.one 2.0`, and `Uncertain.toFloat x` is `float (Uncertain.value x)`.
+  `withDash`'s documentation says its lengths are pixels, `float<px>`.
 - **Marey's values show in a RichDisplay host, with no extension for Marey.** `Marey.Html` declares a
   formatter for each of the twelve types the Verso extension shows, which a host finds by name
   through `RichDisplay.Hosting`. Each gives `image/svg+xml`, with its width and height as metadata,

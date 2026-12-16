@@ -1189,6 +1189,8 @@ module Chart =
     let withStyle (f: GeomStyle -> GeomStyle) (fig: Figure) =
         mapLastLayer (fun l -> { l with Style = f l.Style }) fig
 
+    /// Dash the most recently added series: alternating lengths drawn and left out, in pixels,
+    /// `Chart.withDash [ 5.0<px>; 3.0<px> ]`. Empty draws it solid.
     let withDash (d: seq<float<px>>) (fig: Figure) =
         mapLastLayer (fun l -> { l with Style = Geom.withDash (Array.ofSeq d) l.Style }) fig
 

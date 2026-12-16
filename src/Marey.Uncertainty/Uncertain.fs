@@ -704,6 +704,10 @@ module Uncertain =
     /// A value with no uncertainty that still names its unit.
     let exact (unit: U<'u>) (value: float<'u>) : Uncertain<'u> = Uncertain(value, unit, [||], [||])
 
+    /// A plain number with no uncertainty: `Uncertain.number 2.0` for `Uncertain.exact U.one 2.0`,
+    /// a factor or a ratio that has no unit to name.
+    let number (value: float) : Uncertain<1> = exact U.one value
+
     /// The one input a value is, if it is one as it was made and not a result of arithmetic.
     let private elementary (what: string) (x: Uncertain<'u>) : Input =
         if x.Inputs.Length = 1 && x.Parts.[0] = x.Inputs.[0].Standard && float x.Value = x.Inputs.[0].Value then
@@ -740,6 +744,10 @@ module Uncertain =
 
     /// The estimate.
     let value (x: Uncertain<'u>) : float<'u> = x.Value
+
+    /// The estimate as a plain number, in its unit's numbers: `float (Uncertain.value x)`, for
+    /// code that takes a `float`.
+    let toFloat (x: Uncertain<'u>) : float = float x.Value
 
     /// The combined standard uncertainty.
     let uncertainty (x: Uncertain<'u>) : float<'u> = x.Uncertainty

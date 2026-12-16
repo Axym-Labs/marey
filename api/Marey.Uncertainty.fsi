@@ -264,6 +264,8 @@ namespace Marey
 
         val exact: unit: U<'u> -> value: float<'u> -> Uncertain<'u>
 
+        val number: value: float -> Uncertain<1>
+
         val exactly: values: Q<'u> -> Uncertain<'u> array
 
         val withDof: dof: float -> x: Uncertain<'u> -> Uncertain<'u>
@@ -271,6 +273,8 @@ namespace Marey
         val correlate: r: float -> a: Uncertain<'u> -> b: Uncertain<'v> -> unit
 
         val value: x: Uncertain<'u> -> float<'u>
+
+        val toFloat: x: Uncertain<'u> -> float
 
         val uncertainty: x: Uncertain<'u> -> float<'u>
 
