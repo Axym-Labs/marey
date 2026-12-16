@@ -860,3 +860,10 @@ module Cost =
             |> Seq.min
 
         Assert.True(best < 50.0, sprintf "%.1f ms" best)
+
+[<Fact>]
+let ``a number has no uncertainty and no unit, and toFloat reads an estimate`` () =
+    let two = Uncertain.number 2.0
+    Assert.Equal(0.0, float two.Uncertainty)
+    Assert.Equal(2.0, Uncertain.toFloat two)
+    Assert.Equal(1.5, Uncertain.toFloat (Uncertain.standard "l" U.metre 1.5<m> 0.1<m>))
