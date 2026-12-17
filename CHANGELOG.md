@@ -127,6 +127,9 @@ of them.
   diagram's labels are, to be kept beside a part by `Chart.nextTo`.
 - **`examples/incline.fsx`**: a free-body diagram staged part by part, then a block sliding with its
   forces and labels while a dot follows its position on a plot beside it.
+- **`examples/derivation.fsx`**: an RC circuit's charging law derived in three steps, written on
+  and each step morphed into the next by its named parts, beside the charging curve drawn on with
+  the time constant marked by a dimension line.
 - **`Storyboard.outline`**: a story as a timeline, one `OutlineStep` per step (its verb, the keys it
   acts on, its start and duration in seconds), read by running the story's builder once and drawing
   nothing, as `Storyboard.duration` does. For a timeline view such as Tambour's.

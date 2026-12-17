@@ -544,7 +544,7 @@ module internal Reveal =
 
     /// **Written**, as a hand writes a formula: every filled outline (a glyph, a fraction bar)
     /// stroked on along its length in its own fill's paint, one after another by `lag`, over the
-    /// first four fifths, and then filled over the last fifth; plain text fades in over that
+    /// first four fifths, and then filled over the last fifth as the stroke fades; plain text fades in over that
     /// fifth. Finished, it is the node as it was.
     let write (lag: float) (u: float) (n: Node) : Node =
         let u = clamp u
@@ -575,7 +575,7 @@ module internal Reveal =
 
             let pen (paint: Paint) : Stroke =
                 { Paint = paint
-                  Width = 1.0<px>
+                  Width = 0.6<px>
                   Dash = [||]
                   DashOffset = 0.0<px>
                   Cap = Round
@@ -585,7 +585,7 @@ module internal Reveal =
             n
             |> mapLeaves (function
                 | Path(segs, None, Some f, r) ->
-                    Group [| Scene.opacity fill (Path(segs, None, Some f, r)); Path(trimmed segs, Some(pen f), None, r) |]
+                    Group [| Scene.opacity fill (Path(segs, None, Some f, r)); Scene.opacity (1.0 - fill) (Path(trimmed segs, Some(pen f), None, r)) |]
                 | Text _ as t -> Scene.opacity fill t
                 | other -> other)
 
@@ -1413,6 +1413,24 @@ module Storyboard =
           Fill: Paint
           Segs: PathSeg[] }
 
+    let private boxOfSegs (segs: PathSeg[]) =
+        let pts =
+            segs
+            |> Array.collect (function
+                | MoveTo p
+                | LineTo p -> [| p |]
+                | CubicTo(a, b, c) -> [| a; b; c |]
+                | ClosePath -> [||])
+
+        if pts.Length = 0 then
+            (0.0, 0.0, 0.0, 0.0)
+        else
+            let xs, ys = pts |> Array.map (fun p -> float p.X), pts |> Array.map (fun p -> float p.Y)
+            Array.min xs, Array.min ys, Array.max xs, Array.max ys
+
+    let private within (x0, y0, x1, y1) (a0, b0, a1, b1) =
+        x0 >= a0 && y0 >= b0 && x1 <= a1 && y1 <= b1
+
     /// The glyphs of a formula layer's node, transforms beneath it applied.
     let private glyphsOf (layerKey: Key) (rows: int) (node: Node) : Glyph[] =
         let (Key layerName) = layerKey
@@ -1438,18 +1456,34 @@ module Storyboard =
             | Path(segs, _, Some fill, _) when row >= 0 ->
                 let p = Affine.apply t
 
-                for sub in PathSeg.subpaths segs do
+                let moved (sub: PathSeg[]) =
+                    sub
+                    |> Array.map (function
+                        | MoveTo a -> MoveTo(p a)
+                        | LineTo a -> LineTo(p a)
+                        | CubicTo(a, b, c) -> CubicTo(p a, p b, p c)
+                        | ClosePath -> ClosePath)
+
+                // A glyph is its outline and the counters inside it (the hole of an `o`), which
+                // must stay one path to stay holes: a subpath whose box nests with the box of the
+                // glyph before, either way round (a counter may come first), joins it.
+                let glyphs = ResizeArray<PathSeg[]>()
+
+                for sub in PathSeg.subpaths segs |> Array.map moved do
+                    if
+                        glyphs.Count > 0
+                        && (let a, b = boxOfSegs sub, boxOfSegs glyphs.[glyphs.Count - 1] in within a b || within b a)
+                    then
+                        glyphs.[glyphs.Count - 1] <- Array.append glyphs.[glyphs.Count - 1] sub
+                    else
+                        glyphs.Add sub
+
+                for g in glyphs do
                     out.Add
                         { Row = row
                           Part = part
                           Fill = fill
-                          Segs =
-                            sub
-                            |> Array.map (function
-                                | MoveTo a -> MoveTo(p a)
-                                | LineTo a -> LineTo(p a)
-                                | CubicTo(a, b, c) -> CubicTo(p a, p b, p c)
-                                | ClosePath -> ClosePath) }
+                          Segs = g }
             | Transform(t', c) -> walk (Affine.compose t' t) row part c
             | Group ns -> ns |> Array.iter (walk t row part)
             | Opacity(_, c)

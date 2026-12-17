@@ -160,6 +160,23 @@ starts aligned so the outline does not twist on the way, and its colour, width a
 starts and how long it runs, read without drawing anything. Above, `stage` and the first `reveal`
 start at 0 s, the next steps at 0.4, 0.8, 1.4 and 1.6 s, and the two moves together at 2.1 s.
 
-`examples/incline.fsx` puts it together: a block on a slope with its weight, normal force and
+## Formulas as parts
+
+A formula is a layer like a shape, and §10's typesetter sets it. Compiled with `TexTypesetter`,
+it is laid out by its ink, so it is placed against like any other part, and each `\mpart` in it is
+a part a story can name.
+
+```fsharp
+let forceLaw =
+    block
+    |> Chart.addFormulaIn U.metre U.metre [ 0.0<m> ] [ 0.0<m> ] [ @"$\mpart{F}{F} = \mpart{m}{m}\,\mpart{a}{a}$" ]
+    |> Chart.nextTo "block" Side.Above 12.0<px>
+    |> Chart.withName "law"
+```
+
+`(h.Layer "law").Part "F"` names the force in it, to `indicate` it while the vector grows.
+
+`examples/derivation.fsx` derives an RC circuit's charging law in three steps beside the charging
+curve, each step morphing into the next. `examples/incline.fsx` puts it together: a block on a slope with its weight, normal force and
 friction as vectors in newtons, staged part by part and then let go, its position plotted beside
 it with a dot that keeps up.

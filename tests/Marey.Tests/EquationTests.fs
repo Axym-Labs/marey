@@ -465,7 +465,26 @@ module Matching =
         | Some n -> walk Affine.identity n
         | None -> ()
 
-        out.ToArray()
+        // Into glyphs, as the morph pairs them: a subpath whose box nests with the glyph before's
+        // (a counter, either way round) joins it.
+        let box (pts: (float * float)[]) =
+            Array.min (Array.map fst pts), Array.min (Array.map snd pts), Array.max (Array.map fst pts), Array.max (Array.map snd pts)
+
+        let glyphs = ResizeArray<(float * float)[]>()
+
+        for sub in out do
+            if glyphs.Count > 0 then
+                let x0, y0, x1, y1 = box sub
+                let a0, b0, a1, b1 = box glyphs.[glyphs.Count - 1]
+
+                if (x0 >= a0 && y0 >= b0 && x1 <= a1 && y1 <= b1) || (a0 >= x0 && b0 >= y0 && a1 <= x1 && b1 <= y1) then
+                    glyphs.[glyphs.Count - 1] <- Array.append glyphs.[glyphs.Count - 1] sub
+                else
+                    glyphs.Add sub
+            else
+                glyphs.Add sub
+
+        glyphs.ToArray()
 
     let private morph =
         scene {
