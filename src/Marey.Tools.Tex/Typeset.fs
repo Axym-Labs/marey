@@ -321,6 +321,25 @@ module Typeset =
 
     // ---- the document ----------------------------------------------------------------
 
+    /// **`\mpart{name}{…}`, the part macro**: its body set where it stands, between two raw
+    /// specials that dvisvgm writes as `<g class='marey-part' id='p-name'>` and `</g>`. A special
+    /// changes no spacing and groups nest, so a part's glyphs are exactly where they are untagged,
+    /// a part inside a part is a group inside a group, and a `\color` inside a part keeps its
+    /// colour and its part. `\providecommand`, after the preamble, so a preamble may define its own.
+    [<Literal>]
+    let PartDefinition =
+        "\\providecommand\\mpart[2]{\\special{dvisvgm:raw <g class='marey-part' id='p-#1'>}#2\\special{dvisvgm:raw </g>}}\n"
+
+    /// The source's parts' names, each checked against `Tex.isPartName` before TeX sees it.
+    let internal checkParts (source: string) : Result<unit, string> =
+        match Tex.parts source with
+        | Error why -> Error why
+        | Ok parts ->
+            match parts |> List.tryFind (fun (name, _) -> not (Tex.isPartName name)) with
+            | Some(name, _) ->
+                Error(sprintf "'%s' cannot name a part: a part's name is ASCII letters, digits, '_', '.' and '-'" name)
+            | None -> Ok()
+
     /// The document one snippet is typeset in.
     ///
     /// `\setbox0` before `\box0` so that TeX can be asked what it made, on the line between:
@@ -337,6 +356,7 @@ module Typeset =
                options.ClassOptions
                "]{standalone}\n"
                options.Preamble
+               PartDefinition
                "\\begin{document}\n"
                "\\setbox0=\\hbox{"
                source
@@ -400,6 +420,10 @@ module Typeset =
         (options: TexOptions)
         (source: string)
         : Result<TexOutline, string> =
+        match checkParts source with
+        | Error why -> Error why
+        | Ok() ->
+
         let dir =
             Path.Combine(Path.GetTempPath(), "marey-typeset-" + Guid.NewGuid().ToString("N").Substring(0, 12))
 
@@ -566,8 +590,8 @@ module Typeset =
             { X = run.At.X + ndx u'
               Y = run.At.Y + ndy v' }
 
-        let segments =
-            outline.Segments
+        let segments (segs: TexSeg[]) =
+            segs
             |> Array.map (function
                 | TexSeg.MoveTo p -> MoveTo(point p)
                 | TexSeg.LineTo p -> LineTo(point p)
@@ -581,7 +605,27 @@ module Typeset =
         // was drawn under rather than a choice.
         // `Node.Path`, qualified: this file opens `System.IO` for the temporary directory, and
         // `Path` there is the path-manipulation class.
-        Node.Path(segments, None, Some run.Paint, NonZero)
+        //
+        // A formula that asks for a colour (`\color`) is drawn piece by piece, each in its own
+        // colour at the run's opacity; one that does not is one path, as it always was.
+        if outline.Pieces |> Array.forall (fun p -> p.Color.IsNone) then
+            Node.Path(segments outline.Segments, None, Some run.Paint, NonZero)
+        else
+            let alpha =
+                match run.Paint with
+                | Solid c -> c.A
+                | _ -> 1.0
+
+            Node.Group(
+                outline.Pieces
+                |> Array.map (fun p ->
+                    let fill =
+                        match p.Color with
+                        | Some c -> Solid(Color.withAlpha (c.A * alpha) c)
+                        | None -> run.Paint
+
+                    Node.Path(segments p.Segments, None, Some fill, NonZero))
+            )
 
     // ---- the scene pass --------------------------------------------------------------
 
@@ -657,20 +701,24 @@ module Typeset =
                         match toSurface |> Option.bind (fun t -> Affine.tryInvert t |> Option.map (fun back -> t, back)) with
                         | None -> place options extent run outline
                         | Some(t, back) ->
-                            match place options extent { run with At = Affine.apply t run.At } outline with
-                            | Node.Path(segs, stroke, fill, rule) ->
-                                let b = Affine.apply back
+                            let b = Affine.apply back
 
-                                let segs =
-                                    segs
-                                    |> Array.map (function
-                                        | MoveTo p -> MoveTo(b p)
-                                        | LineTo p -> LineTo(b p)
-                                        | CubicTo(c1, c2, p) -> CubicTo(b c1, b c2, b p)
-                                        | ClosePath -> ClosePath)
+                            let rec mapBack (placed: Node) =
+                                match placed with
+                                | Node.Path(segs, stroke, fill, rule) ->
+                                    let segs =
+                                        segs
+                                        |> Array.map (function
+                                            | MoveTo p -> MoveTo(b p)
+                                            | LineTo p -> LineTo(b p)
+                                            | CubicTo(c1, c2, p) -> CubicTo(b c1, b c2, b p)
+                                            | ClosePath -> ClosePath)
 
-                                Node.Path(segs, stroke, fill, rule)
-                            | other -> other
+                                    Node.Path(segs, stroke, fill, rule)
+                                | Node.Group ns -> Node.Group(Array.map mapBack ns)
+                                | other -> other
+
+                            mapBack (place options extent { run with At = Affine.apply t run.At } outline)
                     | Error why ->
                         // **The run stays, as text.** A formula that would not typeset is worse
                         // than one that did and far better than a hole in the figure, and the

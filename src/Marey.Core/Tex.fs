@@ -258,3 +258,89 @@ module Tex =
                && (tryMacro c).IsNone
                && (superscriptOf c).IsNone
                && (subscriptOf c).IsNone)
+
+    // ---- The parts of a formula --------------------------------------------------------
+
+    /// The macro that names a part of a formula: `\mpart{name}{…}`.
+    [<Literal>]
+    let PartMacro = "\\mpart"
+
+    /// Whether `name` may name a part: one or more ASCII letters, digits, `_`, `.` and `-`. The
+    /// name is written into the SVG dvisvgm makes, where a quote or an angle bracket would break
+    /// it, so a name outside this alphabet is refused before TeX sees it.
+    let isPartName (name: string) : bool =
+        not (System.String.IsNullOrEmpty name)
+        && name
+           |> Seq.forall (fun c -> (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c = '_' || c = '.' || c = '-')
+
+    /// The `{…}` group starting at `i` (an opening brace): its contents and the index after its
+    /// closing brace, braces nested; `None` when it does not close.
+    let private group (s: string) (i: int) : (string * int) option =
+        if i >= s.Length || s.[i] <> '{' then
+            None
+        else
+            let mutable depth = 0
+            let mutable j = i
+            let mutable close = -1
+
+            while close < 0 && j < s.Length do
+                match s.[j] with
+                | '\\' -> j <- j + 2
+                | '{' ->
+                    depth <- depth + 1
+                    j <- j + 1
+                | '}' ->
+                    depth <- depth - 1
+                    if depth = 0 then close <- j
+                    j <- j + 1
+                | _ -> j <- j + 1
+
+            if close < 0 then None else Some(s.Substring(i + 1, close - i - 1), close + 1)
+
+    /// Every `\mpart{name}{…}` in a source, by `(name, body)`, outer parts before the parts in
+    /// them; `Error` when one is not closed.
+    let parts (source: string) : Result<(string * string) list, string> =
+        let rec scan (s: string) (from: int) (acc: (string * string) list) : Result<(string * string) list, string> =
+            match s.IndexOf(PartMacro + "{", from, System.StringComparison.Ordinal) with
+            | -1 -> Ok(List.rev acc)
+            | i ->
+                match group s (i + PartMacro.Length) with
+                | None -> Error(sprintf "the part at %d has no closed name: %s" i s)
+                | Some(name, j) ->
+                    match group s j with
+                    | None -> Error(sprintf "the part '%s' has no closed body" name)
+                    | Some(body, k) ->
+                        match scan body 0 [] with
+                        | Error why -> Error why
+                        | Ok inner -> scan s k (List.rev inner @ ((name, body) :: acc))
+
+        scan source 0 []
+
+    /// A source with each `\mpart{name}{…}` written as what it wraps, unbraced, as the macro
+    /// expands where it only groups (a document set by `pdflatex`, which has no part to keep).
+    let withoutParts (source: string) : string =
+        let sb = System.Text.StringBuilder(source.Length)
+
+        let rec copy (s: string) =
+            let mutable i = 0
+
+            while i < s.Length do
+                if System.String.CompareOrdinal(s, i, PartMacro + "{", 0, PartMacro.Length + 1) = 0 then
+                    match group s (i + PartMacro.Length) with
+                    | Some(_, j) ->
+                        match group s j with
+                        | Some(body, k) ->
+                            copy body
+                            i <- k
+                        | None ->
+                            sb.Append(s.[i]) |> ignore
+                            i <- i + 1
+                    | None ->
+                        sb.Append(s.[i]) |> ignore
+                        i <- i + 1
+                else
+                    sb.Append(s.[i]) |> ignore
+                    i <- i + 1
+
+        copy source
+        sb.ToString()

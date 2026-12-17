@@ -44,6 +44,15 @@ namespace Marey
 
         val escape: s: string -> string
 
+        [<Literal>]
+        val PartMacro: string = "\mpart"
+
+        val isPartName: name: string -> bool
+
+        val parts: source: string -> Result<(string * string) list,string>
+
+        val withoutParts: source: string -> string
+
 namespace Marey
 
     [<Measure>]

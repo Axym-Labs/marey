@@ -2396,6 +2396,10 @@ namespace Marey
 
         member Layer: name: string -> Handle
 
+        member Part: name: string -> Handle
+
+        member Part: row: int * name: string -> Handle
+
         member Item: row: int -> Handle with get
 
         member Item: key: string -> Handle with get

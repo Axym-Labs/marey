@@ -1656,28 +1656,7 @@ module Geom =
     /// A formula's plain text, for a run nothing typesets: its source with the math shifts
     /// dropped and each `\mpart{name}{…}` written as what it wraps.
     let internal formulaPlain (source: string) : string =
-        let sb = System.Text.StringBuilder(source.Length)
-        let macro = "\\mpart{"
-        let mutable i = 0
-
-        while i < source.Length do
-            if System.String.CompareOrdinal(source, i, macro, 0, macro.Length) = 0 then
-                // Skip the name, and keep the body's braces' contents.
-                let close = source.IndexOf('}', i + macro.Length)
-
-                if close < 0 then
-                    i <- source.Length
-                else
-                    i <- close + 1
-                    if i < source.Length && source.[i] = '{' then i <- i + 1
-            elif source.[i] = '$' then
-                i <- i + 1
-            else
-                sb.Append(source.[i]) |> ignore
-                i <- i + 1
-
-        // The braces the parts opened leave closing ones behind; a plain run has no groups.
-        sb.ToString().Replace("{", "").Replace("}", "")
+        (Tex.withoutParts source).Replace("$", "").Replace("{", "").Replace("}", "")
 
     /// A formula's run, as plain text carrying its source.
     let private formulaRun (st: GeomStyle) (paint: Paint) (at: Vec2<nd>) (anchor: TextAnchor) (baseline: TextBaseline) (source: string) : Node =

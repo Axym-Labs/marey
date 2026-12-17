@@ -374,18 +374,36 @@ module ``the svg document`` =
         | Error why -> Assert.Contains("rotate", why)
         | Ok _ -> failwith "a rotate was ignored, so the formula would be drawn unrotated"
 
-    /// A colour of its own is **counted, not honoured and not refused**: the shape is right and
-    /// only the paint is the run's, which is a smaller thing to be wrong about than a missing
-    /// glyph. `fill='none'` is not a colour and must not be counted, or every stroked TikZ
-    /// picture would report a colour override.
+    /// A fill written as hex, which is how dvisvgm writes `\color`, is **honoured**: the element
+    /// is a piece of its own in that colour. A colour this reader does not honour (a stroke) is
+    /// counted, not refused: the shape is right and only the paint is the run's. `fill='none'` is
+    /// not a colour and must not be counted, or every stroked TikZ picture would report one.
     [<Fact>]
-    let ``an element's own colour is counted, and fill none is not a colour`` () =
-        let coloured = doc.Replace("<rect x=", "<rect fill='#ff0000' x=")
-        Assert.Equal(1, (read coloured).Recoloured)
+    let ``an element's own fill is honoured, a stroke counted, and fill none is not a colour`` () =
+        let coloured = read (doc.Replace("<rect x=", "<rect fill='#ff0000' x="))
+        Assert.Equal(0, coloured.Recoloured)
+        Assert.Contains(coloured.Pieces, fun p -> p.Color = Some(Color.rgb 1.0 0.0 0.0))
+        Assert.Equal<TexSeg[]>(coloured.Segments, coloured.Pieces |> Array.collect (fun p -> p.Segments))
+
+        let stroked = read (doc.Replace("<rect x=", "<rect stroke='#ff0000' x="))
+        Assert.Equal(1, stroked.Recoloured)
+        Assert.All(stroked.Pieces, fun p -> Assert.Equal(None, p.Color))
 
         let none = doc.Replace("<rect x=", "<rect fill='none' x=")
         Assert.Equal(0, (read none).Recoloured)
         Assert.Equal(0, (read doc).Recoloured)
+
+    /// A `marey-part` group names the elements under it, and a group inside it names them again
+    /// beneath it.
+    [<Fact>]
+    let ``a part's group names its elements, nested`` () =
+        let parted =
+            doc
+                .Replace("<rect x=", "<g class='marey-part' id='p-outer'><g class='marey-part' id='p-in.ner'><rect x=")
+                .Replace("</g></svg>", "</g></g></g></svg>")
+
+        let o = read parted
+        Assert.Contains(o.Pieces, fun p -> p.Parts = [| "outer"; "in.ner" |])
 
     [<Fact>]
     let ``a document with no viewBox is refused, because there is nothing to place against`` () =

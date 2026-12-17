@@ -73,6 +73,15 @@ of them.
   will not set, a formula is its plain text and keeps its source. `MemoTextMeasurer` forwards the
   capability. Each formula is keyed `Keys.mark` by row; `Keys.part` names a part under it.
   `TexOutline.toFormula` converts an outline. Axis titles are measured and set as before.
+- **The parts of a formula.** `\mpart{name}{…}` in a formula's source names a part: the snippet
+  document defines it (`Typeset.PartDefinition`) as a pair of dvisvgm raw specials, which change no
+  spacing, so a part's glyphs are where they are untagged; parts nest. `TexOutline.Pieces`
+  (`TexPiece`) and `FormulaPiece.Parts` carry them; compiled with a typesetter, each part is a node
+  keyed `Keys.part`, and `h.Part "name"` (or `h.Part(row, "name")`) on a formula layer's handle
+  names it for a storyboard. `Tex.parts`, `Tex.withoutParts` and `Tex.isPartName`: a name is
+  ASCII letters, digits, `_`, `.` and `-`, checked before TeX sees it. The TikZ backend writes a
+  formula with each part as what it wraps, so pdflatex needs no `\mpart`. A script written just
+  after a part attaches to the part and moves it; written inside, it moves nothing.
 - **Arrowheads on marks.** `GeomStyle.Head: ArrowHead option` (`HeadShape`, `HeadEnd`), sized in px
   whatever the domain, its tip on the mark's own end and the shaft stopped under it. Read by segments,
   lines (at a run's last point) and annotations; `Chart.withHead` sets it, and `arrow` and `vector`
@@ -164,6 +173,10 @@ of them.
 
 ### Changed
 
+- **`\color` in a formula is honoured.** A fill dvisvgm writes as hex is drawn in its colour, by
+  `Typeset.scene` and by the typesetter alike, and is no longer counted in `Recoloured`, which now
+  counts only colours this reader cannot honour (a stroke, an unreadable fill). A formula with no
+  colour of its own is one path, as before.
 - **`Typeset.scene` sets a run inside a `Transform` at the surface's scale**, and maps the outline
   back into the run's own coordinates, so a formula layer's run inside its panel is the size it
   would be at the top level. No run of 1.2.0's figures carries TeX inside a transform, so none moves.

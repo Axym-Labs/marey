@@ -211,3 +211,197 @@ module Capability =
 
             Assert.Equal(2 * GoldenScenes.figures.Length, compared)
             Assert.True(cache.EngineRuns > 0, "no title was typeset, so the gate compared nothing TeX"))
+
+// ======================================================================================
+// Parts and colour (phase C2)
+// ======================================================================================
+
+module Parts =
+
+    let private font: FontSpec =
+        { Family = "serif"
+          Size = 10.0<pt>
+          Weight = 400
+          Italic = false }
+
+    /// One pt in px, at the typesetter's resolution: tolerances are stated in pt.
+    let private pxPerPt = float (Space.pxOfPt Space.screenDpi 1.0<pt>)
+
+    let private typeset (source: string) : Formula =
+        match (TexTypesetter(TextMeasure.approx) :> ITypesetter).Typeset font source with
+        | ValueSome(Ok f) -> f
+        | ValueSome(Error why) -> failwithf "%s would not typeset: %s" source why
+        | ValueNone -> failwith "no typesetter"
+
+    let private pointsOf (segs: FormulaSeg[]) =
+        segs
+        |> Array.collect (function
+            | FormulaSeg.MoveTo p
+            | FormulaSeg.LineTo p -> [| p |]
+            | FormulaSeg.CubicTo(a, b, c) -> [| a; b; c |]
+            | FormulaSeg.ClosePath -> [||])
+
+    let private named (name: string) (f: Formula) =
+        f.Pieces |> Array.filter (fun p -> Array.contains name p.Parts) |> Array.collect (fun p -> p.Segments)
+
+    /// The largest distance, in pt, between corresponding points of two outlines after the first
+    /// is moved by `(dx, dy)` px; infinite when they are not the same shape of path.
+    let private residual (a: FormulaSeg[]) (b: FormulaSeg[]) (dx: float, dy: float) =
+        let pa, pb = pointsOf a, pointsOf b
+
+        if pa.Length <> pb.Length || a.Length <> b.Length then
+            infinity
+        else
+            Array.map2 (fun (p: Vec2<px>) (q: Vec2<px>) -> max (abs (float p.X + dx - float q.X)) (abs (float p.Y + dy - float q.Y))) pa pb
+            |> Array.fold max 0.0
+            |> fun r -> r / pxPerPt
+
+    /// **Gate C3 (parts).** Q2's `\mpart{lhs}{e^{i\pi}} + 1 = 0` has a part `lhs` whose outline is
+    /// `e^{i\pi}` typeset alone, translated, to 1e-6 pt; and the compiled figure has a node keyed
+    /// for it. *Break:* drop the tag on the way out (the part is then unnamed).
+    [<Fact>]
+    let ``a part is its body typeset alone, translated (gate C3)`` () =
+        withTex (fun () ->
+            let whole = typeset "$\\mpart{lhs}{e^{i\\pi}} + 1 = 0$"
+            let alone = typeset "$e^{i\\pi}$"
+            let lhs = named "lhs" whole
+            let all = alone.Pieces |> Array.collect (fun p -> p.Segments)
+            Assert.NotEmpty lhs
+            let p0, q0 = (pointsOf lhs).[0], (pointsOf all).[0]
+            let shift = float (q0.X - p0.X), float (q0.Y - p0.Y)
+            Assert.InRange(residual lhs all shift, 0.0, 1e-6)
+
+            let fig =
+                Chart.canvas U.metre U.metre (-2.0<m>, 2.0<m>) (-1.125<m>, 1.125<m>)
+                |> Chart.addFormulaIn U.metre U.metre [ 0.0<m> ] [ 0.0<m> ] [ "$\\mpart{lhs}{e^{i\\pi}} + 1 = 0$" ]
+                |> Chart.withName "euler"
+
+            let ts = TexTypesetter(TextMeasure.approx)
+            let _, scene = sceneWith ts (Chart.size 640.0 360.0) fig
+
+            let story =
+                Storyboard.scene {
+                    let! h = Storyboard.stage fig
+                    do! Storyboard.indicate ((h.Layer "euler").Part "lhs")
+                }
+
+            let key = (Storyboard.outline story |> Array.find (fun e -> e.Verb = "indicate")).Keys.[0]
+            Assert.Equal(Keys.part (Keys.mark (layer 1) 0) "lhs", key)
+            Assert.True((Scene.tryFindKey key scene).IsSome, "no node for the part lhs"))
+
+    /// Gate C3, colour: `{\color{red} y}` inside a part draws red, stays in the part, and nothing
+    /// is counted as recoloured, through the capability and through `Typeset.scene`.
+    [<Fact>]
+    let ``a colour inside a part is honoured and stays in the part (gate C3)`` () =
+        withTex (fun () ->
+            let source = "$\\mpart{p}{x + {\\color{red} y}}$"
+            let f = typeset source
+            Assert.All(f.Pieces, fun p -> Assert.Equal<string[]>([| "p" |], p.Parts))
+            Assert.Contains(f.Pieces, fun p -> p.Color = Some(Color.rgb 1.0 0.0 0.0))
+            Assert.Contains(f.Pieces, fun p -> p.Color = None)
+
+            let run =
+                Text
+                    { Text = "x + y"
+                      Tex = Some source
+                      At = { X = 0.5<nd>; Y = 0.5<nd> }
+                      Font = font
+                      Paint = Solid(Color.rgb 0.1 0.1 0.12)
+                      Anchor = AnchorStart
+                      Baseline = BaselineAlphabetic
+                      Rotation = 0.0<rad> }
+
+            match Typeset.scene TexOptions.Default (Chart.size 400.0 250.0) run with
+            | Typeset r ->
+                Assert.Equal(0, r.Recoloured)
+
+                let reds =
+                    r.Scene |> Scene.fold (fun acc n -> match n with Path(_, _, Some(Solid c), _) when c = Color.rgb 1.0 0.0 0.0 -> acc + 1 | _ -> acc) 0
+
+                Assert.Equal(1, reds)
+            | TypesetUnavailable why -> failwith why)
+
+    /// C0's eighteen formulas, from the spike that chose raw groups over colour tags.
+    let private c0 =
+        [ "euler", "$\\mpart{lhs}{e^{i\\pi}} + 1 = 0$"
+          "binop", "$a \\mpart{op}{+} b$"
+          "rel", "$a \\mpart{rel}{=} b$"
+          "frac", "$\\frac{\\mpart{num}{\\partial E}}{\\mpart{den}{\\partial t}}$"
+          "fracwhole", "$\\mpart{f}{\\frac{a}{b}} + c$"
+          "subsup", "$x_{\\mpart{sub}{i+1}}^{\\mpart{sup}{2}}$"
+          "leftright", "$\\mpart{lr}{\\left( \\frac{a}{b} \\right)}^2$"
+          "leftright-in", "$\\left( \\mpart{in}{\\frac{a}{b}} \\right)$"
+          "sqrt", "$\\mpart{rt}{\\sqrt{x^2+y^2}}$"
+          "sqrt-in", "$\\sqrt{\\mpart{rad}{x^2+y^2}}$"
+          "sqrt-n", "$\\sqrt[\\mpart{n}{3}]{\\mpart{arg}{x}}$"
+          "sum", "$\\mpart{s}{\\sum_{i=1}^{n}} \\mpart{t}{a_i}$"
+          "sum-display", "$\\displaystyle \\mpart{s}{\\sum_{i=1}^{n}} a_i$"
+          "leftright-script-in", "$\\mpart{lr}{\\left( \\frac{a}{b} \\right)^2}$"
+          "int", "$\\mpart{i}{\\int_0^\\infty} \\mpart{g}{e^{-x^2}}\\,\\mathrm{d}x$"
+          "overbrace", "$\\mpart{ob}{\\overbrace{a+b}^{n}}$"
+          "text", "$\\mpart{T}{\\text{for all } x}$"
+          "si", "$\\mpart{q}{\\SI{9.81}{\\metre\\per\\second\\squared}}$" ]
+
+    /// **Gate C3 (tagging moves nothing).** Each of C0's formulas, tagged, has the box and places
+    /// every element where the untagged formula does, to 1e-5 pt, and owns a piece for every part
+    /// it names, except `leftright`, whose script follows the part and so attaches to it (2 pt):
+    /// a script goes inside its part, as the guide says. *Break:* tag by `\textcolor` (a `+` then
+    /// moves 4.4 pt).
+    [<Fact>]
+    let ``tagging moves no element of C0's formulas (gate C3)`` () =
+        withTex (fun () ->
+            let set = [ for name, source in c0 -> name, source, typeset source, typeset (Tex.withoutParts source) ]
+            let segs (f: Formula) = f.Pieces |> Array.collect (fun p -> p.Segments)
+
+            for name, _, tagged, plain in set do
+                let r = residual (segs tagged) (segs plain) (0.0, 0.0)
+
+                if name = "leftright" then
+                    Assert.True(r > 1.0, sprintf "leftright moved %g pt; a script after a part was expected to move it" r)
+                else
+                    if r > 1e-5 then failwithf "%s: tagging moved an element %g pt" name r
+                    Assert.Equal(float plain.Width, float tagged.Width, 9)
+
+            for name, source, tagged, _ in set do
+                match Tex.parts source with
+                | Ok parts ->
+                    for part, _ in parts do
+                        if (named part tagged).Length = 0 then failwithf "%s: the part %s owns nothing" name part
+                | Error why -> failwith why)
+
+    /// A part's name outside the alphabet is refused before TeX sees it, and the formula is drawn
+    /// as its plain text.
+    [<Fact>]
+    let ``a part name outside the alphabet is refused`` () =
+        withTex (fun () ->
+            match (TexTypesetter(TextMeasure.approx) :> ITypesetter).Typeset font "$\\mpart{it's}{x}$" with
+            | ValueSome(Error why) -> Assert.Contains("cannot name a part", why)
+            | other -> failwithf "expected a refusal, got %A" other)
+
+        let refused =
+            Storyboard.scene {
+                let! h = Storyboard.stage (Chart.formulaIn U.metre U.metre [ 0.0<m> ] [ 0.0<m> ] [ "$x$" ] |> Chart.withName "f")
+                do! Storyboard.indicate ((h.Layer "f").Part "a b")
+            }
+
+        Assert.Throws<ArgumentException>(fun () -> Storyboard.outline refused |> ignore) |> ignore
+
+    /// `Tex.withoutParts` writes each part as what it wraps, nested and with braces inside, and
+    /// `Tex.parts` lists them outer first.
+    [<Fact>]
+    let ``parts are found and unwrapped with their braces`` () =
+        let source = "$\\mpart{outer}{a + \\mpart{inner}{\\frac{b}{c}} + d}^2$"
+        Assert.Equal("$a + \\frac{b}{c} + d^2$", Tex.withoutParts source)
+
+        match Tex.parts source with
+        | Ok parts -> Assert.Equal<string list>([ "outer"; "inner" ], parts |> List.map fst)
+        | Error why -> failwith why
+
+    /// A formula drawn by the TikZ backend is set by pdflatex, which keeps no parts: its source
+    /// reaches the picture with each part written as what it wraps.
+    [<Fact>]
+    let ``the TikZ backend writes a formula without its parts`` () =
+        let fig = Chart.formulaIn U.metre U.metre [ 0.0<m> ] [ 0.0<m> ] [ "$\\mpart{lhs}{e^{i\\pi}} + 1 = 0$" ]
+        let tex = Chart.render TikzBackend.render (Chart.size 300.0 200.0) fig
+        Assert.DoesNotContain("mpart", tex)
+        Assert.Contains("$e^{i\\pi} + 1 = 0$", tex)

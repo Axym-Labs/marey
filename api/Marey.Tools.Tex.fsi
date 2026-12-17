@@ -19,6 +19,17 @@ namespace Marey
         }
 
     [<NoComparison>]
+    type TexPiece =
+        {
+
+          Parts: string array
+
+          Color: Color option
+
+          Segments: TexSeg array
+        }
+
+    [<NoComparison>]
     type TexOutline =
         {
           Box: TexBox
@@ -26,6 +37,8 @@ namespace Marey
           Segments: TexSeg array
 
           Recoloured: int
+
+          Pieces: TexPiece array
         }
 
     [<RequireQualifiedAccess>]
@@ -122,6 +135,12 @@ namespace Marey
         val toolchain: unit -> TexReport
 
         val report: unit -> string
+
+        [<Literal>]
+        val PartDefinition: string
+          =
+          "\providecommand\mpart[2]{\special{dvisvgm:raw <g class='marey-part' id='p-#1'>}#2\special{dvisvgm:raw </g>}}
+"
 
         val sceneWithCache:
           engine: ResolvedTool ->

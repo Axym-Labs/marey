@@ -158,6 +158,43 @@ type Handle =
                 invalidArg "name" (sprintf "Marey: no layer is named '%s' here; the named layers are [%s]. Name one with Chart.withName." name (String.concat "; " names))
             | many -> invalidArg "name" (sprintf "Marey: %d layers are named '%s'; a handle names one." many.Length name)
 
+    /// **`h.Part "lhs"`** — the part `\mpart{lhs}{…}` of the formula this handle names: of a
+    /// formula layer's one formula (`h.Layer "euler"`), or inside the part this handle names
+    /// already (`(h.Part "lhs").Part "exp"`). What `write`, `indicate`, `morphTo` and the other
+    /// verbs then act on alone. Parts are nodes when the figure is compiled with a typesetter;
+    /// with none, a formula is its plain text and a part names nothing drawn.
+    member this.Part(name: string) : Handle =
+        if not (Tex.isPartName name) then
+            invalidArg "name" (sprintf "Marey: '%s' cannot name a part: a part's name is ASCII letters, digits, '_', '.' and '-'." name)
+
+        let formulaRows =
+            match this.Cast with
+            | None -> None
+            | Some fig ->
+                fig.Panels
+                |> Array.tryPick (fun p ->
+                    let pk = Keys.panel p.Row p.Col
+
+                    p.Layers
+                    |> Array.indexed
+                    |> Array.tryPick (fun (i, l) ->
+                        match l.Geom with
+                        | GeomFormula(sources, _, _, _) when Keys.layer pk i = this.Key -> Some sources.Length
+                        | _ -> None))
+
+        match formulaRows with
+        | Some 1 -> { this with Key = Keys.part (Keys.mark this.Key 0) name; MarkLayer = None; Mark = None; MarkKeys = [||] }
+        | Some n -> invalidOp (sprintf "Marey: this layer sets %d formulas, so a part of one is ambiguous; name the row: h.Part(row, \"%s\")." n name)
+        | None -> { this with Key = Keys.part this.Key name; MarkLayer = None; Mark = None; MarkKeys = [||] }
+
+    /// **`h.Part(2, "lhs")`** — the part `lhs` of the formula in row 2 of the formula layer this
+    /// handle names.
+    member this.Part(row: int, name: string) : Handle =
+        if not (Tex.isPartName name) then
+            invalidArg "name" (sprintf "Marey: '%s' cannot name a part: a part's name is ASCII letters, digits, '_', '.' and '-'." name)
+
+        { this with Key = Keys.part (Keys.mark this.Key row) name; MarkLayer = None; Mark = None; MarkKeys = [||] }
+
     /// **`curve.[42]`** — the storyboard's most quotable line, and the one batching makes
     /// structurally impossible without addressing. It resolves to `Keys.mark`'s spelling of row 42
     /// of the layer this handle counts in; addressing it is what splits that layer's `MarkerBatch`
