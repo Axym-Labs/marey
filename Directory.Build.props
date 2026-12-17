@@ -10,7 +10,7 @@
     <Deterministic>true</Deterministic>
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
     <EnablePackageValidation>true</EnablePackageValidation>
-    <PackageValidationBaselineVersion>1.1.0</PackageValidationBaselineVersion>
+    <PackageValidationBaselineVersion>1.2.0</PackageValidationBaselineVersion>
     <!-- A build that names no version carries the last release's, so CI's pack (versioned
          0.0.0-ci over the Build step's assemblies) is not older than the baseline. A release
          names its own with -p:Version. -->
