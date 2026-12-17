@@ -46,6 +46,8 @@ of them.
 
 ## [Unreleased]
 
+## [1.3.0] — 2026-12-18
+
 ### Added
 
 - **An uncertain value times or over a number with a measure.** `Uncertain<'u>` takes a `float<'v>` on
@@ -373,7 +375,8 @@ of them.
 The first stable release. Its notes, and the history before it back to 0.1.0-rc.1, are in the
 [changelog at `v1.0.0`](https://github.com/Axym-Labs/marey/blob/v1.0.0/CHANGELOG.md).
 
-[Unreleased]: https://github.com/Axym-Labs/marey/compare/v1.2.0...HEAD
+[Unreleased]: https://github.com/Axym-Labs/marey/compare/v1.3.0...HEAD
+[1.3.0]: https://github.com/Axym-Labs/marey/compare/v1.2.0...v1.3.0
 [1.2.0]: https://github.com/Axym-Labs/marey/compare/v1.1.0...v1.2.0
 [1.1.0]: https://github.com/Axym-Labs/marey/compare/v1.0.0...v1.1.0
 [1.0.0]: https://github.com/Axym-Labs/marey/releases/tag/v1.0.0

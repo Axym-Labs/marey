@@ -144,5 +144,5 @@ absent program a failure.
 
 ## Status
 
-1.2.0, released 2026-12-04. [Compatibility](docs/compatibility.md) says what a version number
+1.3.0, released 2026-12-18. [Compatibility](docs/compatibility.md) says what a version number
 promises from here on. MIT licensed.
