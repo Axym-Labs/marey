@@ -17,6 +17,7 @@
          producing a *wrong picture* lives; `Typeset.fs` runs the tools and places the result. -->
     <Compile Include="TexOutline.fs" />
     <Compile Include="Typeset.fs" />
+    <Compile Include="TexTypesetter.fs" />
   </ItemGroup>
 
   <ItemGroup>

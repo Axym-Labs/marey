@@ -1547,6 +1547,41 @@ namespace Marey
 
         abstract Measure: FontSpec -> string -> TextMetrics
 
+    [<RequireQualifiedAccess>]
+    type FormulaSeg =
+        | MoveTo of Vec2<px>
+        | LineTo of Vec2<px>
+        | CubicTo of c1: Vec2<px> * c2: Vec2<px> * until: Vec2<px>
+        | ClosePath
+
+    [<NoComparison>]
+    type FormulaPiece =
+        {
+
+          Parts: string array
+
+          Segments: FormulaSeg array
+
+          Color: Color option
+        }
+
+    [<NoComparison>]
+    type Formula =
+        {
+
+          Width: float<px>
+
+          Ascent: float<px>
+
+          Descent: float<px>
+
+          Pieces: FormulaPiece array
+        }
+
+    type ITypesetter =
+
+        abstract Typeset: FontSpec -> string -> Result<Formula,string> voption
+
     type LicJob =
         {
 

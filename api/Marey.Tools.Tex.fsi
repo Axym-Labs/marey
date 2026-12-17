@@ -31,6 +31,11 @@ namespace Marey
     [<RequireQualifiedAccess>]
     module TexOutline =
 
+        val toFormula:
+          dpi: float<px/mm> ->
+            baseSize: float<pt> ->
+            size: float<pt> -> outline: TexOutline -> Formula
+
 namespace Marey
 
     [<NoComparison>]
@@ -143,3 +148,24 @@ namespace Marey
         val sceneOrPlain:
           options: TexOptions ->
             extent: Extent<px> -> node: Node -> Node * string
+
+namespace Marey
+
+    [<Sealed>]
+    type TexTypesetter =
+        interface ILicConvolver
+        interface ITypesetter
+        interface ITextMeasurer
+
+        new: inner: ITextMeasurer -> TexTypesetter
+
+        new: inner: ITextMeasurer * options: TexOptions * cache: TexCache ->
+               TexTypesetter
+
+        member Cache: TexCache
+
+        member Inner: ITextMeasurer
+
+        member IsAvailable: bool
+
+        member Options: TexOptions

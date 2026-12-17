@@ -252,6 +252,29 @@ module Chart =
     let addText (x: Q<'ux>) (y: Q<'uy>) (labels: seq<string>) (fig: Figure) : Figure =
         addTextIn x.Unit y.Unit x y labels fig
 
+    /// **Formulas** at stated positions, from TeX sources, each centred on its point:
+    /// `Chart.formulaIn U.metre U.metre [ 0.0<m> ] [ 0.0<m> ] [ "$e^{i\\pi} + 1 = 0$" ]`.
+    ///
+    /// Compiled with a measurer that typesets (`ITypesetter`, `TexTypesetter` in
+    /// `Marey.Tools.Tex`), a formula is drawn as its outline and laid out by its true box, so a
+    /// label `nextTo` it sits beside its ink, and each `\mpart{name}{…}` in it is a part a
+    /// storyboard can name (`h.Part "name"`). With any other measurer it is drawn as its plain
+    /// text and carries its source, for the TikZ backend or `Typeset.scene` to set.
+    let formulaIn (ux: U<'ux>) (uy: U<'uy>) (x: seq<float<'ux>>) (y: seq<float<'uy>>) (sources: seq<string>) : Figure =
+        Marey.Chart.formula ux uy (Array.ofSeq x) (Array.ofSeq y) (Array.ofSeq sources)
+
+    /// `formulaIn` with the witnesses the series carry.
+    let formula (x: Q<'ux>) (y: Q<'uy>) (sources: seq<string>) : Figure =
+        formulaIn x.Unit y.Unit x y sources
+
+    /// `formulaIn` added to the last panel as a layer of its own.
+    let addFormulaIn (ux: U<'ux>) (uy: U<'uy>) (x: seq<float<'ux>>) (y: seq<float<'uy>>) (sources: seq<string>) (fig: Figure) : Figure =
+        Marey.Chart.add (formulaIn ux uy x y sources) fig
+
+    /// `addFormulaIn` with the witnesses the series carry.
+    let addFormula (x: Q<'ux>) (y: Q<'uy>) (sources: seq<string>) (fig: Figure) : Figure =
+        addFormulaIn x.Unit y.Unit x y sources fig
+
 
     /// Add a second (third, …) series to the last panel.
     ///
@@ -1017,6 +1040,9 @@ module Chart =
 
     [<Obsolete("Marey.UnitsOfMeasure is open, so a chart takes a witness per axis: Chart.text. Chart.Text(…) is the unit-optional spelling, for code that does not open this namespace.", true)>]
     let Text (_: obj) : Figure = invalidOp "Marey: unreachable — an error-obsolete shadow."
+
+    [<Obsolete("Marey.UnitsOfMeasure is open, so a chart takes a witness per axis: Chart.formulaIn. Chart.Formula(…) is the unit-optional spelling, for code that does not open this namespace.", true)>]
+    let Formula (_: obj) : Figure = invalidOp "Marey: unreachable — an error-obsolete shadow."
 
     [<Obsolete("Marey.UnitsOfMeasure is open, so a chart takes a witness per axis: Chart.fit. Chart.Fit(…) is the unit-optional spelling, for code that does not open this namespace.", true)>]
     let Fit (_: obj) : Figure = invalidOp "Marey: unreachable — an error-obsolete shadow."

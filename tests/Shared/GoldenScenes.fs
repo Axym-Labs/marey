@@ -1830,64 +1830,67 @@ module Diagrams =
 /// Every SVG baseline, by file name without the extension, and how to render it.
 /// Every golden's scene, the figures compiled against a measurer: what a backend other than SVG
 /// draws (the GPU's gate 6, the canvas's gate 13).
-let scenesWith (m: ITextMeasurer) : (string * Extent<px> * Node) list =
+/// Every golden drawn from a figure: its name, its surface, and the figure.
+let figures: (string * Extent<px> * Figure) list =
     let wide = Chart.size 480.0 300.0
-    let fig name extent f = name, extent, Chart.toSceneWith m extent f
 
+    [ "figure", figureSurface, figure
+      "figure-category", figureSurface, categoryFigure
+      "figure-channels", figureSurface, channelFigure
+      "figure-colorbar", figureSurface, colorbarFigure
+      "figure-boxplot", figureSurface, boxplotFigure
+      "figure-heatmap", figureSurface, heatmapFigure
+      "figure-image", figureSurface, imageFigure
+      "figure-log", figureSurface, logFigure
+      "figure-hexbin", wide, Hexbin.figure
+      "figure-field-heatmap", wide, Fields.heatmapFigure
+      "figure-field-quiver", wide, Fields.quiverFigure
+      "figure-field-streamlines", wide, Fields.streamlinePortrait
+      "figure-field-portrait", wide, Fields.phasePortrait
+      "figure-rules", rulesSurface, rulesFigure
+      "figure-annotate", annotateSurface, annotateFigure
+      "figure-ticks", ticksSurface, ticksFigure
+      "figure-publication", publicationSurface, publicationFigure
+      "figure-legends", legendsSurface, legendsFigure
+      "figure-legend-shared", sharedLegendSurface, sharedLegendFigure
+      "figure-mosaic", mosaicSurface, mosaicFigure
+      "figure-shared", sharedSurface, sharedFigure
+      "figure-twin", twinSurface, twinFigure
+      "figure-secondary", secondarySurface, secondaryFigure
+      "figure-aspect", aspectSurface, aspectFigure
+      "figure-inset", insetSurface, insetFigure
+      "figure-color-norms", ColourAndCategories.surface, ColourAndCategories.norms
+      "figure-color-centre", ColourAndCategories.surface, ColourAndCategories.centre
+      "figure-color-bins", ColourAndCategories.surface, ColourAndCategories.bins
+      "figure-markers", ColourAndCategories.surface, ColourAndCategories.markers
+      "figure-bars", ColourAndCategories.surface, ColourAndCategories.bars
+      "figure-contour-labels", ColourAndCategories.surface, ColourAndCategories.contourLabels
+      "figure-time-days", Time.surface, Time.daysFigure
+      "figure-time-offset", Time.surface, Time.offsetFigure
+      "figure-time-years", Time.yearsSurface, Time.yearsFigure
+      "figure-time-sub-second", Time.surface, Time.subSecondFigure
+      "figure-logit", Time.surface, Time.logitFigure
+      "figure-asinh", Time.asinhSurface, Time.asinhFigure
+      "figure-rasterized", Rasterized.surface, Rasterized.figure
+      "figure-mesh", GridsAndMarks.surface, GridsAndMarks.mesh
+      "figure-hist2d", GridsAndMarks.surface, GridsAndMarks.hist2d
+      "figure-tri", GridsAndMarks.surface, GridsAndMarks.tri
+      "figure-stem", GridsAndMarks.surface, GridsAndMarks.stem
+      "figure-events", GridsAndMarks.surface, GridsAndMarks.events
+      "figure-spans", GridsAndMarks.surface, GridsAndMarks.spans
+      "figure-image-array", GridsAndMarks.surface, GridsAndMarks.imageArray
+      "figure-canvas-shapes", Diagrams.surface, Diagrams.shapes
+      "figure-arrows", Diagrams.surface, Diagrams.arrows
+      "figure-marks", Diagrams.surface, Diagrams.marks
+      "figure-placement", Diagrams.surface, Diagrams.placement
+      "figure-plane", Diagrams.surface, Diagrams.plane ]
+
+let scenesWith (m: ITextMeasurer) : (string * Extent<px> * Node) list =
     [ for name, node, extent in Scenes.all -> name, extent, node ]
-    @ [ fig "figure" figureSurface figure
-        fig "figure-category" figureSurface categoryFigure
-        fig "figure-channels" figureSurface channelFigure
-        fig "figure-colorbar" figureSurface colorbarFigure
-        fig "figure-boxplot" figureSurface boxplotFigure
-        fig "figure-heatmap" figureSurface heatmapFigure
-        fig "figure-image" figureSurface imageFigure
-        fig "figure-log" figureSurface logFigure
-        fig "figure-hexbin" wide Hexbin.figure
-        fig "figure-field-heatmap" wide Fields.heatmapFigure
-        fig "figure-field-quiver" wide Fields.quiverFigure
-        fig "figure-field-streamlines" wide Fields.streamlinePortrait
-        fig "figure-field-portrait" wide Fields.phasePortrait
-        fig "figure-rules" rulesSurface rulesFigure
-        fig "figure-annotate" annotateSurface annotateFigure
-        fig "figure-ticks" ticksSurface ticksFigure
-        fig "figure-publication" publicationSurface publicationFigure
-        fig "figure-legends" legendsSurface legendsFigure
-        fig "figure-legend-shared" sharedLegendSurface sharedLegendFigure
-        fig "figure-mosaic" mosaicSurface mosaicFigure
-        fig "figure-shared" sharedSurface sharedFigure
-        fig "figure-twin" twinSurface twinFigure
-        fig "figure-secondary" secondarySurface secondaryFigure
-        fig "figure-aspect" aspectSurface aspectFigure
-        fig "figure-inset" insetSurface insetFigure
-        fig "figure-color-norms" ColourAndCategories.surface ColourAndCategories.norms
-        fig "figure-color-centre" ColourAndCategories.surface ColourAndCategories.centre
-        fig "figure-color-bins" ColourAndCategories.surface ColourAndCategories.bins
-        fig "figure-markers" ColourAndCategories.surface ColourAndCategories.markers
-        fig "figure-bars" ColourAndCategories.surface ColourAndCategories.bars
-        fig "figure-contour-labels" ColourAndCategories.surface ColourAndCategories.contourLabels
-        fig "figure-time-days" Time.surface Time.daysFigure
-        fig "figure-time-offset" Time.surface Time.offsetFigure
-        fig "figure-time-years" Time.yearsSurface Time.yearsFigure
-        fig "figure-time-sub-second" Time.surface Time.subSecondFigure
-        fig "figure-logit" Time.surface Time.logitFigure
-        fig "figure-asinh" Time.asinhSurface Time.asinhFigure
-        fig "figure-rasterized" Rasterized.surface Rasterized.figure
-        fig "figure-mesh" GridsAndMarks.surface GridsAndMarks.mesh
-        fig "figure-hist2d" GridsAndMarks.surface GridsAndMarks.hist2d
-        fig "figure-tri" GridsAndMarks.surface GridsAndMarks.tri
-        fig "figure-stem" GridsAndMarks.surface GridsAndMarks.stem
-        fig "figure-events" GridsAndMarks.surface GridsAndMarks.events
-        fig "figure-spans" GridsAndMarks.surface GridsAndMarks.spans
-        fig "figure-image-array" GridsAndMarks.surface GridsAndMarks.imageArray
-        "film-draw-on-line", Films.surface, Films.sheet m Films.line
+    @ [ for name, extent, f in figures -> name, extent, Chart.toSceneWith m extent f ]
+    @ [ "film-draw-on-line", Films.surface, Films.sheet m Films.line
         "film-draw-on-bars", Films.surface, Films.sheet m Films.bars
         "film-create-shape", Films.surface, Films.sheet m Films.shapes
-        fig "figure-canvas-shapes" Diagrams.surface Diagrams.shapes
-        fig "figure-arrows" Diagrams.surface Diagrams.arrows
-        fig "figure-marks" Diagrams.surface Diagrams.marks
-        fig "figure-placement" Diagrams.surface Diagrams.placement
-        fig "figure-plane" Diagrams.surface Diagrams.plane
         "film-cast-reveal", Films.surface, Films.sheet m Diagrams.castReveal ]
 
 let svg: (string * (unit -> string)) list =

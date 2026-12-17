@@ -15,8 +15,9 @@ release, with five exceptions, which a minor release may make:
   (`{ Theme.modern with … }`, `{ Chart.axis "t" with … }`, `{ Morph.defaults with … }`), made by
   the library's functions, or only read. Code written that way keeps compiling when a field is
   added. A record expression that names every field does not, and is not covered.
-- **A new case of a public union**, unless its doc comment calls the union closed. `PathSeg` and
-  `TexSeg`, the four segments that every backend and every reader of a path handles, are closed.
+- **A new case of a public union**, unless its doc comment calls the union closed. `PathSeg`,
+  `TexSeg` and `FormulaSeg`, the four segments that every backend and every reader of a path
+  handles, are closed.
   A `match` over any other union keeps a wildcard case; a `match` that names every case is not
   covered.
 - **A new member of an interface only Marey implements.** `IScaleErased`, `PackedSeries` and
@@ -61,6 +62,17 @@ of them.
 - **A plane.** `Chart.plane ux uy (x0, x1) (y0, y1) dx dy` (`Chart.Plane(…)`) is a canvas with a grid
   line at every multiple of `dx` and `dy`, a layer named "grid", and the axes through the origin, one
   named "axes" (left out where zero is outside the range).
+- **Formulas, typeset as part of compilation** (M12c). `Chart.formulaIn ux uy x y sources` and
+  `addFormulaIn` (`Chart.Formula(…)`) put TeX formulas at points, centred on them; the geom is the new
+  `GeomFormula` case. `ITypesetter` in Core is a capability a measurer may have, as `ILicConvolver`
+  is: compiled with one, a formula is drawn as its outline (the new `Formula`, `FormulaPiece` and
+  closed `FormulaSeg` types, in px) and laid out by it, so `nextTo` a formula is beside its ink.
+  `TexTypesetter` in `Marey.Tools.Tex` wraps any measurer and sets formulas with LaTeX and dvisvgm
+  through a `TexCache` of its own; hand it to `Chart.toSceneWith`, `Chart.arrangeFor`,
+  `Film.ofStoryWith` or any entry point that takes a measurer. With no typesetter, or a source that
+  will not set, a formula is its plain text and keeps its source. `MemoTextMeasurer` forwards the
+  capability. Each formula is keyed `Keys.mark` by row; `Keys.part` names a part under it.
+  `TexOutline.toFormula` converts an outline. Axis titles are measured and set as before.
 - **Arrowheads on marks.** `GeomStyle.Head: ArrowHead option` (`HeadShape`, `HeadEnd`), sized in px
   whatever the domain, its tip on the mark's own end and the shaft stopped under it. Read by segments,
   lines (at a run's last point) and annotations; `Chart.withHead` sets it, and `arrow` and `vector`
@@ -152,6 +164,9 @@ of them.
 
 ### Changed
 
+- **`Typeset.scene` sets a run inside a `Transform` at the surface's scale**, and maps the outline
+  back into the run's own coordinates, so a formula layer's run inside its panel is the size it
+  would be at the top level. No run of 1.2.0's figures carries TeX inside a transform, so none moves.
 - **One rule for scaled witnesses, stated.** A number handed in beside a witness is in that
   witness's unit, everywhere one is taken: `U.toSI`, `Of`, `Chart.lineIn`, `Uncertain.standard`,
   `Uncertain.exact`. With `kBq = U.scaled "kBq" 1e3 U.becquerel`, `Uncertain.standard "A" kBq 2.5<Bq> …`

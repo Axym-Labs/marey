@@ -93,8 +93,8 @@ type MemoTextMeasurer(inner: ITextMeasurer) =
 #endif
     let mutable measurements = 0
 
-    /// The measurer underneath, as the interface. The decorator forwards nothing but `Measure` and
-    /// `ILicConvolver`, so it cannot go stale when the thing it wraps grows a member — and a caller
+    /// The measurer underneath, as the interface. The decorator forwards nothing but `Measure`,
+    /// `ITypesetter` and `ILicConvolver`, so it cannot go stale when the thing it wraps grows a member — and a caller
     /// who needs a concrete measurer's own surface, `SkiaTextMeasurer.ResolvedFaces` above all,
     /// keeps their own reference to it rather than downcasting this.
     member _.Inner: ITextMeasurer = inner
@@ -124,6 +124,18 @@ type MemoTextMeasurer(inner: ITextMeasurer) =
                 let m = inner.Measure spec text
                 cache.[key] <- m
                 m
+
+    /// The measurer underneath's typesetting, when it has one.
+    interface ITypesetter with
+        member _.Typeset (spec: FontSpec) (source: string) =
+#if FABLE_COMPILER
+            ignore (spec, source)
+            ValueNone
+#else
+            match inner with
+            | :? ITypesetter as t -> t.Typeset spec source
+            | _ -> ValueNone
+#endif
 
     /// The measurer underneath's convolution, when it has one.
     interface ILicConvolver with

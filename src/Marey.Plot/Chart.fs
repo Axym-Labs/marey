@@ -323,6 +323,12 @@ module Chart =
 
         ofSeries (Geom.text labels) (series "" ux uy x y)
 
+    let internal formula (ux: U<'ux>) (uy: U<'uy>) (x: float<'ux>[]) (y: float<'uy>[]) (sources: string[]) : Figure =
+        if sources.Length <> x.Length then
+            invalidArg "sources" (sprintf "Marey: %d positions and %d formulas." x.Length sources.Length)
+
+        ofSeries (Geom.formulaAt AnchorMiddle BaselineMiddle { X = 0.0<px>; Y = 0.0<px> } sources) (series "" ux uy x y)
+
     // ---- Adding layers -----------------------------------------------------------------------
 
     let private lastPanel (fig: Figure) =
@@ -4044,6 +4050,18 @@ type Chart =
             [<Optional; DefaultParameterValue(null: IUnit)>] yUnit: IUnit
         ) : Figure =
         Chart.text (U.erase xUnit) (U.erase yUnit) (Array.ofSeq x) (Array.ofSeq y) (Array.ofSeq labels)
+
+    /// **Formulas** from TeX sources, centred on their points. See
+    /// `Marey.UnitsOfMeasure.Chart.formulaIn`.
+    static member Formula
+        (
+            x: seq<float>,
+            y: seq<float>,
+            sources: seq<string>,
+            [<Optional; DefaultParameterValue(null: IUnit)>] xUnit: IUnit,
+            [<Optional; DefaultParameterValue(null: IUnit)>] yUnit: IUnit
+        ) : Figure =
+        Chart.formula (U.erase xUnit) (U.erase yUnit) (Array.ofSeq x) (Array.ofSeq y) (Array.ofSeq sources)
 
     /// A horizontal rule at `y`, across whatever panel it is `add`ed to, without moving
     /// that panel's domain. `unit` is checked against the y axis when the figure is compiled.

@@ -694,3 +694,24 @@ module TexOutline =
                 { Box = box
                   Segments = transformed shift (out.ToArray())
                   Recoloured = recoloured }
+
+    /// **An outline as a `Formula`**, in px at `size`: scaled by `size / baseSize` as
+    /// `Typeset.scene` scales it, and turned about the baseline into the formula's frame (x from its
+    /// left edge, y up from its baseline). One piece, in the run's paint.
+    let toFormula (dpi: float<px / mm>) (baseSize: float<pt>) (size: float<pt>) (outline: TexOutline) : Formula =
+        let s = float (size / baseSize)
+        let px (v: float<pt>) = Space.pxOfPt dpi (v * s)
+        let point (p: Vec2<pt>) : Vec2<px> = { X = px p.X; Y = px (outline.Box.Height - p.Y) }
+
+        let segments =
+            outline.Segments
+            |> Array.map (function
+                | TexSeg.MoveTo p -> FormulaSeg.MoveTo(point p)
+                | TexSeg.LineTo p -> FormulaSeg.LineTo(point p)
+                | TexSeg.CubicTo(a, b, c) -> FormulaSeg.CubicTo(point a, point b, point c)
+                | TexSeg.ClosePath -> FormulaSeg.ClosePath)
+
+        { Width = px outline.Box.Width
+          Ascent = px outline.Box.Height
+          Descent = px outline.Box.Depth
+          Pieces = [| { Parts = [||]; Segments = segments; Color = None } |] }
