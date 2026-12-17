@@ -353,6 +353,14 @@ module Chart =
     let canvas (ux: U<'ux>) (uy: U<'uy>) (x: float<'ux> * float<'ux>) (y: float<'uy> * float<'uy>) : Figure =
         Marey.Chart.canvas ux uy x y
 
+    /// **A plane**: a canvas with a grid line at every multiple of `dx` across and of `dy` up,
+    /// and the axes drawn through the origin (manim's `NumberPlane`). The grid is a layer named
+    /// "grid" and the axes one named "axes", so `withColor` after it recolours the axes and a
+    /// storyboard can `reveal "axes"`. `Chart.plane U.metre U.metre (-3.0<m>, 3.0<m>)
+    /// (-2.0<m>, 2.0<m>) 1.0<m> 1.0<m>` is a plane of one metre squares.
+    let plane (ux: U<'ux>) (uy: U<'uy>) (x: float<'ux> * float<'ux>) (y: float<'uy> * float<'uy>) (dx: float<'ux>) (dy: float<'uy>) : Figure =
+        Marey.Chart.plane ux uy x y dx dy
+
     /// A circle of radius `r`, in x's unit, about a point: round on a canvas or any equal-aspect
     /// panel. Outlined; `Chart.withStyle (Geom.withFillOpacity 0.3)` fills it.
     let circle (ux: U<'ux>) (uy: U<'uy>) (centre: float<'ux> * float<'uy>) (r: float<'ux>) : Figure =
@@ -958,6 +966,9 @@ module Chart =
 
     [<Obsolete("Marey.UnitsOfMeasure is open, so a chart takes a witness per axis: Chart.canvas. Chart.Canvas(…) is the unit-optional spelling, for code that does not open this namespace.", true)>]
     let Canvas (_: obj) : Figure = invalidOp "Marey: unreachable — an error-obsolete shadow."
+
+    [<Obsolete("Marey.UnitsOfMeasure is open, so a chart takes a witness per axis: Chart.plane. Chart.Plane(…) is the unit-optional spelling, for code that does not open this namespace.", true)>]
+    let Plane (_: obj) : Figure = invalidOp "Marey: unreachable — an error-obsolete shadow."
 
     [<Obsolete("Marey.UnitsOfMeasure is open, so a chart takes a witness per axis: Chart.circle. Chart.Circle(…) is the unit-optional spelling, for code that does not open this namespace.", true)>]
     let Circle (_: obj) : Figure = invalidOp "Marey: unreachable — an error-obsolete shadow."

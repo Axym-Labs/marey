@@ -103,6 +103,9 @@ of them.
   with a witness per axis and unit-optional as `Chart.Canvas(…)`, `Chart.Circle(…)`, … for
   `Chart.add`. Shapes are outlined, and filled by `Geom.withFillOpacity`; they draw on as rectangles
   do. New: `Panel.Canvas`, `PanelView.Canvas`, the `GeomShape` case over the closed `ShapeOf`.
+- **A plane.** `Chart.plane ux uy (x0, x1) (y0, y1) dx dy` (`Chart.Plane(…)`) is a canvas with a grid
+  line at every multiple of `dx` and `dy`, a layer named "grid", and the axes through the origin, one
+  named "axes" (left out where zero is outside the range).
 - **Arrowheads on marks.** `GeomStyle.Head: ArrowHead option` (`HeadShape`, `HeadEnd`), sized in px
   whatever the domain, its tip on the mark's own end and the shaft stopped under it. Read by segments,
   lines (at a run's last point) and annotations; `Chart.withHead` sets it, and `arrow` and `vector`

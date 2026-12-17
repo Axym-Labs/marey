@@ -390,7 +390,8 @@ module Figures =
             [ "figure-canvas-shapes", GoldenScenes.Diagrams.shapes
               "figure-arrows", GoldenScenes.Diagrams.arrows
               "figure-marks", GoldenScenes.Diagrams.marks
-              "figure-placement", GoldenScenes.Diagrams.placement ] do
+              "figure-placement", GoldenScenes.Diagrams.placement
+              "figure-plane", GoldenScenes.Diagrams.plane ] do
             check (name + ".tex") (Chart.render TikzBackend.render d fig)
 
         check "film-cast-reveal.tex" (TikzBackend.render GoldenScenes.Films.surface (GoldenScenes.Films.sheet TextMeasure.approx GoldenScenes.Diagrams.castReveal))

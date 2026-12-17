@@ -1966,6 +1966,16 @@ namespace Marey
                   ((null :> obj))>] yUnit: IUnit -> Figure
 
         static member
+          Plane: x0: float * x1: float * y0: float * y1: float * dx: float *
+                 dy: float *
+                 [<System.Runtime.InteropServices.Optional;
+                   System.Runtime.InteropServices.DefaultParameterValue
+                   ((null :> obj))>] xUnit: IUnit *
+                 [<System.Runtime.InteropServices.Optional;
+                   System.Runtime.InteropServices.DefaultParameterValue
+                   ((null :> obj))>] yUnit: IUnit -> Figure
+
+        static member
           Polygon: x: float seq * y: float seq *
                    [<System.Runtime.InteropServices.Optional;
                      System.Runtime.InteropServices.DefaultParameterValue
@@ -2834,6 +2844,13 @@ namespace Marey.UnitsOfMeasure
             uy: Marey.U<'uy> ->
             float<'ux> * float<'ux> -> float<'uy> * float<'uy> -> Marey.Figure
 
+        val plane:
+          ux: Marey.U<'ux> ->
+            uy: Marey.U<'uy> ->
+            float<'ux> * float<'ux> ->
+              float<'uy> * float<'uy> ->
+                dx: float<'ux> -> dy: float<'uy> -> Marey.Figure
+
         val circle:
           ux: Marey.U<'ux> ->
             uy: Marey.U<'uy> ->
@@ -3394,6 +3411,11 @@ namespace Marey.UnitsOfMeasure
           ("Marey.UnitsOfMeasure is open, so a chart takes a witness per axis: Chart.canvas. Chart.Canvas(…) is the unit-optional spelling, for code that does not open this namespace.",
            true)>]
         val Canvas: obj -> Marey.Figure
+
+        [<System.Obsolete
+          ("Marey.UnitsOfMeasure is open, so a chart takes a witness per axis: Chart.plane. Chart.Plane(…) is the unit-optional spelling, for code that does not open this namespace.",
+           true)>]
+        val Plane: obj -> Marey.Figure
 
         [<System.Obsolete
           ("Marey.UnitsOfMeasure is open, so a chart takes a witness per axis: Chart.circle. Chart.Circle(…) is the unit-optional spelling, for code that does not open this namespace.",

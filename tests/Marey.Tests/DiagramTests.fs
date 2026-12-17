@@ -732,6 +732,66 @@ module Placement =
         | Some(Transform _) -> failwith "an unplaced layer was translated"
         | _ -> ()
 
+// A plane: a canvas with a grid and the axes through the origin.
+
+module Plane =
+
+    let private plane = Chart.plane U.metre U.metre (-3.0<m>, 3.0<m>) (-2.0<m>, 2.0<m>) 1.0<m> 1.0<m>
+
+    let private named (name: string) (fig: Figure) =
+        fig.Panels.[0].Layers |> Array.find (fun l -> l.Name = name)
+
+    /// Each segment of a layer, as (x0, y0, x1, y1).
+    let private segmentsOf (l: Layer) =
+        let xs, ys = Erase.seriesValues l.Data
+
+        match l.Geom with
+        | GeomSegment(x1, y1) -> Array.init xs.Length (fun i -> xs.[i], ys.[i], float x1.[i], float y1.[i])
+        | g -> failwithf "not a segment layer: %A" g
+
+    /// A plane of (−3, 3) × (−2, 2) by 1 m has seven lines up and five across, each from edge to
+    /// edge, and two axes through the origin. *Break:* drop the ends' tolerance in `multiples`
+    /// (0.7 and ±0.3 are then lost to rounding at a step of 0.1).
+    [<Fact>]
+    let ``a plane has a grid at every step and the axes through the origin`` () =
+        let grid = segmentsOf (named "grid" plane)
+        let ups = grid |> Array.filter (fun (x0, _, x1, _) -> x0 = x1)
+        let acrosses = grid |> Array.filter (fun (_, y0, _, y1) -> y0 = y1)
+        Assert.Equal<float[]>([| -3.0 .. 3.0 |], ups |> Array.map (fun (x, _, _, _) -> x))
+        Assert.Equal<float[]>([| -2.0 .. 2.0 |], acrosses |> Array.map (fun (_, y, _, _) -> y))
+        Assert.All(ups, fun (_, y0, _, y1) -> Assert.Equal((-2.0, 2.0), (y0, y1)))
+        Assert.All(acrosses, fun (x0, _, x1, _) -> Assert.Equal((-3.0, 3.0), (x0, x1)))
+        let axes = segmentsOf (named "axes" plane)
+        Assert.Equal<(float * float * float * float)[]>([| 0.0, -2.0, 0.0, 2.0; -3.0, 0.0, 3.0, 0.0 |], axes)
+        let fine = Chart.plane U.metre U.metre (0.0<m>, 0.7<m>) (-0.3<m>, 0.3<m>) 0.1<m> 0.1<m>
+        let fineGrid = segmentsOf (named "grid" fine)
+        Assert.Equal(8 + 7, fineGrid.Length)
+
+    /// The grid is the theme's, the axes its foreground and wider, and neither is in a legend
+    /// nor widens the canvas.
+    [<Fact>]
+    let ``a plane's grid is faint, its axes dark, its domain the stated one`` () =
+        let theme = plane.Theme
+        Assert.Equal(theme.GridColor, (named "grid" plane).Style.Color)
+        Assert.Equal(theme.Foreground, (named "axes" plane).Style.Color)
+        Assert.True((named "axes" plane).Style.Width > (named "grid" plane).Style.Width)
+        Assert.Equal(LegendNone, plane.Panels.[0].Legend)
+        let v, _ = viewOf (Chart.size 600.0 400.0) plane
+        Assert.Equal(-3.0, v.X.Invert 0.0<nd>, 9)
+        Assert.Equal(3.0, v.X.Invert 1.0<nd>, 9)
+        Assert.Equal(-2.0, v.Y.Invert 0.0<nd>, 9)
+        Assert.Equal(2.0, v.Y.Invert 1.0<nd>, 9)
+
+    /// A plane away from the origin draws no axes, and a step that is not positive is refused.
+    [<Fact>]
+    let ``a plane away from the origin has no axes, and a bad step is refused`` () =
+        let away = Chart.plane U.metre U.metre (1.0<m>, 4.0<m>) (1.0<m>, 3.0<m>) 1.0<m> 1.0<m>
+        Assert.DoesNotContain(away.Panels.[0].Layers, fun l -> l.Name = "axes")
+        let half = Chart.plane U.metre U.metre (1.0<m>, 4.0<m>) (-1.0<m>, 3.0<m>) 1.0<m> 1.0<m>
+        Assert.Equal<(float * float * float * float)[]>([| 1.0, 0.0, 4.0, 0.0 |], segmentsOf (named "axes" half))
+        Assert.Throws<ArgumentException>(fun () -> Chart.plane U.metre U.metre (0.0<m>, 1.0<m>) (0.0<m>, 1.0<m>) 0.0<m> 1.0<m> |> ignore) |> ignore
+        Assert.Throws<ArgumentException>(fun () -> Chart.plane U.metre U.metre (0.0<m>, 1.0<m>) (0.0<m>, 1.0<m>) 1.0<m> -1.0<m> |> ignore) |> ignore
+
 // ======================================================================================
 // The storyboard over parts (phase B4): stage, reveal, hide, growFrom, indicate, moveBy
 // ======================================================================================

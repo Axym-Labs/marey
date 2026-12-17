@@ -1792,6 +1792,17 @@ module Diagrams =
         |> label "three" |> Chart.withName "c"
         |> Chart.arrange [ "a"; "b"; "c" ] Side.Right 6.0<px>
 
+    /// A plane of (−4, 4) × (−2.25, 2.25) by 1 m, a vector from the origin to (2, 1) labelled
+    /// beside it, and a dot.
+    let plane: Figure =
+        Chart.plane U.metre U.metre (-4.0<m>, 4.0<m>) (-2.25<m>, 2.25<m>) 1.0<m> 1.0<m>
+        |> Chart.addVector U.metre U.metre (0.0<m>, 0.0<m>) (2.0<m>, 1.0<m>)
+        |> Chart.withName "v"
+        |> Chart.addTextIn U.metre U.metre [ 0.0<m> ] [ 0.0<m> ] [ "v = (2, 1)" ]
+        |> Chart.nextTo "v" Side.Right 6.0<px>
+        |> Chart.withColor Color.black
+        |> Chart.addDot U.metre U.metre (-2.0<m>, -1.0<m>) 5.0<px>
+
     /// A cast staged hidden and revealed in turn: ground, a block, a force grown from its tail and
     /// its label, then indicated.
     let castReveal: Story<unit> =
@@ -1876,6 +1887,7 @@ let scenesWith (m: ITextMeasurer) : (string * Extent<px> * Node) list =
         fig "figure-arrows" Diagrams.surface Diagrams.arrows
         fig "figure-marks" Diagrams.surface Diagrams.marks
         fig "figure-placement" Diagrams.surface Diagrams.placement
+        fig "figure-plane" Diagrams.surface Diagrams.plane
         "film-cast-reveal", Films.surface, Films.sheet m Diagrams.castReveal ]
 
 let svg: (string * (unit -> string)) list =
@@ -1934,6 +1946,7 @@ let svg: (string * (unit -> string)) list =
         "figure-arrows", figureAt Diagrams.surface Diagrams.arrows
         "figure-marks", figureAt Diagrams.surface Diagrams.marks
         "figure-placement", figureAt Diagrams.surface Diagrams.placement
+        "figure-plane", figureAt Diagrams.surface Diagrams.plane
         "film-cast-reveal", (fun () -> SvgBackend.render Films.surface (Films.sheet TextMeasure.approx Diagrams.castReveal)) ]
 #if !FABLE_COMPILER
     @ [ "figure-rasterized", Rasterized.svg ]

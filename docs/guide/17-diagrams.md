@@ -45,6 +45,16 @@ let forces =
     |> Chart.withHead (Some { Geom.headFor 1.5<px> with At = HeadAtBoth })
 ```
 
+For vectors drawn against coordinates, `Chart.plane` is a canvas with a grid line at every step
+and the two axes through the origin. The grid is a layer named "grid" and the axes one named "axes",
+so a story can reveal them like any other part.
+
+```fsharp
+let coordinatePlane =
+    Chart.plane U.metre U.metre (-4.0<m>, 4.0<m>) (-2.25<m>, 2.25<m>) 1.0<m> 1.0<m>
+    |> Chart.addVector U.metre U.metre (0.0<m>, 0.0<m>) (2.0<m>, 1.0<m>)
+```
+
 ## The marks a physics figure draws
 
 A brace, an angle, a dimension line, a number line, a spring and a ground. Each runs from its first

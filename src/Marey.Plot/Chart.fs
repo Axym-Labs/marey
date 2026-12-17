@@ -2780,6 +2780,72 @@ module Chart =
         |> withAxesLook AxisHidden
         |> mapLast (fun p -> { p with Canvas = true; Aspect = Some Aspect.Equal; Legend = LegendNone })
 
+    /// The multiples of `step` from `lo` to `hi`, both ends kept when they fall on one.
+    let private multiples (lo: float) (hi: float) (step: float) : float[] =
+        let first = ceil (lo / step - 1e-9)
+        let last = floor (hi / step + 1e-9)
+        [| for k in first .. last -> k * step |]
+
+    /// **A plane**: a canvas with a grid line at every multiple of `dx` across and of `dy` up,
+    /// and the two axes drawn through the origin: a coordinate plane to put vectors and points
+    /// on. The grid is one layer named "grid", in the theme's grid colour; the axes are one
+    /// layer named "axes", in its foreground, and an axis whose zero is outside its range is left
+    /// out. The grid covers the ranges stated; at an extent of another shape the canvas shows
+    /// more, beyond the grid.
+    let internal plane
+        (ux: U<'ux>)
+        (uy: U<'uy>)
+        (x0: float<'ux>, x1: float<'ux>)
+        (y0: float<'uy>, y1: float<'uy>)
+        (dx: float<'ux>)
+        (dy: float<'uy>)
+        : Figure =
+        let fig = canvas ux uy (x0, x1) (y0, y1)
+        let positive (d: float) = finiteNum d && d > 0.0
+
+        if not (positive (float dx)) || not (positive (float dy)) then
+            invalidArg "dx" (sprintf "Marey: a plane's grid steps are finite and positive; got %g and %g." (float dx) (float dy))
+
+        let xs = multiples (float x0) (float x1) (float dx)
+        let ys = multiples (float y0) (float y1) (float dy)
+
+        if xs.Length + ys.Length > 2000 then
+            invalidArg "dx" (sprintf "Marey: a plane's grid of %d lines is too fine; take larger steps than %g and %g." (xs.Length + ys.Length) (float dx) (float dy))
+
+        let segments (across: float[]) (up: float[]) =
+            let ax0 = Array.append across (Array.create up.Length (float x0))
+            let ay0 = Array.append (Array.create across.Length (float y0)) up
+            let ax1 = Array.append across (Array.create up.Length (float x1))
+            let ay1 = Array.append (Array.create across.Length (float y1)) up
+            let ofX (a: float[]) = a |> Array.map (fun v -> LanguagePrimitives.FloatWithMeasure<'ux> v)
+            let ofY (a: float[]) = a |> Array.map (fun v -> LanguagePrimitives.FloatWithMeasure<'uy> v)
+            ofX ax0, ofY ay0, ofX ax1, ofY ay1
+
+        let styled (color: Color) (width: float<px>) (f: Figure) =
+            f |> withStyle (fun st -> { st with Color = color; Width = width; Opacity = 1.0 })
+
+        let gx0, gy0, gx1, gy1 = segments xs ys
+
+        let withGrid =
+            fig
+            |> addSegment ux uy gx0 gy0 gx1 gy1
+            |> withName "grid"
+            |> styled fig.Theme.GridColor 1.0<px>
+
+        let inside (lo: float) (hi: float) = lo <= 0.0 && 0.0 <= hi
+        let axX = if inside (float x0) (float x1) then [| 0.0 |] else [||]
+        let axY = if inside (float y0) (float y1) then [| 0.0 |] else [||]
+
+        if axX.Length + axY.Length = 0 then
+            withGrid
+        else
+            let ax0, ay0, ax1, ay1 = segments axX axY
+
+            withGrid
+            |> addSegment ux uy ax0 ay0 ax1 ay1
+            |> withName "axes"
+            |> styled fig.Theme.Foreground 1.5<px>
+
     /// A shape's series: its own points, which put it in the domain of a panel that is not a
     /// canvas.
     let private shapeSeries (ux: U<'ux>) (uy: U<'uy>) (x: float<'ux>[]) (y: float<'uy>[]) : Series<'ux, 'uy> =
@@ -3889,6 +3955,11 @@ type Chart =
     /// `Marey.UnitsOfMeasure.Chart.canvas`.
     static member Canvas(x0: float, x1: float, y0: float, y1: float, [<Optional; DefaultParameterValue(null: IUnit)>] xUnit: IUnit, [<Optional; DefaultParameterValue(null: IUnit)>] yUnit: IUnit) : Figure =
         Chart.canvas (U.erase xUnit) (U.erase yUnit) (x0, x1) (y0, y1)
+
+    /// **A plane** from `x0` to `x1` and `y0` to `y1`: a canvas with a grid line every `dx` and
+    /// `dy` and the axes through the origin. See `Marey.UnitsOfMeasure.Chart.plane`.
+    static member Plane(x0: float, x1: float, y0: float, y1: float, dx: float, dy: float, [<Optional; DefaultParameterValue(null: IUnit)>] xUnit: IUnit, [<Optional; DefaultParameterValue(null: IUnit)>] yUnit: IUnit) : Figure =
+        Chart.plane (U.erase xUnit) (U.erase yUnit) (x0, x1) (y0, y1) dx dy
 
     /// A circle of radius `r`, in x's unit, about (`cx`, `cy`).
     static member Circle(cx: float, cy: float, r: float, [<Optional; DefaultParameterValue(null: IUnit)>] xUnit: IUnit, [<Optional; DefaultParameterValue(null: IUnit)>] yUnit: IUnit) : Figure =
