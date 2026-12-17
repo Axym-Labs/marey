@@ -2470,6 +2470,10 @@ namespace Marey
 
         val reveal: h: Handle -> Step<unit>
 
+        val writeWith: lag: float -> h: Handle -> Step<unit>
+
+        val write: h: Handle -> Step<unit>
+
         val hide: h: Handle -> Step<unit>
 
         val growFrom: h: Handle -> Step<unit>

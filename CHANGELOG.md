@@ -82,6 +82,14 @@ of them.
   ASCII letters, digits, `_`, `.` and `-`, checked before TeX sees it. The TikZ backend writes a
   formula with each part as what it wraps, so pdflatex needs no `\mpart`. A script written just
   after a part attaches to the part and moves it; written inside, it moves nothing.
+- **Writing and matching formulas** (`Storyboard`). `write h` (`writeWith lag h`) writes a formula
+  layer or a part, as manim's `Write`: each glyph and rule stroked on along its outline in its own
+  colour, glyph after glyph, then filled; `drawOn` a formula layer writes it too. `morphTo` between
+  two formula layers matches them on the compiled scene: a named part moves to the part of the same
+  name (rigidly, when it is the same glyphs), glyphs no part names move to the nearest glyph of the
+  same shape, and what is left fades out of the source and into the target; the last frame is the
+  target drawn on its own. Needs the figure compiled with a typesetter; without one, a formula is
+  plain text and morphs as other data does.
 - **Arrowheads on marks.** `GeomStyle.Head: ArrowHead option` (`HeadShape`, `HeadEnd`), sized in px
   whatever the domain, its tip on the mark's own end and the shaft stopped under it. Read by segments,
   lines (at a run's last point) and annotations; `Chart.withHead` sets it, and `arrow` and `vector`

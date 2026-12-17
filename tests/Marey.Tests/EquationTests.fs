@@ -405,3 +405,165 @@ module Parts =
         let tex = Chart.render TikzBackend.render (Chart.size 300.0 200.0) fig
         Assert.DoesNotContain("mpart", tex)
         Assert.Contains("$e^{i\\pi} + 1 = 0$", tex)
+
+// ======================================================================================
+// Writing and matching (phase C3)
+// ======================================================================================
+
+module Matching =
+
+    open Marey.Storyboard
+
+    let private surface = Chart.size 640.0 360.0
+    let private canvas = Chart.canvas U.metre U.metre (-2.0<m>, 2.0<m>) (-1.125<m>, 1.125<m>)
+
+    let private equation (source: string) =
+        canvas |> Chart.addFormulaIn U.metre U.metre [ 0.0<m> ] [ 0.0<m> ] [ source ] |> Chart.withName "eq"
+
+    let private before = equation "$\\mpart{lhs}{e^{i\\pi}} \\mpart{plus}{+ 1} = 0$"
+    let private after = equation "$\\mpart{lhs}{e^{i\\pi}} = \\mpart{minus}{-1}$"
+    let private row = Keys.mark (layer 1) 0
+
+    /// Every filled subpath under a key, transforms applied, in surface px.
+    let private subpathsUnder (v: PanelView) (key: Key) (scene: Node) : (float * float)[][] =
+        let out = ResizeArray<(float * float)[]>()
+
+        let rec walk (t: Affine<nd, nd>) (n: Node) =
+            match n with
+            | Path(segs, _, Some _, _) ->
+                let subs =
+                    segs
+                    |> Array.fold
+                        (fun (acc: PathSeg list list) seg ->
+                            match seg, acc with
+                            | MoveTo _, _ -> [ seg ] :: acc
+                            | _, cur :: rest -> (seg :: cur) :: rest
+                            | _, [] -> [ [ seg ] ])
+                        []
+                    |> List.rev
+                    |> List.map (List.rev >> Array.ofList)
+
+                for sub in subs do
+                    out.Add(
+                        sub
+                        |> Array.collect (function
+                            | MoveTo p
+                            | LineTo p -> [| p |]
+                            | CubicTo(a, b, c) -> [| a; b; c |]
+                            | ClosePath -> [||])
+                        |> Array.map (Affine.apply t >> toPx v)
+                    )
+            | Transform(t', c) -> walk (Affine.compose t' t) c
+            | Group ns -> ns |> Array.iter (walk t)
+            | Keyed(_, c)
+            | Annotated(_, c)
+            | Opacity(_, c)
+            | Clip(_, c) -> walk t c
+            | _ -> ()
+
+        match Scene.tryFindKey key scene with
+        | Some n -> walk Affine.identity n
+        | None -> ()
+
+        out.ToArray()
+
+    let private morph =
+        scene {
+            let! h = draw before
+            do! morphTo after (h.Layer "eq") |> over 1.0<s>
+        }
+
+    /// The three groups the morph draws a formula layer as: glyphs moving, leaving, arriving.
+    let private groupsAt (frame: Node) =
+        let rec strip (n: Node) =
+            match n with
+            | Annotated(_, c) -> strip c
+            | other -> other
+
+        match Scene.tryFindKey (layer 1) frame |> Option.map strip with
+        | Some(Group [| Group moving; leaving; coming |]) -> moving, leaving, coming
+        | other -> failwithf "the formula layer is not a morph: %A" other
+
+    let private pathCount (n: Node) =
+        n |> Scene.fold (fun acc x -> match x with Path _ -> acc + 1 | _ -> acc) 0
+
+    /// **Gate C4 (matching).** Q2, `e^{iπ} + 1 = 0` into `e^{iπ} = −1`: the part `lhs` moves
+    /// rigidly (every point's displacement the same to 1e-9 px, and `u` of the whole way, at every
+    /// sampled `u`), the part `plus` and the `0` fade out, the part `minus` fades in, the `=` is
+    /// paired by its shape and moves, and the last frame is the target drawn on its own.
+    /// *Break:* pair glyphs by order (`+` then becomes `=`, and nothing fades).
+    [<Fact>]
+    let ``a shared part moves rigidly and the rest fades (gate C4)`` () =
+        withTex (fun () ->
+            let ts = TexTypesetter(TextMeasure.approx)
+            let shot, frames = Storyboard.shoot 8 ts surface morph
+            let v = (Chart.panelsIn ts shot before).[0]
+            let src = Chart.toSceneIn ts shot before
+            let dst = Chart.toSceneIn ts shot after
+
+            let lhs0 = subpathsUnder v (Keys.part row "lhs") src
+            let lhs1 = subpathsUnder v (Keys.part row "lhs") dst
+            let plus = (subpathsUnder v (Keys.part row "plus") src).Length
+            let minus = (subpathsUnder v (Keys.part row "minus") dst).Length
+            let unnamed0 = (subpathsUnder v row src).Length - lhs0.Length - plus
+            let unnamed1 = (subpathsUnder v row dst).Length - lhs1.Length - minus
+            Assert.True(lhs0.Length > 0 && plus > 0 && minus > 0 && unnamed1 > 0)
+
+            let shift =
+                let (x0, y0), (x1, y1) = lhs0.[0].[0], lhs1.[0].[0]
+                x1 - x0, y1 - y0
+
+            for u in [ 0.125; 0.5; 0.875 ] do
+                let moving, leaving, coming = groupsAt (frames.At(u * 1.0<s>))
+                let moved = moving |> Array.take lhs0.Length |> Array.map (fun n -> subpathsUnder v (Key "") (Keyed(Key "", n)) |> Array.exactlyOne)
+
+                for k in 0 .. lhs0.Length - 1 do
+                    if lhs0.[k].Length <> moved.[k].Length then
+                        failwithf "at u = %g, glyph %d of lhs became a glyph of another shape (%d points, not %d)" u k moved.[k].Length lhs0.[k].Length
+
+                    Array.iter2
+                        (fun (x0, y0) (x, y) ->
+                            Assert.InRange(x - x0 - u * fst shift, -1e-9, 1e-9)
+                            Assert.InRange(y - y0 - u * snd shift, -1e-9, 1e-9))
+                        lhs0.[k]
+                        moved.[k]
+
+                Assert.Equal(lhs0.Length + unnamed1, moving.Length)
+                Assert.Equal(plus + unnamed0 - unnamed1, pathCount leaving)
+                Assert.Equal(minus, pathCount coming)
+
+            let last = frames.At 1.0<s>
+            Assert.Equal(Scene.tryFindKey (layer 1) dst, Scene.tryFindKey (layer 1) last))
+
+    /// `write` strokes each glyph on in its own colour and then fills it: early on, outlines and
+    /// no fill; at the end, the formula as drawn.
+    [<Fact>]
+    let ``write strokes a formula on, then fills it`` () =
+        withTex (fun () ->
+            let ts = TexTypesetter(TextMeasure.approx)
+
+            let story =
+                scene {
+                    let! h = stage before
+                    do! write (h.Layer "eq") |> over 1.0<s>
+                }
+
+            let shot, frames = Storyboard.shoot 8 ts surface story
+            let early = frames.At 0.3<s>
+
+            let strokes, fills =
+                match Scene.tryFindKey (layer 1) early with
+                | Some n ->
+                    n
+                    |> Scene.fold
+                        (fun (s, f) x ->
+                            match x with
+                            | Path(_, Some _, None, _) -> s + 1, f
+                            | Opacity(a, _) when a = 0.0 -> s, f + 1
+                            | _ -> s, f)
+                        (0, 0)
+                | None -> 0, 0
+
+            Assert.True(strokes > 0, "no glyph is being stroked")
+            Assert.True(fills > 0, "a fill is already showing")
+            Assert.Equal(Scene.tryFindKey (layer 1) (Chart.toSceneIn ts shot before), Scene.tryFindKey (layer 1) (frames.At 1.0<s>)))
