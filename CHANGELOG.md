@@ -15,8 +15,9 @@ release, with five exceptions, which a minor release may make:
   (`{ Theme.modern with … }`, `{ Chart.axis "t" with … }`, `{ Morph.defaults with … }`), made by
   the library's functions, or only read. Code written that way keeps compiling when a field is
   added. A record expression that names every field does not, and is not covered.
-- **A new case of a public union**, unless its doc comment calls the union closed. `PathSeg` and
-  `TexSeg`, the four segments that every backend and every reader of a path handles, are closed.
+- **A new case of a public union**, unless its doc comment calls the union closed. `PathSeg`,
+  `TexSeg` and `FormulaSeg`, the four segments that every backend and every reader of a path
+  handles, are closed.
   A `match` over any other union keeps a wildcard case; a `match` that names every case is not
   covered.
 - **A new member of an interface only Marey implements.** `IScaleErased`, `PackedSeries` and
@@ -61,6 +62,37 @@ of them.
 - **A plane.** `Chart.plane ux uy (x0, x1) (y0, y1) dx dy` (`Chart.Plane(…)`) is a canvas with a grid
   line at every multiple of `dx` and `dy`, a layer named "grid", and the axes through the origin, one
   named "axes" (left out where zero is outside the range).
+- **Formulas, typeset as part of compilation** (M12c). `Chart.formulaIn ux uy x y sources` and
+  `addFormulaIn` (`Chart.Formula(…)`) put TeX formulas at points, centred on them; the geom is the new
+  `GeomFormula` case. `ITypesetter` in Core is a capability a measurer may have, as `ILicConvolver`
+  is: compiled with one, a formula is drawn as its outline (the new `Formula`, `FormulaPiece` and
+  closed `FormulaSeg` types, in px) and laid out by it, so `nextTo` a formula is beside its ink.
+  `TexTypesetter` in `Marey.Tools.Tex` wraps any measurer and sets formulas with LaTeX and dvisvgm
+  through a `TexCache` of its own; hand it to `Chart.toSceneWith`, `Chart.arrangeFor`,
+  `Film.ofStoryWith` or any entry point that takes a measurer. With no typesetter, or a source that
+  will not set, a formula is its plain text and keeps its source. `MemoTextMeasurer` forwards the
+  capability. Each formula is keyed `Keys.mark` by row; `Keys.part` names a part under it.
+  `TexOutline.toFormula` converts an outline. Axis titles are measured and set as before.
+- **The parts of a formula.** `\mpart{name}{…}` in a formula's source names a part: the snippet
+  document defines it (`Typeset.PartDefinition`) as a pair of dvisvgm raw specials, which change no
+  spacing, so a part's glyphs are where they are untagged; parts nest. `TexOutline.Pieces`
+  (`TexPiece`) and `FormulaPiece.Parts` carry them; compiled with a typesetter, each part is a node
+  keyed `Keys.part`, and `h.Part "name"` (or `h.Part(row, "name")`) on a formula layer's handle
+  names it for a storyboard. `Tex.parts`, `Tex.withoutParts` and `Tex.isPartName`: a name is
+  ASCII letters, digits, `_`, `.` and `-`, checked before TeX sees it. The TikZ backend writes a
+  formula with each part as what it wraps, so pdflatex needs no `\mpart`. A script written just
+  after a part attaches to the part and moves it; written inside, it moves nothing. A record
+  expression that names every field of `TexOutline`, and C#'s `new TexOutline(…)`, now name
+  `Pieces` too; package validation records the old constructor as gone
+  (`src/Marey.Tools.Tex/CompatibilitySuppressions.xml`).
+- **Writing and matching formulas** (`Storyboard`). `write h` (`writeWith lag h`) writes a formula
+  layer or a part, as manim's `Write`: each glyph and rule stroked on along its outline in its own
+  colour, glyph after glyph, then filled; `drawOn` a formula layer writes it too. `morphTo` between
+  two formula layers matches them on the compiled scene: a named part moves to the part of the same
+  name (rigidly, when it is the same glyphs), glyphs no part names move to the nearest glyph of the
+  same shape, and what is left fades out of the source and into the target; the last frame is the
+  target drawn on its own. Needs the figure compiled with a typesetter; without one, a formula is
+  plain text and morphs as other data does.
 - **Arrowheads on marks.** `GeomStyle.Head: ArrowHead option` (`HeadShape`, `HeadEnd`), sized in px
   whatever the domain, its tip on the mark's own end and the shaft stopped under it. Read by segments,
   lines (at a run's last point) and annotations; `Chart.withHead` sets it, and `arrow` and `vector`
@@ -98,9 +130,22 @@ of them.
   diagram's labels are, to be kept beside a part by `Chart.nextTo`.
 - **`examples/incline.fsx`**: a free-body diagram staged part by part, then a block sliding with its
   forces and labels while a dot follows its position on a plot beside it.
+- **`examples/derivation.fsx`**: an RC circuit's charging law derived in three steps, written on
+  and each step morphed into the next by its named parts, beside the charging curve drawn on with
+  the time constant marked by a dimension line.
 - **`Storyboard.outline`**: a story as a timeline, one `OutlineStep` per step (its verb, the keys it
   acts on, its start and duration in seconds), read by running the story's builder once and drawing
   nothing, as `Storyboard.duration` does. For a timeline view such as Tambour's.
+
+### Changed
+
+- **`\color` in a formula is honoured.** A fill dvisvgm writes as hex is drawn in its colour, by
+  `Typeset.scene` and by the typesetter alike, and is no longer counted in `Recoloured`, which now
+  counts only colours this reader cannot honour (a stroke, an unreadable fill). A formula with no
+  colour of its own is one path, as before.
+- **`Typeset.scene` sets a run inside a `Transform` at the surface's scale**, and maps the outline
+  back into the run's own coordinates, so a formula layer's run inside its panel is the size it
+  would be at the top level. No run of 1.3.0's figures carries TeX inside a transform, so none moves.
 
 ## [1.3.0] — 2026-12-18
 

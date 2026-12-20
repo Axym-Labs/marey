@@ -40,6 +40,57 @@ type TextMetrics =
 type ITextMeasurer =
     abstract Measure: FontSpec -> string -> TextMetrics
 
+/// One step of a typeset formula's outline, in px, x to the right from the formula's left edge
+/// and y **up** from its baseline.
+///
+/// **A closed union**: no 1.x release adds a case, so a `match` over it may name all four.
+[<RequireQualifiedAccess>]
+type FormulaSeg =
+    | MoveTo of Vec2<px>
+    | LineTo of Vec2<px>
+    | CubicTo of c1: Vec2<px> * c2: Vec2<px> * until: Vec2<px>
+    | ClosePath
+
+/// A piece of a typeset formula: the filled subpaths that one named part owns, or that no part
+/// names.
+[<NoComparison>]
+type FormulaPiece =
+    { /// The parts this piece lies in, outermost first: `[| "lhs"; "exp" |]` for a part `exp`
+      /// written inside a part `lhs`, and empty for what no part names.
+      Parts: string[]
+      /// Its filled subpaths, glyphs and rules alike, filled non-zero.
+      Segments: FormulaSeg[]
+      /// The colour the source asked for here (`\color`), or `None` for the run's own paint.
+      Color: Color option }
+
+/// **A typeset formula**: its box as TeX reports it, and its outline in pieces, in px at the size
+/// asked for.
+[<NoComparison>]
+type Formula =
+    { /// The box's width, which includes the blank space TeX put in it (a fraction's null
+      /// delimiters): the width the formula occupies, which an anchor resolves against.
+      Width: float<px>
+      /// The box above the baseline.
+      Ascent: float<px>
+      /// The box below the baseline.
+      Descent: float<px>
+      /// The outline in drawing order, one piece per run of elements in one set of parts with
+      /// one colour.
+      Pieces: FormulaPiece[] }
+
+/// **A typesetter, as a capability of compilation**: a formula's TeX source and a font to its
+/// outline and true box. A measurer that is also a typesetter has its figures' formulas laid out
+/// by their outlines, so a label placed beside a formula sits beside its ink, and each named part
+/// is a node of its own before a storyboard edits it.
+///
+/// Compilation asks the measurer it was given, as it does for `ILicConvolver`, and a measurer that
+/// wraps another forwards it. `Marey.Tools.Tex`'s `TexTypesetter` is one, over LaTeX and dvisvgm.
+type ITypesetter =
+    /// The formula set at `font`'s size; `Error` with the reason when this source would not
+    /// typeset (the run is then drawn as its plain text), and `ValueNone` when this measurer
+    /// cannot typeset at all.
+    abstract Typeset: FontSpec -> string -> Result<Formula, string> voption
+
 /// A line integral convolution, posed for a backend to compute: a vector field on a
 /// rectilinear grid in panel units, a raster over the grid, one noise value per raster pixel, and
 /// the kernel. Raster rows run from the bottom, x fastest.

@@ -149,7 +149,9 @@ module internal Tikz =
     /// run is empty only when *both* forms are.
     let runContent (tex: string option) (text: string) : string =
         match tex with
-        | Some t when not (String.IsNullOrEmpty t) -> t
+        // A formula's parts are named for a typesetter that keeps them; here each is what it
+        // wraps, so a document set by pdflatex needs no `\mpart` of its own.
+        | Some t when not (String.IsNullOrEmpty t) -> Tex.withoutParts t
         | _ -> escapeText text
 
     /// A comment line.

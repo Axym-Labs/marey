@@ -82,6 +82,8 @@
     <Compile Include="CompositionTests.fs" />
     <Compile Include="GeomTests.fs" />
     <Compile Include="DiagramTests.fs" />
+    <Compile Include="EquationTests.fs" />
+    <Compile Include="EquationGoldenTests.fs" />
     <Compile Include="FieldTests.fs" />
     <Compile Include="ColorAxisTests.fs" />
     <Compile Include="../Shared/SimRuns.fs" Link="SimRuns.fs" />

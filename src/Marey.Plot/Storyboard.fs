@@ -158,6 +158,43 @@ type Handle =
                 invalidArg "name" (sprintf "Marey: no layer is named '%s' here; the named layers are [%s]. Name one with Chart.withName." name (String.concat "; " names))
             | many -> invalidArg "name" (sprintf "Marey: %d layers are named '%s'; a handle names one." many.Length name)
 
+    /// **`h.Part "lhs"`** — the part `\mpart{lhs}{…}` of the formula this handle names: of a
+    /// formula layer's one formula (`h.Layer "euler"`), or inside the part this handle names
+    /// already (`(h.Part "lhs").Part "exp"`). What `write`, `indicate`, `morphTo` and the other
+    /// verbs then act on alone. Parts are nodes when the figure is compiled with a typesetter;
+    /// with none, a formula is its plain text and a part names nothing drawn.
+    member this.Part(name: string) : Handle =
+        if not (Tex.isPartName name) then
+            invalidArg "name" (sprintf "Marey: '%s' cannot name a part: a part's name is ASCII letters, digits, '_', '.' and '-'." name)
+
+        let formulaRows =
+            match this.Cast with
+            | None -> None
+            | Some fig ->
+                fig.Panels
+                |> Array.tryPick (fun p ->
+                    let pk = Keys.panel p.Row p.Col
+
+                    p.Layers
+                    |> Array.indexed
+                    |> Array.tryPick (fun (i, l) ->
+                        match l.Geom with
+                        | GeomFormula(sources, _, _, _) when Keys.layer pk i = this.Key -> Some sources.Length
+                        | _ -> None))
+
+        match formulaRows with
+        | Some 1 -> { this with Key = Keys.part (Keys.mark this.Key 0) name; MarkLayer = None; Mark = None; MarkKeys = [||] }
+        | Some n -> invalidOp (sprintf "Marey: this layer sets %d formulas, so a part of one is ambiguous; name the row: h.Part(row, \"%s\")." n name)
+        | None -> { this with Key = Keys.part this.Key name; MarkLayer = None; Mark = None; MarkKeys = [||] }
+
+    /// **`h.Part(2, "lhs")`** — the part `lhs` of the formula in row 2 of the formula layer this
+    /// handle names.
+    member this.Part(row: int, name: string) : Handle =
+        if not (Tex.isPartName name) then
+            invalidArg "name" (sprintf "Marey: '%s' cannot name a part: a part's name is ASCII letters, digits, '_', '.' and '-'." name)
+
+        { this with Key = Keys.part (Keys.mark this.Key row) name; MarkLayer = None; Mark = None; MarkKeys = [||] }
+
     /// **`curve.[42]`** — the storyboard's most quotable line, and the one batching makes
     /// structurally impossible without addressing. It resolves to `Keys.mark`'s spelling of row 42
     /// of the layer this handle counts in; addressing it is what splits that layer's `MarkerBatch`
@@ -505,6 +542,53 @@ module internal Reveal =
             | Text _ as t -> Scene.opacity fill t
             | other -> other)
 
+    /// **Written**, as a hand writes a formula: every filled outline (a glyph, a fraction bar)
+    /// stroked on along its length in its own fill's paint, one after another by `lag`, over the
+    /// first four fifths, and then filled over the last fifth as the stroke fades; plain text fades in over that
+    /// fifth. Finished, it is the node as it was.
+    let write (lag: float) (u: float) (n: Node) : Node =
+        let u = clamp u
+
+        if u >= 1.0 then
+            n
+        else
+            let border = clamp (u / 0.8)
+            let fill = clamp ((u - 0.8) / 0.2)
+
+            let count =
+                Scene.fold
+                    (fun acc node ->
+                        match node with
+                        | Path(segs, None, Some _, _) -> acc + (subpaths segs).Length
+                        | _ -> acc)
+                    0
+                    n
+
+            let next = ref 0
+
+            let trimmed (segs: PathSeg[]) =
+                subpaths segs
+                |> Array.collect (fun sub ->
+                    let g = staggered lag count next.Value border
+                    next.Value <- next.Value + 1
+                    PathSeg.trim (0.0, g) sub)
+
+            let pen (paint: Paint) : Stroke =
+                { Paint = paint
+                  Width = 0.6<px>
+                  Dash = [||]
+                  DashOffset = 0.0<px>
+                  Cap = Round
+                  Join = RoundJoin
+                  MiterLimit = 4.0 }
+
+            n
+            |> mapLeaves (function
+                | Path(segs, None, Some f, r) ->
+                    Group [| Scene.opacity fill (Path(segs, None, Some f, r)); Scene.opacity (1.0 - fill) (Path(trimmed segs, Some(pen f), None, r)) |]
+                | Text _ as t -> Scene.opacity fill t
+                | other -> other)
+
     /// The reveal a layer drawing `geom` gets, as a function of the fraction.
     let ofGeom (lag: float) (geom: Geom) : float -> Node -> Node =
         match geom with
@@ -532,6 +616,8 @@ module internal Reveal =
         | GeomShape _ -> outlines true lag
         // A mark is drawn on by arc length, its heads and its text over the last fifth.
         | GeomMark _ -> outlines false lag
+        // A formula is written.
+        | GeomFormula _ -> write lag
         | _ -> fun u n -> Scene.opacity u n
 
 /// The storyboard.
@@ -861,6 +947,32 @@ module Storyboard =
                                 { s with Edits = Array.append s.Edits [| h.Key, Scene.opacity u |] }
                             else
                                 s)) }
+
+    /// **Write a formula**, as a hand writes one: each glyph and rule stroked on along its outline
+    /// in its own colour, glyph after glyph `lag` of a glyph's time apart (0: all together; 1: one
+    /// after another), then filled over the last fifth (manim's `Write`). Names a formula layer
+    /// (`h.Layer "euler"`) or a part of one (`h.Part "lhs"`); what hid it (`stage`, `hide`) is
+    /// dropped. Plain text, where nothing typeset the formula, fades in.
+    let writeWith (lag: float) (h: Handle) : Step<unit> =
+        if System.Double.IsNaN lag || System.Double.IsInfinity lag || lag < 0.0 then
+            invalidArg "lag" (sprintf "Marey: a stagger is zero or more, and finite, not %g." lag)
+
+        { Default = h.Introduced
+          Build =
+            fun d ->
+                told "write" h.Key d (fun _ ->
+                    (),
+                    Anim.ofFraction d (fun u ->
+                        fun s ->
+                            let s = unhiding h.Key s
+
+                            if d > 0.0<s> && u < 1.0 then
+                                { s with Edits = Array.append s.Edits [| h.Key, Reveal.write lag u |] }
+                            else
+                                s)) }
+
+    /// `writeWith 0.5`: each glyph starting halfway through the one before.
+    let write (h: Handle) : Step<unit> = writeWith 0.5 h
 
     /// **Hide a part** again: at once, or faded out over a duration, and hidden until a
     /// `reveal`, `fadeIn` or `drawOn` shows it.
@@ -1290,6 +1402,225 @@ module Storyboard =
             | _ -> None
         | _ -> None
 
+    // ---- Formulas, matched ----------------------------------------------------------
+
+    /// One drawn subpath of a formula: the row and the outermost part it lies in, its fill, and
+    /// its segments in the coordinates of the layer's own node.
+    [<NoComparison; NoEquality>]
+    type private Glyph =
+        { Row: int
+          Part: string option
+          Fill: Paint
+          Segs: PathSeg[] }
+
+    let private boxOfSegs (segs: PathSeg[]) =
+        let pts =
+            segs
+            |> Array.collect (function
+                | MoveTo p
+                | LineTo p -> [| p |]
+                | CubicTo(a, b, c) -> [| a; b; c |]
+                | ClosePath -> [||])
+
+        if pts.Length = 0 then
+            (0.0, 0.0, 0.0, 0.0)
+        else
+            let xs, ys = pts |> Array.map (fun p -> float p.X), pts |> Array.map (fun p -> float p.Y)
+            Array.min xs, Array.min ys, Array.max xs, Array.max ys
+
+    let private within (x0, y0, x1, y1) (a0, b0, a1, b1) =
+        x0 >= a0 && y0 >= b0 && x1 <= a1 && y1 <= b1
+
+    /// The glyphs of a formula layer's node, transforms beneath it applied.
+    let private glyphsOf (layerKey: Key) (rows: int) (node: Node) : Glyph[] =
+        let (Key layerName) = layerKey
+        let rowNames = Array.init rows (fun i -> let (Key k) = Keys.mark layerKey i in k)
+        let out = ResizeArray<Glyph>()
+
+        let rec walk (t: Affine<nd, nd>) (row: int) (part: string option) (n: Node) =
+            match n with
+            | Keyed(Key k, c) ->
+                let row' =
+                    match Array.tryFindIndex ((=) k) rowNames with
+                    | Some i -> i
+                    | None -> row
+
+                // The outermost part under the row: `…/mark-i/part-name`, with no further level.
+                let part' =
+                    if part.IsNone && row' >= 0 && k.StartsWith(rowNames.[row'] + "/part-") then
+                        Some(k.Substring(rowNames.[row'].Length + 1))
+                    else
+                        part
+
+                walk t row' part' c
+            | Path(segs, _, Some fill, _) when row >= 0 ->
+                let p = Affine.apply t
+
+                let moved (sub: PathSeg[]) =
+                    sub
+                    |> Array.map (function
+                        | MoveTo a -> MoveTo(p a)
+                        | LineTo a -> LineTo(p a)
+                        | CubicTo(a, b, c) -> CubicTo(p a, p b, p c)
+                        | ClosePath -> ClosePath)
+
+                // A glyph is its outline and the counters inside it (the hole of an `o`), which
+                // must stay one path to stay holes: a subpath whose box nests with the box of the
+                // glyph before, either way round (a counter may come first), joins it.
+                let glyphs = ResizeArray<PathSeg[]>()
+
+                for sub in PathSeg.subpaths segs |> Array.map moved do
+                    if
+                        glyphs.Count > 0
+                        && (let a, b = boxOfSegs sub, boxOfSegs glyphs.[glyphs.Count - 1] in within a b || within b a)
+                    then
+                        glyphs.[glyphs.Count - 1] <- Array.append glyphs.[glyphs.Count - 1] sub
+                    else
+                        glyphs.Add sub
+
+                for g in glyphs do
+                    out.Add
+                        { Row = row
+                          Part = part
+                          Fill = fill
+                          Segs = g }
+            | Transform(t', c) -> walk (Affine.compose t' t) row part c
+            | Group ns -> ns |> Array.iter (walk t row part)
+            | Opacity(_, c)
+            | Annotated(_, c)
+            | Clip(_, c) -> walk t row part c
+            | _ -> ()
+
+        ignore layerName
+        walk Affine.identity -1 None node
+        out.ToArray()
+
+    let private firstPoint (segs: PathSeg[]) =
+        segs
+        |> Array.tryPick (function
+            | MoveTo p
+            | LineTo p
+            | CubicTo(_, _, p) -> Some p
+            | ClosePath -> None)
+        |> Option.defaultValue { X = 0.0<nd>; Y = 0.0<nd> }
+
+    /// Whether two subpaths are one shape, wherever each stands: the same segments, every point
+    /// at the same offset from its first, to 1e-6 of the panel.
+    let private sameShape (a: PathSeg[]) (b: PathSeg[]) =
+        a.Length = b.Length
+        && (let pa, pb = firstPoint a, firstPoint b
+
+            let near (p: Vec2<nd>) (q: Vec2<nd>) =
+                abs (float (p.X - pa.X) - float (q.X - pb.X)) < 1e-6 && abs (float (p.Y - pa.Y) - float (q.Y - pb.Y)) < 1e-6
+
+            Array.forall2
+                (fun x y ->
+                    match x, y with
+                    | MoveTo p, MoveTo q
+                    | LineTo p, LineTo q -> near p q
+                    | CubicTo(p1, p2, p3), CubicTo(q1, q2, q3) -> near p1 q1 && near p2 q2 && near p3 q3
+                    | ClosePath, ClosePath -> true
+                    | _ -> false)
+                a
+                b)
+
+    /// **Glyphs paired across two formulas**: a named part with the part of the same name (in
+    /// order when the two are the same glyphs, else by shape), and the glyphs no part names by
+    /// shape, each with the nearest unpaired glyph of its shape. Row with row. What is left on
+    /// either side is unpaired.
+    let private pairGlyphs (src: Glyph[]) (dst: Glyph[]) : (int * int)[] =
+        let taken = Array.zeroCreate dst.Length
+        let pairs = ResizeArray<int * int>()
+
+        let byShape (from: int[]) (into: int[]) =
+            for i in from do
+                let p0 = firstPoint src.[i].Segs
+
+                let best =
+                    into
+                    |> Array.filter (fun j -> not taken.[j] && sameShape src.[i].Segs dst.[j].Segs)
+                    |> Array.sortBy (fun j ->
+                        let q0 = firstPoint dst.[j].Segs
+                        let dx, dy = float (q0.X - p0.X), float (q0.Y - p0.Y)
+                        dx * dx + dy * dy)
+                    |> Array.tryHead
+
+                match best with
+                | Some j ->
+                    taken.[j] <- true
+                    pairs.Add(i, j)
+                | None -> ()
+
+        let rows = Array.append (src |> Array.map (fun g -> g.Row)) (dst |> Array.map (fun g -> g.Row)) |> Array.distinct
+
+        for row in rows do
+            let inRow (gs: Glyph[]) (part: string option) =
+                gs |> Array.indexed |> Array.filter (fun (_, g) -> g.Row = row && g.Part = part) |> Array.map fst
+
+            let names =
+                src |> Array.choose (fun g -> if g.Row = row then g.Part else None) |> Array.distinct
+
+            for name in names do
+                let a, b = inRow src (Some name), inRow dst (Some name)
+
+                if a.Length = b.Length && Array.forall2 (fun i j -> sameShape src.[i].Segs dst.[j].Segs) a b then
+                    for i, j in Array.zip a b do
+                        taken.[j] <- true
+                        pairs.Add(i, j)
+                else
+                    byShape a b
+
+            byShape (inRow src None) (inRow dst None)
+
+        pairs.ToArray()
+
+    let private lerpSegs (u: float) (a: PathSeg[]) (b: PathSeg[]) =
+        let l (p: Vec2<nd>) (q: Vec2<nd>) : Vec2<nd> = { X = p.X + (q.X - p.X) * u; Y = p.Y + (q.Y - p.Y) * u }
+
+        Array.map2
+            (fun x y ->
+                match x, y with
+                | MoveTo p, MoveTo q -> MoveTo(l p q)
+                | LineTo p, LineTo q -> LineTo(l p q)
+                | CubicTo(p1, p2, p3), CubicTo(q1, q2, q3) -> CubicTo(l p1 q1, l p2 q2, l p3 q3)
+                | _ -> x)
+            a
+            b
+
+    let private lerpPaint (u: float) (a: Paint) (b: Paint) =
+        match a, b with
+        | Solid c, Solid d -> Solid(Color.mix u c d)
+        | _ -> if u < 0.5 then a else b
+
+    /// **A formula morphed into another at `u`**, in a panel's node that holds both: the source
+    /// layer's node becomes the paired glyphs moving to their places and the rest fading, out of
+    /// the source and into the target, and the target's own node is not drawn.
+    let private matchFormulas (srcKey: Key) (dstKey: Key) (rows: int) (u: float) (panel: Node) : Node =
+        match Scene.tryFindKey srcKey panel, Scene.tryFindKey dstKey panel with
+        | Some srcNode, Some dstNode ->
+            let src = glyphsOf srcKey rows srcNode
+            let dst = glyphsOf dstKey rows dstNode
+            let pairs = pairGlyphs src dst
+            let paired = pairs |> Array.map fst |> Set.ofArray
+            let arrived = pairs |> Array.map snd |> Set.ofArray
+
+            let fill (g: Glyph) = Path(g.Segs, None, Some g.Fill, NonZero)
+
+            let moving =
+                pairs
+                |> Array.map (fun (i, j) -> Path(lerpSegs u src.[i].Segs dst.[j].Segs, None, Some(lerpPaint u src.[i].Fill dst.[j].Fill), NonZero))
+
+            let leaving =
+                src |> Array.indexed |> Array.filter (fun (i, _) -> not (paired.Contains i)) |> Array.map (snd >> fill)
+
+            let coming =
+                dst |> Array.indexed |> Array.filter (fun (j, _) -> not (arrived.Contains j)) |> Array.map (snd >> fill)
+
+            panel
+            |> Scene.mapKey srcKey (fun _ -> Group [| Group moving; Scene.opacity (1.0 - u) (Group leaving); Scene.opacity u (Group coming) |])
+            |> Scene.mapKey dstKey (fun _ -> Scene.empty)
+        | _ -> panel
+
     /// **Morph what is on stage into another figure**, by interpolating the data underneath it.
     ///
     /// The handle's key chooses the scope: a figure handle morphs every layer, a panel handle
@@ -1323,6 +1654,23 @@ module Storyboard =
                             counterpart target lk |> Option.bind (shapeMorph src) |> Option.map (fun f -> lk, f))
                         |> dict
 
+                    // A formula into a formula: matched glyph by glyph on the compiled scene, with
+                    // the target staged beside the source for the morph's length.
+                    let formulas =
+                        [| for p in from.Panels do
+                               let pk = Keys.panel p.Row p.Col
+
+                               for i in 0 .. p.Layers.Length - 1 do
+                                   let lk = Keys.layer pk i
+
+                                   if Keys.covers h.Key lk then
+                                       match p.Layers.[i].Geom, counterpart target lk with
+                                       | GeomFormula(a, _, _, _), Some({ Geom = GeomFormula(b, _, _, _) } as dst) ->
+                                           yield (p.Row, p.Col), lk, dst, max a.Length b.Length
+                                       | _ -> () |]
+
+                    let formulaTargets = formulas |> Array.map (fun (_, lk, dst, _) -> lk, dst) |> dict
+
                     (),
                     Anim.ofFraction d (fun u ->
                         fun s ->
@@ -1336,6 +1684,11 @@ module Storyboard =
                                 onStage "morphTo" s
                                 |> overLayers h.Key (fun lk l ->
                                     match counterpart from lk, counterpart target lk with
+                                    | Some _, Some _ when formulaTargets.ContainsKey lk ->
+                                        if u >= 1.0 then
+                                            { formulaTargets.[lk] with Name = l.Name; ShowInLegend = l.ShowInLegend; Place = l.Place }
+                                        else
+                                            l
                                     | Some _, Some _ when shapes.ContainsKey lk ->
                                         let m = shapes.[lk] u
                                         { m with Name = l.Name; ShowInLegend = l.ShowInLegend; Place = l.Place }
@@ -1357,9 +1710,38 @@ module Storyboard =
                                                     if Erase.seriesLength data = l.RowKeys.Length then l.RowKeys else [||] }
                                     | _ -> l)
 
+                            // Each target formula staged as one more layer of its panel, unnamed,
+                            // and a rewrite of the panel that morphs one into the other.
+                            let blended, matching =
+                                if u >= 1.0 || formulas.Length = 0 then
+                                    blended, [||]
+                                else
+                                    let mutable fig = blended
+                                    let edits = ResizeArray<Key * (Node -> Node)>()
+
+                                    for rc, lk, dst, rows in formulas do
+                                        let at = fig.Panels |> Array.findIndex (fun p -> (p.Row, p.Col) = rc)
+                                        let p = fig.Panels.[at]
+                                        let pk = Keys.panel p.Row p.Col
+                                        let dk = Keys.layer pk p.Layers.Length
+
+                                        fig <-
+                                            { fig with
+                                                Panels =
+                                                    fig.Panels
+                                                    |> Array.mapi (fun k q ->
+                                                        if k = at then
+                                                            { q with Layers = Array.append q.Layers [| { dst with Name = ""; ShowInLegend = false } |] }
+                                                        else
+                                                            q) }
+
+                                        edits.Add(pk, matchFormulas lk dk rows u)
+
+                                    fig, edits.ToArray()
+
                             { s with
                                 Figure = Some blended
-                                Edits = Array.append s.Edits (fades.ToArray()) })) }
+                                Edits = Array.concat [ s.Edits; fades.ToArray(); matching ] })) }
 
     /// **Zoom an axis**, by animating its domain. The axis is in the name because that is how
     /// the still version is spelled (`Chart.withXDomain`).

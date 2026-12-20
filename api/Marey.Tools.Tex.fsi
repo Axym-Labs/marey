@@ -19,6 +19,17 @@ namespace Marey
         }
 
     [<NoComparison>]
+    type TexPiece =
+        {
+
+          Parts: string array
+
+          Color: Color option
+
+          Segments: TexSeg array
+        }
+
+    [<NoComparison>]
     type TexOutline =
         {
           Box: TexBox
@@ -26,10 +37,17 @@ namespace Marey
           Segments: TexSeg array
 
           Recoloured: int
+
+          Pieces: TexPiece array
         }
 
     [<RequireQualifiedAccess>]
     module TexOutline =
+
+        val toFormula:
+          dpi: float<px/mm> ->
+            baseSize: float<pt> ->
+            size: float<pt> -> outline: TexOutline -> Formula
 
 namespace Marey
 
@@ -118,6 +136,12 @@ namespace Marey
 
         val report: unit -> string
 
+        [<Literal>]
+        val PartDefinition: string
+          =
+          "\providecommand\mpart[2]{\special{dvisvgm:raw <g class='marey-part' id='p-#1'>}#2\special{dvisvgm:raw </g>}}
+"
+
         val sceneWithCache:
           engine: ResolvedTool ->
             dvisvgm: ResolvedTool ->
@@ -143,3 +167,24 @@ namespace Marey
         val sceneOrPlain:
           options: TexOptions ->
             extent: Extent<px> -> node: Node -> Node * string
+
+namespace Marey
+
+    [<Sealed>]
+    type TexTypesetter =
+        interface ILicConvolver
+        interface ITypesetter
+        interface ITextMeasurer
+
+        new: inner: ITextMeasurer -> TexTypesetter
+
+        new: inner: ITextMeasurer * options: TexOptions * cache: TexCache ->
+               TexTypesetter
+
+        member Cache: TexCache
+
+        member Inner: ITextMeasurer
+
+        member IsAvailable: bool
+
+        member Options: TexOptions

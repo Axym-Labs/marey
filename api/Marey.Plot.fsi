@@ -22,6 +22,8 @@ namespace Marey
 
         val datum: layerKey: Key -> k: string -> Key
 
+        val part: parent: Key -> name: string -> Key
+
         val validate: rows: int -> keys: string seq -> unit
 
         val axisX: panelKey: Key -> Key
@@ -650,6 +652,10 @@ namespace Marey
           labels: string array * anchor: TextAnchor * baseline: TextBaseline *
           offset: Vec2<px>
 
+        | GeomFormula of
+          sources: string array * anchor: TextAnchor * baseline: TextBaseline *
+          offset: Vec2<px>
+
         | GeomBox of spans: BoxSpan<'p> array * widthFraction: float
 
         | GeomViolin of profiles: ViolinProfile<'p> array * widthFraction: float
@@ -740,6 +746,11 @@ namespace Marey
           anchor: TextAnchor ->
             baseline: TextBaseline ->
             offset: Vec2<px> -> labels: string seq -> GeomOf<'p>
+
+        val formulaAt:
+          anchor: TextAnchor ->
+            baseline: TextBaseline ->
+            offset: Vec2<px> -> sources: string seq -> GeomOf<'p>
 
         val boxplot:
           widthFraction: float ->
@@ -1802,6 +1813,15 @@ namespace Marey
                  ((null :> obj))>] yUnit: IUnit -> Figure
 
         static member
+          Formula: x: float seq * y: float seq * sources: string seq *
+                   [<System.Runtime.InteropServices.Optional;
+                     System.Runtime.InteropServices.DefaultParameterValue
+                     ((null :> obj))>] xUnit: IUnit *
+                   [<System.Runtime.InteropServices.Optional;
+                     System.Runtime.InteropServices.DefaultParameterValue
+                     ((null :> obj))>] yUnit: IUnit -> Figure
+
+        static member
           Ground: x0: float * y0: float * x1: float * y1: float *
                   [<System.Runtime.InteropServices.Optional;
                     System.Runtime.InteropServices.DefaultParameterValue
@@ -2376,6 +2396,10 @@ namespace Marey
 
         member Layer: name: string -> Handle
 
+        member Part: name: string -> Handle
+
+        member Part: row: int * name: string -> Handle
+
         member Item: row: int -> Handle with get
 
         member Item: key: string -> Handle with get
@@ -2446,6 +2470,10 @@ namespace Marey
 
         val reveal: h: Handle -> Step<unit>
 
+        val writeWith: lag: float -> h: Handle -> Step<unit>
+
+        val write: h: Handle -> Step<unit>
+
         val hide: h: Handle -> Step<unit>
 
         val growFrom: h: Handle -> Step<unit>
@@ -2487,6 +2515,7 @@ namespace Marey
     [<Sealed>]
     type MemoTextMeasurer =
         interface ILicConvolver
+        interface ITypesetter
         interface ITextMeasurer
 
         new: inner: ITextMeasurer -> MemoTextMeasurer
@@ -2750,6 +2779,28 @@ namespace Marey.UnitsOfMeasure
           x: Marey.Q<'ux> ->
             y: Marey.Q<'uy> ->
             labels: string seq -> fig: Marey.Figure -> Marey.Figure
+
+        val formulaIn:
+          ux: Marey.U<'ux> ->
+            uy: Marey.U<'uy> ->
+            x: float<'ux> seq ->
+            y: float<'uy> seq -> sources: string seq -> Marey.Figure
+
+        val formula:
+          x: Marey.Q<'ux> ->
+            y: Marey.Q<'uy> -> sources: string seq -> Marey.Figure
+
+        val addFormulaIn:
+          ux: Marey.U<'ux> ->
+            uy: Marey.U<'uy> ->
+            x: float<'ux> seq ->
+            y: float<'uy> seq ->
+            sources: string seq -> fig: Marey.Figure -> Marey.Figure
+
+        val addFormula:
+          x: Marey.Q<'ux> ->
+            y: Marey.Q<'uy> ->
+            sources: string seq -> fig: Marey.Figure -> Marey.Figure
 
         val addLineIn:
           ux: Marey.U<'ux> ->
@@ -3496,6 +3547,11 @@ namespace Marey.UnitsOfMeasure
           ("Marey.UnitsOfMeasure is open, so a chart takes a witness per axis: Chart.text. Chart.Text(…) is the unit-optional spelling, for code that does not open this namespace.",
            true)>]
         val Text: obj -> Marey.Figure
+
+        [<System.Obsolete
+          ("Marey.UnitsOfMeasure is open, so a chart takes a witness per axis: Chart.formulaIn. Chart.Formula(…) is the unit-optional spelling, for code that does not open this namespace.",
+           true)>]
+        val Formula: obj -> Marey.Figure
 
         [<System.Obsolete
           ("Marey.UnitsOfMeasure is open, so a chart takes a witness per axis: Chart.fit. Chart.Fit(…) is the unit-optional spelling, for code that does not open this namespace.",

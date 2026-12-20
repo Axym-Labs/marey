@@ -3347,6 +3347,21 @@ module Figure =
                                     | None ->
                                         dropped.Value <- dropped.Value + 1
                                         Scene.empty, [||]
+                                | GeomFormula(sources, anchor, baseline, offset) ->
+                                    // Set by the measurer's typesetter, when it is one, so the
+                                    // boxes placement measures below are the formulas' own.
+                                    // Under Fable there is no TeX to set a formula with,
+                                    // and no interface to test a value for.
+                                    let ts =
+#if FABLE_COMPILER
+                                        None
+#else
+                                        match box m with
+                                        | :? ITypesetter as t -> Some t
+                                        | _ -> None
+#endif
+
+                                    Geom.compileFormulaLayer ts p.Coord plotSize l.Style layerKey sources anchor baseline offset pts
                                 | GeomAnnotation(text, placement, arrow) ->
                                     // And an annotation whose point is off the panel.
                                     match Geom.compileAnnotation p.Coord plotSize l.Style text placement arrow pts.[0] with

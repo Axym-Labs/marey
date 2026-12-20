@@ -44,6 +44,15 @@ namespace Marey
 
         val escape: s: string -> string
 
+        [<Literal>]
+        val PartMacro: string = "\mpart"
+
+        val isPartName: name: string -> bool
+
+        val parts: source: string -> Result<(string * string) list,string>
+
+        val withoutParts: source: string -> string
+
 namespace Marey
 
     [<Measure>]
@@ -1546,6 +1555,41 @@ namespace Marey
     type ITextMeasurer =
 
         abstract Measure: FontSpec -> string -> TextMetrics
+
+    [<RequireQualifiedAccess>]
+    type FormulaSeg =
+        | MoveTo of Vec2<px>
+        | LineTo of Vec2<px>
+        | CubicTo of c1: Vec2<px> * c2: Vec2<px> * until: Vec2<px>
+        | ClosePath
+
+    [<NoComparison>]
+    type FormulaPiece =
+        {
+
+          Parts: string array
+
+          Segments: FormulaSeg array
+
+          Color: Color option
+        }
+
+    [<NoComparison>]
+    type Formula =
+        {
+
+          Width: float<px>
+
+          Ascent: float<px>
+
+          Descent: float<px>
+
+          Pieces: FormulaPiece array
+        }
+
+    type ITypesetter =
+
+        abstract Typeset: FontSpec -> string -> Result<Formula,string> voption
 
     type LicJob =
         {

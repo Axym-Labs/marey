@@ -283,6 +283,10 @@ type GeomOf<[<Measure>] 'p> =
     | GeomSegment of x1: float<'p>[] * y1: float<'p>[]
     /// A label per point, offset from it by a device-space vector.
     | GeomText of labels: string[] * anchor: TextAnchor * baseline: TextBaseline * offset: Vec2<px>
+    /// A formula per point, its TeX source set by the compile measurer's typesetter
+    /// (`ITypesetter`) and drawn as its outline, each `\mpart{name}{…}` a node of its own; with
+    /// no typesetter, its plain text, carrying the source for a backend or pass that sets TeX.
+    | GeomFormula of sources: string[] * anchor: TextAnchor * baseline: TextBaseline * offset: Vec2<px>
     /// Box-and-whisker summaries, one per point; width as a fraction of the median x spacing.
     | GeomBox of spans: BoxSpan<'p>[] * widthFraction: float
     /// Mirrored density profiles, one per point; width as a fraction of the median x spacing.
@@ -635,6 +639,11 @@ module Geom =
     let textAt (anchor: TextAnchor) (baseline: TextBaseline) (offset: Vec2<px>) (labels: seq<string>) : GeomOf<'p> =
         GeomText(Array.ofSeq labels, anchor, baseline, offset)
 
+    /// Formulas at the series' points, from TeX sources (`"$\\frac{a}{b}$"`), set beside the
+    /// point by `anchor` and `baseline` and moved by a device-space `offset`.
+    let formulaAt (anchor: TextAnchor) (baseline: TextBaseline) (offset: Vec2<px>) (sources: seq<string>) : GeomOf<'p> =
+        GeomFormula(Array.ofSeq sources, anchor, baseline, offset)
+
     /// Box plots, one per point of the series, from summaries in the **y** unit.
     ///
     /// `Stat.Summary<'uy>` is what carries the guarantee: a summary is entirely in the unit of
@@ -722,6 +731,7 @@ module Geom =
         | GeomPolygon(xs, ys) -> GeomPolygon(Array.map (Array.map fx) xs, Array.map (Array.map fy) ys)
         | GeomSegment(x1, y1) -> GeomSegment(Array.map fx x1, Array.map fy y1)
         | GeomText(labels, anchor, baseline, offset) -> GeomText(labels, anchor, baseline, offset)
+        | GeomFormula(sources, anchor, baseline, offset) -> GeomFormula(sources, anchor, baseline, offset)
         | GeomShape shape ->
             // A length along an axis is the distance between two projected positions: exact on a
             // linear axis, and signed, so a reversed axis mirrors the shape as it does the points.
@@ -1641,6 +1651,153 @@ module Geom =
                         [| Clip(strip, Hatching.lines hatch colour { X = 0.0<px>; Y = 0.0<px> } box fromDown)
                            stroked (polyline [| (ax, ay); (bx, by) |]) |]
 
+    // ---- Formulas ----------------------------------------------------------------------
+
+    /// A formula's plain text, for a run nothing typesets: its source with the math shifts
+    /// dropped and each `\mpart{name}{…}` written as what it wraps.
+    let internal formulaPlain (source: string) : string =
+        (Tex.withoutParts source).Replace("$", "").Replace("{", "").Replace("}", "")
+
+    /// A formula's run, as plain text carrying its source.
+    let private formulaRun (st: GeomStyle) (paint: Paint) (at: Vec2<nd>) (anchor: TextAnchor) (baseline: TextBaseline) (source: string) : Node =
+        Text
+            { Text = formulaPlain source
+              Tex = Some source
+              At = at
+              Font = st.Font
+              Paint = paint
+              Anchor = anchor
+              Baseline = baseline
+              Rotation = 0.0<rad> }
+
+    /// **A typeset formula as nodes**, its anchor at `at` (panel nd): the outline placed by its box
+    /// as a run of text would be, pieces filled in their own colour or `paint`, and each named part
+    /// keyed under `key` (`Keys.part`), a part inside a part keyed under it.
+    let internal formulaNode
+        (plotSize: Extent<px>)
+        (paint: Paint)
+        (opacity: float)
+        (at: Vec2<nd>)
+        (anchor: TextAnchor)
+        (baseline: TextBaseline)
+        (key: Key)
+        (f: Formula)
+        : Node =
+        let w, h = float plotSize.Width, float plotSize.Height
+
+        if w <= 0.0 || h <= 0.0 then
+            Scene.empty
+        else
+            let ox =
+                match anchor with
+                | AnchorStart -> 0.0
+                | AnchorMiddle -> -float f.Width / 2.0
+                | AnchorEnd -> -float f.Width
+
+            // Where the baseline sits, y up, from the anchor point.
+            let oy =
+                match baseline with
+                | BaselineAlphabetic -> 0.0
+                | BaselineMiddle -> -(float f.Ascent - float f.Descent) / 2.0
+                | BaselineHanging -> -float f.Ascent
+
+            let point (p: Vec2<px>) : Vec2<nd> =
+                { X = at.X + nd ((ox + float p.X) / w)
+                  Y = at.Y + nd ((oy + float p.Y) / h) }
+
+            let segs (ss: FormulaSeg[]) =
+                ss
+                |> Array.map (function
+                    | FormulaSeg.MoveTo p -> MoveTo(point p)
+                    | FormulaSeg.LineTo p -> LineTo(point p)
+                    | FormulaSeg.CubicTo(a, b, c) -> CubicTo(point a, point b, point c)
+                    | FormulaSeg.ClosePath -> ClosePath)
+
+            let pieceNode (pc: FormulaPiece) =
+                let fill =
+                    match pc.Color with
+                    | Some c -> Solid(Color.withAlpha (c.A * opacity) c)
+                    | None -> paint
+
+                Path(segs pc.Segments, None, Some fill, NonZero)
+
+            // Pieces in drawing order, gathered under their parts by first appearance.
+            let rec build (depth: int) (parent: Key) (pieces: FormulaPiece list) : Node[] =
+                let out = ResizeArray<Node>()
+                let mutable rest = pieces
+
+                while not rest.IsEmpty do
+                    let pc = rest.Head
+
+                    if pc.Parts.Length <= depth then
+                        out.Add(pieceNode pc)
+                        rest <- rest.Tail
+                    else
+                        let name = pc.Parts.[depth]
+                        let inPart, others = rest |> List.partition (fun q -> q.Parts.Length > depth && q.Parts.[depth] = name)
+                        let k = Keys.part parent name
+                        out.Add(Keyed(k, Group(build (depth + 1) k inPart)))
+                        rest <- others
+
+                out.ToArray()
+
+            Keyed(key, Group(build 0 key (List.ofArray f.Pieces)))
+
+    /// **A formula layer**: each row's source set by `ts` and drawn as its outline under
+    /// `Keys.mark layerKey row`, or, where nothing typesets it, as its plain text under the same
+    /// key. Also what it counts: rows typeset, rows left plain, and the first reason one would not
+    /// typeset.
+    let internal compileFormulaLayer
+        (ts: ITypesetter option)
+        (coord: Coord)
+        (plotSize: Extent<px>)
+        (st: GeomStyle)
+        (layerKey: Key)
+        (sources: string[])
+        (anchor: TextAnchor)
+        (baseline: TextBaseline)
+        (offset: Vec2<px>)
+        (pts: Vec2<nd>[])
+        : Node * (string * string)[] =
+        let dx = if plotSize.Width = 0.0<px> then 0.0 else float (offset.X / plotSize.Width)
+        let dy = if plotSize.Height = 0.0<px> then 0.0 else float (offset.Y / plotSize.Height)
+        let paint = Solid(Color.withAlpha (st.Color.A * st.Opacity) st.Color)
+        let mutable typeset = 0
+        let mutable plain = 0
+        let mutable firstFailure = None
+
+        let nodes =
+            [| for i in 0 .. pts.Length - 1 do
+                   if i < sources.Length && not (System.String.IsNullOrEmpty sources.[i]) && finite pts.[i] then
+                       let q = if Coord.isIdentity coord then pts.[i] else coord.ToPanel pts.[i]
+                       let a = at (q.X + nd dx) (q.Y + nd dy)
+                       let key = Keys.mark layerKey i
+
+                       let asText () =
+                           plain <- plain + 1
+                           Keyed(key, formulaRun st paint a anchor baseline sources.[i])
+
+                       match ts with
+                       | None -> yield asText ()
+                       | Some t ->
+                           match t.Typeset st.Font sources.[i] with
+                           | ValueSome(Ok f) ->
+                               typeset <- typeset + 1
+                               yield formulaNode plotSize paint st.Opacity a anchor baseline key f
+                           | ValueSome(Error why) ->
+                               if firstFailure.IsNone then firstFailure <- Some why
+                               yield asText ()
+                           | ValueNone -> yield asText () |]
+
+        let counts =
+            [| "typeset", string typeset
+               "plain", string plain
+               match firstFailure with
+               | Some why -> "untypeset", why
+               | None -> () |]
+
+        (if nodes.Length = 0 then Scene.empty else Group nodes), counts
+
     /// The body of `compile`, with two parameters `compile` does not expose.
     ///
     /// `spacing` overrides the rhythm a bar's width is taken from. `None` means "the points
@@ -2165,6 +2322,21 @@ module Geom =
 
                 if runs.Length = 0 then Scene.empty else Group runs
 
+            | GeomFormula(sources, anchor, baseline, offset) ->
+                let dx = if plotSize.Width = 0.0<px> then 0.0 else float (offset.X / plotSize.Width)
+                let dy = if plotSize.Height = 0.0<px> then 0.0 else float (offset.Y / plotSize.Height)
+                let paint = Solid(Color.withAlpha (st.Color.A * st.Opacity) st.Color)
+
+                let runs =
+                    [| for i in 0 .. pts.Length - 1 do
+                           let k = row i
+
+                           if k < sources.Length && not (System.String.IsNullOrEmpty sources.[k]) && finite pts.[i] then
+                               let q = mapPt pts.[i]
+                               yield formulaRun st paint (at (q.X + nd dx) (q.Y + nd dy)) anchor baseline sources.[k] |]
+
+                if runs.Length = 0 then Scene.empty else Group runs
+
             | GeomBox(spans, widthFraction) ->
                 let half = (defaultArg spacing (medianSpacing pts)) * widthFraction * 0.5
                 let capHalf = half * 0.5
@@ -2363,6 +2535,7 @@ module Geom =
                 | GeomPolygon _
                 | GeomSegment _
                 | GeomText _
+                | GeomFormula _
                 // An image occupies a stated box and has no rhythm to read, and a field is drawn
                 // from its grid rather than from its points.
                 | GeomImage _
@@ -2423,7 +2596,8 @@ module Geom =
         | GeomViolin _ -> LegendSwatch
         // A text layer's mark is its colour and nothing else: the labels *are* the data, so a
         // line or a marker in the legend would be a swatch for a shape the layer never draws.
-        | GeomText _ -> LegendSwatch
+        | GeomText _
+        | GeomFormula _ -> LegendSwatch
         | GeomErrorY _
         | GeomErrorX _
         | GeomStem _ -> LegendLineMarker(st.Dash, st.Shape)

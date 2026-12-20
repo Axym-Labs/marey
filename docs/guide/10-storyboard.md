@@ -139,12 +139,52 @@ match Video.mux MuxOptions.Default swingFrames "swing.mp4" with
 
 ## Typeset text
 
-`Marey.Tools.Tex` sets TeX with `latex`, turns it into outlines with `dvisvgm`, and puts the
-outlines in the scene in place of the text, so every backend draws the formula with the code it
-already has. Any text run can carry a TeX form beside its plain one, and the axis titles under
-`Theme.tikz` carry theirs. Without TeX on the machine, the plain text is drawn and the call says
-so; a formula TeX rejects keeps its text, alone. `TexCache` keeps the outlines across the frames
-of a film.
+`Marey.Tools.Tex` sets TeX with `latex` and turns it into outlines with `dvisvgm`, so every
+backend draws a formula with the code it already has. A formula is a layer of its own:
+`Chart.formulaIn` puts TeX sources at points, each centred on its point. Compiled with
+`TexTypesetter`, a measurer that also typesets, a formula is drawn as its outline and laid out by
+it, so a label `nextTo` it sits beside its ink. Hand the typesetter to anything that takes a
+measurer: `Chart.toSceneWith`, `Chart.arrangeFor`, `Film.ofStoryWith`. It keeps a `TexCache`, so
+the frames of a film set each formula once.
+
+`\mpart{name}{…}` names a part of a formula, and `h.Part "name"` names it in a storyboard. A part
+moves no glyph: TeX sets the formula once and the part is only marked. `\color` inside a formula is
+drawn in its colour. `write` writes a formula, as a hand would: each glyph stroked on along its
+outline, one after another, and then filled. `morphTo` between two formulas moves each part to the
+part of the same name, each glyph no part names to the nearest glyph of its shape, and fades the
+rest:
+
+```fsharp
+#r "nuget: Marey.Tools.Tex"
+
+let identityAt (source: string) =
+    Chart.canvas U.one U.one (-2.0, 2.0) (-1.125, 1.125)
+    |> Chart.addFormulaIn U.one U.one [ 0.0 ] [ 0.0 ] [ source ]
+    |> Chart.withName "euler"
+    |> Chart.withStyle (fun st -> Geom.withFont { st.Font with Size = 24.0<pt> } st)
+
+let identityStory =
+    scene {
+        let! h = stage (identityAt @"$\mpart{lhs}{e^{i\pi}} \mpart{plus}{+ 1} = 0$")
+        do! write (h.Layer "euler") |> over 1.5<s>
+        do! indicate ((h.Layer "euler").Part "lhs") |> over 0.6<s>
+        do! morphTo (identityAt @"$\mpart{lhs}{e^{i\pi}} = \mpart{minus}{-1}$") (h.Layer "euler") |> over 1.2<s>
+    }
+
+let typesetter = TexTypesetter(TextMeasure.approx)
+let identityFilm = Film.ofStoryWith 24 typesetter (Chart.size 640.0 360.0) identityStory
+```
+
+`e^{iπ}` moves to its new place without changing shape, `+ 1` fades out and `−1` fades in, and the
+`=` moves because its shape is the same. Write a script inside the part it belongs to
+(`\mpart{lr}{\left(…\right)^2}`). Written after the part, it attaches to the part and moves it.
+
+Without TeX on the machine, `typesetter.IsAvailable` is false, every formula is drawn as its plain
+text, and the morph moves that text as data. A source TeX rejects is drawn as its text, alone.
+
+Any text run can also carry a TeX form beside its plain one, and the axis titles under
+`Theme.tikz` carry theirs. `Typeset.sceneOrPlain` sets those after layout, on a scene already
+drawn:
 
 ```fsharp
 #r "nuget: Marey.Tools.Tex"

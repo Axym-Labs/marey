@@ -98,21 +98,29 @@ type TexBox =
       /// Below the baseline. Zero for `$x$`, 3.4 pt for `$\frac{a}{b}$`.
       Depth: float<pt> }
 
+/// A run of a snippet's elements in one set of parts with one colour, in drawing order.
+[<NoComparison>]
+type TexPiece =
+    { /// The parts (`\mpart{name}{…}`) these elements lie in, outermost first; empty for none.
+      Parts: string[]
+      /// The fill the source asked for here (`\color`), or `None` for the run's paint.
+      Color: Color option
+      /// Their filled subpaths, in the box frame.
+      Segments: TexSeg[] }
+
 /// A typeset snippet: what TeX made of it, in the box's own frame.
 [<NoComparison>]
 type TexOutline =
     { Box: TexBox
       /// Every filled subpath of the snippet, concatenated. Glyphs and rules alike — a fraction
-      /// bar is a `<rect>` and arrives here as four lines and a close, because the consumer is
-      /// one `Path` node and a node cannot hold two fill rules.
+      /// bar is a `<rect>` and arrives here as four lines and a close.
       Segments: TexSeg[]
-      /// Elements that carried a colour of their own, which was **not** honoured.
-      ///
-      /// A `TextRun` has one `Paint` and the outline inherits it, so `\textcolor{red}{x}` comes
-      /// out in the run's colour rather than in red. Counted rather than ignored, and counted
-      /// rather than refused: the shape of the formula is right, only its colour is the run's,
-      /// and a caller who wrote `\textcolor` deserves to be told which of those happened.
-      Recoloured: int }
+      /// Elements that carried a colour of their own which was **not** honoured: a stroke, or a
+      /// fill this reader cannot read. A fill dvisvgm writes as hex (`\color{red}`) is honoured,
+      /// in `Pieces`, and not counted.
+      Recoloured: int
+      /// The same subpaths in pieces: each run of elements in one set of parts with one colour.
+      Pieces: TexPiece[] }
 
 // ======================================================================================
 // SVG PATH DATA
@@ -535,12 +543,32 @@ module TexOutline =
     /// `fill='none'` is not a colour, it is "do not paint", and it appears on a `<g>` that
     /// carries stroked graphics. Counting it as a recolour would report a colour override on
     /// every TikZ picture that draws a line.
-    let private asksForColour (e: XElement) =
-        [ "fill"; "stroke"; "color" ]
-        |> List.exists (fun n ->
-            match attr n e with
-            | Some v -> v.Trim() <> "" && v.Trim() <> "none" && v.Trim() <> "currentColor"
-            | None -> false)
+    let private isColour (v: string option) =
+        match v with
+        | Some v -> v.Trim() <> "" && v.Trim() <> "none" && v.Trim() <> "currentColor"
+        | None -> false
+
+    /// The fill an element asks for and this reader honours (hex, as dvisvgm writes `\color`),
+    /// and whether it asks for a colour it does not honour: a stroke, a `color`, or a fill it
+    /// cannot read.
+    let private colourOf (e: XElement) : Color option * bool =
+        let fill = attr "fill" e
+
+        let honoured =
+            if isColour fill then
+                let v = fill.Value.Trim()
+                if v.StartsWith "#" then Color.tryOfHex v else None
+            else
+                None
+
+        let unread = (isColour fill && honoured.IsNone) || isColour (attr "stroke" e) || isColour (attr "color" e)
+        honoured, unread
+
+    /// The part a `<g>` names: `class='marey-part'` with `id='p-NAME'`.
+    let private partOf (e: XElement) : string option =
+        match attr "class" e, attr "id" e with
+        | Some c, Some id when c.Split(' ') |> Array.contains "marey-part" && id.StartsWith "p-" -> Some(id.Substring 2)
+        | _ -> None
 
     /// Read a dvisvgm document into an outline, given the box TeX reported for it.
     ///
@@ -606,16 +634,30 @@ module TexOutline =
                     | Error why -> failure <- Some(sprintf "glyph '%s': %s" id why)
                 | None -> ()
 
-        let out = ResizeArray<TexSeg>()
+        let pieces = ResizeArray<string[] * Color option * ResizeArray<TexSeg>>()
         let mutable recoloured = 0
 
-        let rec walk (m: Mat) (e: XElement) =
+        // Each element's subpaths join the piece before them when it has the same parts and
+        // colour, and start a piece otherwise.
+        let emit (parts: string list) (colour: Color option) (segs: TexSeg[]) =
+            let parts = Array.ofList parts
+
+            if pieces.Count > 0 && (let p, c, _ = pieces.[pieces.Count - 1] in p = parts && c = colour) then
+                let _, _, buf = pieces.[pieces.Count - 1]
+                buf.AddRange segs
+            else
+                pieces.Add((parts, colour, ResizeArray segs))
+
+        let rec walk (m: Mat) (parts: string list) (colour: Color option) (e: XElement) =
             if failure.IsSome then
                 ()
             else
 
-            if asksForColour e then
-                recoloured <- recoloured + 1
+            let own, unread = colourOf e
+            if unread then recoloured <- recoloured + 1
+            let colour = match own with Some c -> Some c | None -> colour
+
+            let add (segs: TexSeg[]) = emit parts colour segs
 
             match e.Name.LocalName with
             | "defs" -> () // Already harvested, and never drawn where it stands.
@@ -626,11 +668,16 @@ module TexOutline =
                     | None -> Ok m
                     | Some raw -> parseTransform raw |> Result.map (compose m)
 
+                let parts =
+                    match partOf e with
+                    | Some name -> parts @ [ name ]
+                    | None -> parts
+
                 match local with
                 | Error why -> failure <- Some why
                 | Ok local ->
                     for child in e.Elements() do
-                        walk local child
+                        walk local parts colour child
             | "use" ->
                 let href =
                     match e.Attribute(XName.Get("href", Xlink)) with
@@ -652,12 +699,12 @@ module TexOutline =
                         failure <- Some(sprintf "<use> refers to '%s', which is not in the document" id)
                     | true, segs ->
                         match number "x" e 0.0, number "y" e 0.0 with
-                        | Ok x, Ok y -> out.AddRange(transformed (compose m (translate x y)) segs)
+                        | Ok x, Ok y -> add (transformed (compose m (translate x y)) segs)
                         | Error why, _
                         | _, Error why -> failure <- Some why
             | "rect" ->
                 match number "x" e 0.0, number "y" e 0.0, number "width" e 0.0, number "height" e 0.0 with
-                | Ok x, Ok y, Ok w, Ok h -> out.AddRange(transformed m (rectSegments x y w h))
+                | Ok x, Ok y, Ok w, Ok h -> add (transformed m (rectSegments x y w h))
                 | Error why, _, _, _
                 | _, Error why, _, _
                 | _, _, Error why, _
@@ -667,7 +714,7 @@ module TexOutline =
                 // drawn where it stands, which is what TikZ-bearing snippets produce.
                 if (attr "id" e).IsNone then
                     match SvgPathData.parse (defaultArg (attr "d" e) "") with
-                    | Ok segs -> out.AddRange(transformed m segs)
+                    | Ok segs -> add (transformed m segs)
                     | Error why -> failure <- Some why
             | "title"
             | "desc"
@@ -681,7 +728,7 @@ module TexOutline =
                             other
                     )
 
-        walk identity root
+        walk identity [] None root
 
         match failure with
         | Some why -> Error why
@@ -690,7 +737,41 @@ module TexOutline =
             // baseline is at `Box.Height` and a consumer never has to know about the inch.
             let shift = translate -originX -originY
 
+            let pieces =
+                pieces.ToArray()
+                |> Array.map (fun (parts, colour, segs) ->
+                    { Parts = parts
+                      Color = colour
+                      Segments = transformed shift (segs.ToArray()) })
+
             Ok
                 { Box = box
-                  Segments = transformed shift (out.ToArray())
-                  Recoloured = recoloured }
+                  Segments = pieces |> Array.collect (fun p -> p.Segments)
+                  Recoloured = recoloured
+                  Pieces = pieces }
+
+    /// **An outline as a `Formula`**, in px at `size`: scaled by `size / baseSize` as
+    /// `Typeset.scene` scales it, and turned about the baseline into the formula's frame (x from its
+    /// left edge, y up from its baseline), piece by piece.
+    let toFormula (dpi: float<px / mm>) (baseSize: float<pt>) (size: float<pt>) (outline: TexOutline) : Formula =
+        let s = float (size / baseSize)
+        let px (v: float<pt>) = Space.pxOfPt dpi (v * s)
+        let point (p: Vec2<pt>) : Vec2<px> = { X = px p.X; Y = px (outline.Box.Height - p.Y) }
+
+        let segments (segs: TexSeg[]) =
+            segs
+            |> Array.map (function
+                | TexSeg.MoveTo p -> FormulaSeg.MoveTo(point p)
+                | TexSeg.LineTo p -> FormulaSeg.LineTo(point p)
+                | TexSeg.CubicTo(a, b, c) -> FormulaSeg.CubicTo(point a, point b, point c)
+                | TexSeg.ClosePath -> FormulaSeg.ClosePath)
+
+        { Width = px outline.Box.Width
+          Ascent = px outline.Box.Height
+          Descent = px outline.Box.Depth
+          Pieces =
+            outline.Pieces
+            |> Array.map (fun p ->
+                { Parts = p.Parts
+                  Segments = segments p.Segments
+                  Color = p.Color }) }

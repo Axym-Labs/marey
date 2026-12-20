@@ -97,6 +97,10 @@ module Keys =
     /// `key-` rather than `mark-`, so the two spellings cannot meet inside one layer.
     let datum (layerKey: Key) (k: string) = child layerKey ("key-" + escape k)
 
+    /// A named part of a typeset formula (`\mpart{name}{…}`), under the formula's own key or
+    /// under the part it is written inside.
+    let part (parent: Key) (name: string) = child parent ("part-" + escape name)
+
     /// **Keys for a layer's rows, checked.** One per row, and no two alike, because a duplicate is
     /// the failure keys exist to prevent: one name for two marks, and `Scene.mapKey` touching both
     /// when asked for one. The duplicates are named, with their rows, up to five of them.
