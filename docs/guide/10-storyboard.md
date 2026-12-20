@@ -114,6 +114,98 @@ Film.ofStory 8 (Chart.size 720.0 450.0) resonanceDrawnOn
 
 ![The resonance figure drawn on: the model line and its band grow from left to right, the measured points and their error bars appear one by one, and the half-power band fades in](../figures/resonance-drawn-on.svg)
 
+## Two cameras
+
+A story has two ways to look closer, and they answer different questions. `zoomToX` and `zoomToY`
+change the domain and draw the data again: an arrow's length is a length in the data and grows, but
+its head, its stroke and the text stay at their size in px, and the ticks read the new numbers.
+That is what a plot wants. The frame camera looks at the frame as drawn, as a lens would.
+`cameraTo (x0, x1) (y0, y1) h` fills the panel's plot area with that rectangle of the panel's data,
+and everything in the frame is magnified with it, heads, strokes, markers and text. The rectangle is
+centred and fitted, so a circle stays round. `focus h` does the same for a part's bounds, with a
+tenth of their size as a margin, and reads them on every frame, so a focused camera follows a part
+that moves. `cameraReset h` goes back to the whole frame. A camera move runs straight from the
+rectangle in view to the next one. The camera does not change the layout, so a film with a camera
+is laid out exactly as the same film without one, and a story whose camera has come back draws its
+last frame as the still figure.
+
+The handle names the panel the rectangle is in: a figure of one panel, or a layer. Here is a
+swirling flow, looked at closer with the camera:
+
+```fsharp output=swirl-camera size=400x400 frames=16
+let swirlGrid = Array.init 17 (fun i -> -2.0<m> + 4.0<m> * float i / 16.0)
+
+let swirl =
+    VectorGrid.sample swirlGrid swirlGrid (fun x y -> struct (-y / 1.0<s> - 0.3 * x / 1.0<s>, x / 1.0<s> - 0.3 * y / 1.0<s>))
+
+let swirlIn (x0: float, x1: float) (y0: float, y1: float) =
+    Field.quiver U.metre U.metre U.metrePerSecond swirl
+    |> Chart.withXDomain x0 x1
+    |> Chart.withYDomain y0 y1
+    |> Chart.withEqualAspect
+    |> Chart.withAxesLook AxisHidden
+
+let closer =
+    scene {
+        let! flow = draw (swirlIn (-2.0, 2.0) (-2.0, 2.0))
+        do! wait 0.4<s>
+        do! cameraTo (0.1, 1.3) (0.1, 1.3) flow |> over 1.6<s> |> ease Ease.cubicInOut
+        do! wait 0.4<s>
+        do! cameraReset flow |> over 1.0<s> |> ease Ease.cubicInOut
+    }
+
+Film.ofStory 8 (Chart.size 400.0 400.0) closer
+```
+
+![A swirling vector field: the camera closes in on one quadrant, magnifying the arrows, their heads and their strokes, and then pulls back](../figures/swirl-camera.svg)
+
+The arrows are the ones drawn at the start, so under the camera they spread apart. A field that
+should stay as dense in view is sampled again for every frame, over the domain then in view: an
+animation of figures, filmed as any other. Here the domain zoom closes in on the same quadrant while
+the field is sampled afresh across it, so the arrows keep their spacing and their px size:
+
+```fsharp output=swirl-resampled size=400x400 frames=16
+let resampledIn ((x0, x1), (y0, y1)) =
+    let gx = Array.init 17 (fun i -> (x0 + (x1 - x0) * float i / 16.0) * 1.0<m>)
+    let gy = Array.init 17 (fun i -> (y0 + (y1 - y0) * float i / 16.0) * 1.0<m>)
+
+    Field.quiver U.metre U.metre U.metrePerSecond (VectorGrid.sample gx gy (fun x y -> struct (-y / 1.0<s> - 0.3 * x / 1.0<s>, x / 1.0<s> - 0.3 * y / 1.0<s>)))
+    |> Chart.withXDomain x0 x1
+    |> Chart.withYDomain y0 y1
+    |> Chart.withEqualAspect
+    |> Chart.withAxesLook AxisHidden
+
+let domainInView =
+    Anim.tween 2.0<s> 0.0 1.0
+    |> Anim.ease Ease.cubicInOut
+    |> Anim.map (fun u ->
+        let mix a b = a + (b - a) * u
+        (mix -2.0 0.1, mix 2.0 1.3), (mix -2.0 0.1, mix 2.0 1.3))
+
+Film.ofFigures 8 (Chart.size 400.0 400.0) (Anim.map resampledIn domainInView)
+```
+
+![The same quadrant approached by the domain zoom, the field sampled again over the domain in view at every frame, so the arrows stay as dense and as large as at the start](../figures/swirl-resampled.svg)
+
+A flow can also be shown moving along its lines without a verb for it: `Scene.trimBy` (§9) keeps a
+short stretch of each streamline, at a phase of its own, and the stretch travels as the fraction
+runs.
+
+```fsharp output=swirl-flowing size=400x400 frames=16
+let swirlLines = Chart.toScene (Chart.size 400.0 400.0) (Field.streamlines U.metre U.metre swirl |> Chart.withEqualAspect |> Chart.withAxesLook AxisHidden)
+
+let flowing =
+    Anim.ofFraction 2.0<s> (fun u ->
+        swirlLines
+        |> Scene.mapKey (Keys.layer (Keys.panel 0 0) 0) (Scene.trimBy (fun i ->
+            let start = (float ((i * 37) % 100) / 100.0 + u) % 1.0
+            start, min 1.0 (start + 0.2))))
+
+Film.ofScene (Chart.size 400.0 400.0) flowing
+```
+
+![The swirl's streamlines, a short stretch of each travelling along it towards the centre](../figures/swirl-flowing.svg)
+
 ## Frames and video
 
 `Frames.write` renders a film's frames, on every core, to numbered files at a frame rate. It reports

@@ -81,14 +81,36 @@ open Microsoft.FSharp.Data.UnitSystems.SI.UnitSymbols
 [<NoComparison; NoEquality>]
 type Stage =
     { Figure: Figure option
-      Edits: (Key * (Node -> Node))[] }
+      Edits: (Key * (Node -> Node))[]
+      /// Where the frame camera looks (`Storyboard.cameraTo`, `focus`, `cameraReset`): resolved
+      /// against each frame's layout, after the edits, as one magnification of the whole frame.
+      /// `Camera.frame`, the whole frame as laid out, until a camera verb moves it.
+      Camera: Camera }
+
+/// **Where the frame camera looks**, as the storyboard states it: the whole frame, a rectangle of
+/// a panel's data, a key's bounds with a margin, or a stage of a move between two of these. A
+/// statement, not a rectangle: the rectangle on the page is found per frame, in the frame's
+/// layout, so a camera on a moving part follows it.
+and [<NoComparison; NoEquality>] Camera =
+    internal
+    | CameraFrame
+    | CameraOnData of scope: Key * x: (float * float) * y: (float * float)
+    | CameraOnKey of key: Key * margin: float
+    | CameraBetween of from: Camera * until: Camera * u: float
+
+/// The frame camera's values.
+[<RequireQualifiedAccess>]
+module Camera =
+
+    /// The whole frame, as laid out: no camera.
+    let frame: Camera = CameraFrame
 
 /// The storyboard's stage: what is on it at an instant.
 [<RequireQualifiedAccess>]
 module Stage =
 
     /// Nothing drawn yet. Every storyboard starts here.
-    let empty: Stage = { Figure = None; Edits = [||] }
+    let empty: Stage = { Figure = None; Edits = [||]; Camera = CameraFrame }
 
 
 /// Which mark a handle names: a row of the layer, or — when the data supplied keys — the
@@ -800,17 +822,19 @@ module Storyboard =
                       Cast = Some fig },
 
                     Anim.ofFraction d (fun u ->
-                        fun _ ->
-                            { Figure = Some fig
-                              // A completed reveal contributes *nothing*, rather than an
-                              // `Opacity(1.0, _)` that would sit over the figure for the rest
-                              // of the storyboard and make a drawn frame structurally unlike
-                              // the same figure rendered on its own.
-                              Edits =
-                                if d > 0.0<s> && u < 1.0 then
-                                    [| Keys.figure, Scene.opacity u |]
-                                else
-                                    [||] })) }
+                        fun s ->
+                            { s with
+                                Figure = Some fig
+                                // A completed reveal contributes *nothing*, rather than an
+                                // `Opacity(1.0, _)` that would sit over the figure for the rest
+                                // of the storyboard and make a drawn frame structurally unlike
+                                // the same figure rendered on its own. The camera stays where
+                                // it was: a cut is not a camera move.
+                                Edits =
+                                  if d > 0.0<s> && u < 1.0 then
+                                      [| Keys.figure, Scene.opacity u |]
+                                  else
+                                      [||] })) }
 
     /// The stage without what earlier steps left standing on these keys — a `fadeOut`'s zero
     /// opacity above all. A step that shows a key afresh starts from the key as drawn.
@@ -921,7 +945,7 @@ module Storyboard =
                       Mark = None
                       MarkKeys = marks |> Option.map snd |> Option.defaultValue [||]
                       Cast = Some fig },
-                    Anim.ofFraction d (fun _ -> fun _ -> { Figure = Some fig; Edits = cast })) }
+                    Anim.ofFraction d (fun _ -> fun s -> { s with Figure = Some fig; Edits = cast })) }
 
     /// The stage without what hid a part under `scope`, and without what earlier steps left on
     /// `scope` itself (a `fadeOut`).
@@ -1791,6 +1815,60 @@ module Storyboard =
     let zoomToX (domain: float * float) (h: Handle) : Step<unit> = zoom "zoomToX" true domain h
     let zoomToY (domain: float * float) (h: Handle) : Step<unit> = zoom "zoomToY" false domain h
 
+    // ---- The frame camera -----------------------------------------------------------------
+    //
+    // Two cameras, named apart. `zoomToX/Y` re-draw the data at a new domain: data lengths grow,
+    // px sizes (heads, widths, markers, text) do not, and the ticks re-read the numbers. The frame
+    // camera magnifies the frame as drawn, all of it, as a lens would: one uniform affine over the
+    // composed frame after layout, with every px size scaled by the same factor. The shot is not
+    // touched, so a film's layout is the same with the camera or without it.
+
+    /// A camera move from wherever the camera stands when the step starts to `target`, over the
+    /// step, the rectangle in view running straight between the two.
+    let private cameraMove (verb: string) (key: Key) (default': float<s>) (target: Camera) : Step<unit> =
+        { Default = default'
+          Build =
+            fun d ->
+                told verb key d (fun s0 ->
+                    // Read once, from the stage the step starts on, as a zoom reads its start.
+                    let start = s0.Camera
+
+                    (),
+                    Anim.ofFraction d (fun u ->
+                        fun s ->
+                            let k = if d > 0.0<s> then u else 1.0
+
+                            { s with
+                                Camera =
+                                    match start, target with
+                                    | CameraFrame, CameraFrame -> CameraFrame
+                                    | _ when k = 1.0 -> target
+                                    | _ -> CameraBetween(start, target, k) })) }
+
+    let private finite (x: float) = not (System.Double.IsNaN x || System.Double.IsInfinity x)
+
+    /// **Point the frame camera at a rectangle of a panel's data**, `(x0, x1)` by `(y0, y1)` in its
+    /// axes' own numbers, over the step: the rectangle fills the panel's plot area, the whole frame
+    /// magnified with it, text, strokes, arrowheads and markers included, its aspect kept (the
+    /// rectangle is centred and fitted). The handle names the panel: a panel's layer, or a figure
+    /// of one panel. Unlike `zoomToX`/`zoomToY`, nothing is re-drawn: a field's samples spread
+    /// apart and a hairline thickens, as under a lens. `cameraReset` takes it back.
+    let cameraTo (x0: float, x1: float) (y0: float, y1: float) (h: Handle) : Step<unit> =
+        if not (finite x0 && finite x1 && finite y0 && finite y1) || x0 = x1 || y0 = y1 then
+            invalidArg "x0" (sprintf "Marey: a camera looks at a rectangle of finite numbers with some width and height; got (%g, %g) by (%g, %g)." x0 x1 y0 y1)
+
+        cameraMove "cameraTo" h.Key h.Introduced (CameraOnData(h.Key, (min x0 x1, max x0 x1), (min y0 y1, max y0 y1)))
+
+    /// **Point the frame camera at a part**: its bounds on the page, with a tenth of their size
+    /// as a margin on every side, fill the plot area of the panel it is in (the whole frame, for a
+    /// figure), the frame magnified with them. The bounds are read on every frame, so a camera
+    /// focused on a part that moves follows it.
+    let focus (h: Handle) : Step<unit> = cameraMove "focus" h.Key h.Introduced (CameraOnKey(h.Key, 0.1))
+
+    /// **Take the frame camera back** to the whole frame, over the step. The handle sets the
+    /// default duration only.
+    let cameraReset (h: Handle) : Step<unit> = cameraMove "cameraReset" h.Key h.Introduced CameraFrame
+
     /// Clamped, unlike a tween, and for `Scene.opacity`'s reason rather than in spite of unclamped
     /// easing: a marker of negative size has no picture to draw, so an overshooting easing has
     /// nowhere to put its overshoot. The rule is that the *interpolation* does not clamp; a style
@@ -1863,10 +1941,162 @@ module Storyboard =
                                         | _ -> l)
                                 )
 
-                            { Figure = addressed
-                              Edits = Array.append s.Edits [| h.Key, emphasise theme u |] })) }
+                            { s with
+                                Figure = addressed
+                                Edits = Array.append s.Edits [| h.Key, emphasise theme u |] })) }
 
     // ---- Output ----------------------------------------------------------------------------
+
+    /// A rectangle on the page, px, y down: (x0, y0, x1, y1).
+    type private PageRect = float * float * float * float
+
+    /// The rectangle of the frame in view, px, y down, for a camera stated against this frame:
+    /// `None` for the whole frame. Every camera is resolved to the part of the laid-out frame that
+    /// fills the surface, which is what two cameras are interpolated between.
+    let rec private inView (m: ITextMeasurer) (shot: Shot) (fig: Figure) (scene: Node) (camera: Camera) : PageRect option =
+        let ext = shot.Outer.Extent
+        let w, hgt = float ext.Width, float ext.Height
+
+        let views () =
+            Figure.panelsIn m shot fig |> Array.filter (fun v -> v.Inset.IsNone)
+
+        // The panel a key is in, or the one panel of a figure of one.
+        let panelOf (key: Key) =
+            let vs = views ()
+
+            match vs |> Array.tryFind (fun v -> Keys.covers (Keys.panel v.Row v.Col) key) with
+            | Some v -> Some v
+            | None when vs.Length = 1 && Keys.covers key (Keys.panel vs.[0].Row vs.[0].Col) -> Some vs.[0]
+            | None -> None
+
+        let plotOf (v: PanelView) : PageRect =
+            float v.Plot.X0, float v.Plot.Y0, float v.Plot.X1, float v.Plot.Y1
+
+        // `src` fitted into `dst`, centred, one scale for both axes: the part of the frame then in
+        // view. A source with no extent either way names no view.
+        let fit ((sx0, sy0, sx1, sy1): PageRect) ((dx0, dy0, dx1, dy1): PageRect) : PageRect option =
+            let sw, sh = sx1 - sx0, sy1 - sy0
+            let kx = if sw > 0.0 then (dx1 - dx0) / sw else infinity
+            let ky = if sh > 0.0 then (dy1 - dy0) / sh else infinity
+            let k = min kx ky
+
+            if not (finite k) || k <= 0.0 then
+                None
+            else
+                let scx, scy = (sx0 + sx1) / 2.0, (sy0 + sy1) / 2.0
+                let dcx, dcy = (dx0 + dx1) / 2.0, (dy0 + dy1) / 2.0
+                Some(scx + (0.0 - dcx) / k, scy + (0.0 - dcy) / k, scx + (w - dcx) / k, scy + (hgt - dcy) / k)
+
+        match camera with
+        | CameraFrame -> None
+        | CameraOnData(scope, (x0, x1), (y0, y1)) ->
+            match panelOf scope with
+            | None -> None
+            | Some v ->
+                let corner (x: float) (y: float) =
+                    let u: Vec2<nd> = { X = v.X.Project x; Y = v.Y.Project y }
+                    let p = if Coord.isIdentity v.Coord then u else v.Coord.ToPanel u
+                    let px0, py0, px1, py1 = plotOf v
+                    px0 + float p.X * (px1 - px0), py1 - float p.Y * (py1 - py0)
+
+                let cs = [ corner x0 y0; corner x0 y1; corner x1 y0; corner x1 y1 ]
+                let xs, ys = cs |> List.map fst, cs |> List.map snd
+
+                if List.forall finite (xs @ ys) then
+                    fit (List.min xs, List.min ys, List.max xs, List.max ys) (plotOf v)
+                else
+                    None
+        | CameraOnKey(key, margin) ->
+            // The key's subtree, through the transforms above it, measured as placement measures.
+            let rec find (toPx: Vec2<nd> -> float * float) (n: Node) =
+                match n with
+                | Keyed(k, c) when k = key -> Placement.boxOf m toPx c
+                | Keyed(_, c)
+                | Clip(_, c)
+                | Opacity(_, c)
+                | Annotated(_, c) -> find toPx c
+                | Transform(t, c) -> find (fun p -> toPx (Affine.apply t p)) c
+                | Group ns -> ns |> Array.tryPick (find toPx)
+                | _ -> None
+
+            match find (fun p -> float p.X * w, float p.Y * hgt) scene with
+            | None -> None
+            | Some b ->
+                let bw, bh = b.X1 - b.X0, b.Y1 - b.Y0
+                let mx, my = margin * max bw bh, margin * max bw bh
+                // The box is y up; the page is y down.
+                let box = b.X0 - mx, hgt - b.Y1 - my, b.X1 + mx, hgt - b.Y0 + my
+
+                let dst =
+                    if key = Keys.figure then (0.0, 0.0, w, hgt)
+                    else match panelOf key with Some v -> plotOf v | None -> (0.0, 0.0, w, hgt)
+
+                fit box dst
+        | CameraBetween(a, b, u) ->
+            let whole = Some(0.0, 0.0, w, hgt)
+
+            match inView m shot fig scene a |> Option.orElse whole, inView m shot fig scene b |> Option.orElse whole with
+            | Some(a0, a1, a2, a3), Some(b0, b1, b2, b3) ->
+                let mix (p: float) (q: float) = p + (q - p) * u
+                Some(mix a0 b0, mix a1 b1, mix a2 b2, mix a3 b3)
+            | _ -> None
+
+    /// Every px size in a subtree times `k`: stroke widths and dashes, marker sizes, font sizes.
+    /// What makes the frame camera a lens rather than a zoom, since a `Transform` moves geometry
+    /// and leaves px sizes as they are.
+    let private magnify (k: float) (n: Node) : Node =
+        let stroke (st: Stroke) =
+            { st with
+                Width = st.Width * k
+                Dash = st.Dash |> Array.map (fun x -> x * k)
+                DashOffset = st.DashOffset * k }
+
+        n
+        |> Scene.transform (function
+            | Path(segs, st, fill, rule) -> Path(segs, Option.map stroke st, fill, rule)
+            | Markers b ->
+                Markers
+                    { b with
+                        Size = b.Size * k
+                        Stroke = Option.map stroke b.Stroke }
+            | Text r -> Text { r with Font = { r.Font with Size = r.Font.Size * k } }
+            | other -> other)
+
+    /// The frame through the camera: the part in view fills the surface, magnified. The whole
+    /// frame is the frame unchanged, node for node, so a story whose camera comes back draws its
+    /// last frame as it would have with none.
+    let private throughCamera (m: ITextMeasurer) (shot: Shot) (fig: Figure) (camera: Camera) (scene: Node) : Node =
+        let ext = shot.Outer.Extent
+        let w, hgt = float ext.Width, float ext.Height
+
+        match inView m shot fig scene camera with
+        | Some(x0, y0, x1, y1) when x1 > x0 && y1 > y0 && (x0, y0, x1, y1) <> (0.0, 0.0, w, hgt) ->
+            // To the scene's nd, y up.
+            let src: Rect<nd> =
+                { X0 = x0 / w * 1.0<nd>
+                  X1 = x1 / w * 1.0<nd>
+                  Y0 = (1.0 - y1 / hgt) * 1.0<nd>
+                  Y1 = (1.0 - y0 / hgt) * 1.0<nd> }
+
+            let k = w / (x1 - x0)
+
+            // Clipped to the surface, so the frame stays a frame wherever it is placed (a contact
+            // sheet, an inset): what the camera has pushed past the edges is not drawn.
+            let edge =
+                [| MoveTo { X = 0.0<nd>; Y = 0.0<nd> }
+                   LineTo { X = 1.0<nd>; Y = 0.0<nd> }
+                   LineTo { X = 1.0<nd>; Y = 1.0<nd> }
+                   LineTo { X = 0.0<nd>; Y = 1.0<nd> }
+                   ClosePath |]
+
+            Clip(
+                edge,
+                Group
+                    [| Scene.rect None (Some(Solid fig.Theme.Background)) Rect.unit
+                       Transform(Affine.fromRects src Rect.unit, magnify k scene) |]
+            )
+        | _ -> scene
+
 
     /// The storyboard as an animation of stages — the thing everything below is built on, and
     /// what to reach for when the picture is not what you want to produce.
@@ -1927,9 +2157,12 @@ module Storyboard =
         shot,
         Anim.ofSeconds total (fun t ->
             let stage = st.At t
-            let scene = Figure.toSceneIn m shot (figureAt t)
+            let fig = figureAt t
+            let scene = Figure.toSceneIn m shot fig
 
-            stage.Edits |> Array.fold (fun n (k, f) -> Scene.mapKey k f n) scene)
+            stage.Edits
+            |> Array.fold (fun n (k, f) -> Scene.mapKey k f n) scene
+            |> throughCamera m shot fig stage.Camera)
 
     /// **The storyboard as an animation of scenes**, laid out once for the whole shot.
     ///

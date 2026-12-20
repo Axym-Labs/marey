@@ -2383,7 +2383,21 @@ namespace Marey
         {
           Figure: Figure option
           Edits: (Key * (Node -> Node)) array
+
+          Camera: Camera
         }
+
+    and [<NoComparison; NoEquality>] Camera =
+        internal
+        | CameraFrame
+        | CameraOnData of scope: Key * x: float * float * y: float * float
+        | CameraOnKey of key: Key * margin: float
+        | CameraBetween of from: Camera * until: Camera * u: float
+
+    [<RequireQualifiedAccess>]
+    module Camera =
+
+        val frame: Camera
 
     [<RequireQualifiedAccess>]
     module Stage =
@@ -2487,6 +2501,14 @@ namespace Marey
         val zoomToX: float * float -> h: Handle -> Step<unit>
 
         val zoomToY: float * float -> h: Handle -> Step<unit>
+
+        val cameraTo:
+          x0: float * x1: float ->
+            y0: float * y1: float -> h: Handle -> Step<unit>
+
+        val focus: h: Handle -> Step<unit>
+
+        val cameraReset: h: Handle -> Step<unit>
 
         val highlight: h: Handle -> Step<unit>
 

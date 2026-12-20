@@ -82,6 +82,7 @@
     <Compile Include="CompositionTests.fs" />
     <Compile Include="GeomTests.fs" />
     <Compile Include="DiagramTests.fs" />
+    <Compile Include="CameraTests.fs" />
     <Compile Include="EquationTests.fs" />
     <Compile Include="EquationGoldenTests.fs" />
     <Compile Include="FieldTests.fs" />
