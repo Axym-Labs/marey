@@ -29,4 +29,11 @@
     <Right>lib/netstandard2.1/Marey.Plot.dll</Right>
     <IsBaselineSuppression>true</IsBaselineSuppression>
   </Suppression>
+  <Suppression>
+    <DiagnosticId>CP0002</DiagnosticId>
+    <Target>M:Marey.Stage.#ctor(Microsoft.FSharp.Core.FSharpOption{Marey.Figure},System.Tuple{Marey.Key,Microsoft.FSharp.Core.FSharpFunc{Marey.Node,Marey.Node}}[])</Target>
+    <Left>lib/netstandard2.1/Marey.Plot.dll</Left>
+    <Right>lib/netstandard2.1/Marey.Plot.dll</Right>
+    <IsBaselineSuppression>true</IsBaselineSuppression>
+  </Suppression>
 </Suppressions>

@@ -144,7 +144,9 @@ of them.
   back to the whole frame. A move runs straight from one rectangle in view to the next. The layout
   is untouched (a film's `Shot` is the same with a camera or without), a `draw` keeps the camera
   where it stands, and a story whose camera has come back draws its last frame as the still. The
-  camera is a field of `Stage` (`Stage.Camera`, `Camera.frame` for none). Guide §10, *Two
+  camera is a field of `Stage` (`Stage.Camera`, `Camera.frame` for none); a record expression
+  that names every field of `Stage` now names `Camera` too, and package validation records the old
+  constructor as gone (`src/Marey.Plot/CompatibilitySuppressions.xml`). Guide §10, *Two
   cameras*, shows both on a vector field, re-sampling the field under a zoom, and streamlines
   flowing by `Scene.trimBy`.
 
