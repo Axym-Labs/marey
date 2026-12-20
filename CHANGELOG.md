@@ -136,6 +136,17 @@ of them.
 - **`Storyboard.outline`**: a story as a timeline, one `OutlineStep` per step (its verb, the keys it
   acts on, its start and duration in seconds), read by running the story's builder once and drawing
   nothing, as `Storyboard.duration` does. For a timeline view such as Tambour's.
+- **A frame camera** (M12d, `Storyboard`). `cameraTo (x0, x1) (y0, y1) h` fills a panel's plot area
+  with that rectangle of its data, centred and fitted, and magnifies the whole frame with it: text,
+  strokes, arrowheads and markers too, as a lens would, where `zoomToX`/`zoomToY` draw the data
+  again and keep px sizes. `focus h` does the same for a part's bounds with a tenth of their size
+  as a margin, read on every frame, so the camera follows a part that moves; `cameraReset h` goes
+  back to the whole frame. A move runs straight from one rectangle in view to the next. The layout
+  is untouched (a film's `Shot` is the same with a camera or without), a `draw` keeps the camera
+  where it stands, and a story whose camera has come back draws its last frame as the still. The
+  camera is a field of `Stage` (`Stage.Camera`, `Camera.frame` for none). Guide §10, *Two
+  cameras*, shows both on a vector field, re-sampling the field under a zoom, and streamlines
+  flowing by `Scene.trimBy`.
 
 ### Changed
 
