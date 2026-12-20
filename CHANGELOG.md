@@ -134,6 +134,16 @@ of them.
   acts on, its start and duration in seconds), read by running the story's builder once and drawing
   nothing, as `Storyboard.duration` does. For a timeline view such as Tambour's.
 
+### Changed
+
+- **`\color` in a formula is honoured.** A fill dvisvgm writes as hex is drawn in its colour, by
+  `Typeset.scene` and by the typesetter alike, and is no longer counted in `Recoloured`, which now
+  counts only colours this reader cannot honour (a stroke, an unreadable fill). A formula with no
+  colour of its own is one path, as before.
+- **`Typeset.scene` sets a run inside a `Transform` at the surface's scale**, and maps the outline
+  back into the run's own coordinates, so a formula layer's run inside its panel is the size it
+  would be at the top level. No run of 1.3.0's figures carries TeX inside a transform, so none moves.
+
 ## [1.3.0] — 2026-12-18
 
 ### Added
@@ -184,13 +194,6 @@ of them.
 
 ### Changed
 
-- **`\color` in a formula is honoured.** A fill dvisvgm writes as hex is drawn in its colour, by
-  `Typeset.scene` and by the typesetter alike, and is no longer counted in `Recoloured`, which now
-  counts only colours this reader cannot honour (a stroke, an unreadable fill). A formula with no
-  colour of its own is one path, as before.
-- **`Typeset.scene` sets a run inside a `Transform` at the surface's scale**, and maps the outline
-  back into the run's own coordinates, so a formula layer's run inside its panel is the size it
-  would be at the top level. No run of 1.2.0's figures carries TeX inside a transform, so none moves.
 - **One rule for scaled witnesses, stated.** A number handed in beside a witness is in that
   witness's unit, everywhere one is taken: `U.toSI`, `Of`, `Chart.lineIn`, `Uncertain.standard`,
   `Uncertain.exact`. With `kBq = U.scaled "kBq" 1e3 U.becquerel`, `Uncertain.standard "A" kBq 2.5<Bq> …`
