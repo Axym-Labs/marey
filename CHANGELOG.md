@@ -81,7 +81,10 @@ of them.
   names it for a storyboard. `Tex.parts`, `Tex.withoutParts` and `Tex.isPartName`: a name is
   ASCII letters, digits, `_`, `.` and `-`, checked before TeX sees it. The TikZ backend writes a
   formula with each part as what it wraps, so pdflatex needs no `\mpart`. A script written just
-  after a part attaches to the part and moves it; written inside, it moves nothing.
+  after a part attaches to the part and moves it; written inside, it moves nothing. A record
+  expression that names every field of `TexOutline`, and C#'s `new TexOutline(…)`, now name
+  `Pieces` too; package validation records the old constructor as gone
+  (`src/Marey.Tools.Tex/CompatibilitySuppressions.xml`).
 - **Writing and matching formulas** (`Storyboard`). `write h` (`writeWith lag h`) writes a formula
   layer or a part, as manim's `Write`: each glyph and rule stroked on along its outline in its own
   colour, glyph after glyph, then filled; `drawOn` a formula layer writes it too. `morphTo` between
