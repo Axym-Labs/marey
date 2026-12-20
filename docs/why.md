@@ -232,9 +232,8 @@ README and the examples.)*
   marker for one side of a twin axis with several series; an inset with its own legend or colorbar;
   TeX in annotations; a raster in a live figure's bytes on the wire; stiff solvers. Mathematics is
   typeset by `latex` and `dvisvgm`, and without them a formula's plain text is drawn. The
-  storyboard animates figures and their data, not shapes and equations that write, transform and
-  move on a timeline of their own, as manim does. Under Fable a figure compiles in the browser, but
-  more slowly than under .NET.
+  storyboard tells a story as a sequence of steps over one figure; it has no imperative
+  `Scene.play`. Under Fable a figure compiles in the browser, but more slowly than under .NET.
 - **The host is not .NET.** The argument above rests on F# units of measure, and there is no version
   of this library for a language without them.
 

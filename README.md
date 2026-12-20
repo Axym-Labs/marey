@@ -95,7 +95,9 @@ spring |> Chart.withTheme Theme.tikz |> Chart.toFile TikzBackend.render "spring.
 - **Simulation**: integrators typed by the shape of the state, invariants, events, Poincaré
   sections, grid solvers and fluids, on the CPU or the GPU ([§8](docs/guide/08-simulation.md)).
 - **Motion**: animation as a function of time, the `scene` storyboard, films that hold their
-  layout still, video, typeset formulas (§§[9](docs/guide/09-animation.md)–[10](docs/guide/10-storyboard.md)).
+  layout still, a camera, video, typeset formulas (§§[9](docs/guide/09-animation.md)–[10](docs/guide/10-storyboard.md)).
+- **Diagrams**: diagrams and equations that draw on, move and transform, on a canvas in the units
+  they measure, their parts placed against each other ([§17](docs/guide/17-diagrams.md)).
 - **Live**: figures in Verso notebooks, controls in units, zoom, pan and a readout, recordings
   that replay as films, a window, and the browser through Fable (§§[11](docs/guide/11-notebooks.md)–[13](docs/guide/13-gpu-window-browser.md)).
 - **C#**: the same figures without units of measure, with units stated as arguments
