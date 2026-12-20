@@ -29,6 +29,9 @@ The block is a value: nothing is measured or drawn until it is filmed.
 which is the default duration for every verb applied to it later. `points` is used three times
 after it is bound, each time to mean the scatter already drawn.
 
+A story over the parts of one figure, a diagram's arrows and labels revealed and moved one by one,
+is §17's.
+
 **The verbs.** `draw fig` puts a figure on stage and reveals it; `over d` says how long a step
 takes, and `wait d` holds. `parallel'` runs branches together, for the longest of them. `morphTo`
 interpolates the data into another figure's, so every instant is a real figure whose ticks and

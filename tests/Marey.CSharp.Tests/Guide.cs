@@ -166,6 +166,29 @@ public class Guide
             Assert.Contains("clip-path", svg);
         });
 
+    [Fact]
+    public void TheSketch() =>
+        InTemp(() =>
+        {
+            var m = Units.Metre;
+            var sketch = Chart.Canvas(-2.0, 2.0, -1.125, 1.125, xUnit: m, yUnit: m)
+                .Add(Chart.Ground(-1.8, -0.6, 1.8, -0.6, xUnit: m, yUnit: m))
+                .Add(Chart.Rect(-0.4, -0.6, 0.4, 0.2, xUnit: m, yUnit: m))
+                .WithName("block")
+                .Add(Chart.Vector(0.4, -0.2, 0.9, 0.0, xUnit: m, yUnit: m))
+                .WithName("push")
+                .Add(Chart.Text(new[] { 0.0 }, new[] { 0.0 }, new[] { "F" }, xUnit: m, yUnit: m))
+                .NextTo("push", Side.Above, 4.0)
+                .AddBraceUnder("block", "0.8 m");
+
+            sketch.Save(SvgRenderer.Render, "sketch.svg", 640, 360);
+
+            var svg = File.ReadAllText("sketch.svg");
+            Assert.Contains(">F<", svg);
+            Assert.Contains(">0.8 m<", svg);
+            Assert.Contains("clip-path", svg);
+        });
+
     /// Every line of every `csharp` block on the page, other than its `using`s, is a line of this
     /// file, in order.
     [Fact]
@@ -179,7 +202,7 @@ public class Guide
         var here = File.ReadAllLines(Path.Combine(root, "tests", "Marey.CSharp.Tests", "Guide.cs")).Select(l => l.Trim()).ToArray();
         var blocks = Regex.Matches(page, @"^```csharp\n(.*?)^```$", RegexOptions.Multiline | RegexOptions.Singleline);
 
-        Assert.Equal(5, blocks.Count);
+        Assert.Equal(6, blocks.Count);
 
         var at = 0;
 

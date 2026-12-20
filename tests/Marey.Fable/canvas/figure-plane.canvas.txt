@@ -1,0 +1,113 @@
+canvas.width = 1280
+canvas.height = 720
+setTransform 2 0 0 2 0 0
+clearRect 0 0 640 360
+fillStyle = rgba(255,255,255,1)
+fillRect 0 0 640 360
+beginPath
+moveTo 0 360
+lineTo 640 360
+lineTo 640 0
+lineTo 0 0
+closePath
+fillStyle = rgba(255,255,255,1)
+fill nonzero
+save
+beginPath
+moveTo 0 360
+lineTo 640 360
+lineTo 640 0
+lineTo 0 0
+closePath
+clip nonzero
+beginPath
+moveTo 0 360
+lineTo 0 0
+moveTo 80 360
+lineTo 80 0
+moveTo 160 360
+lineTo 160 0
+moveTo 240 360
+lineTo 240 0
+moveTo 320 360
+lineTo 320 0
+moveTo 400 360
+lineTo 400 0
+moveTo 480 360
+lineTo 480 0
+moveTo 560 360
+lineTo 560 0
+moveTo 640 360
+lineTo 640 0
+moveTo 0 340
+lineTo 640 340
+moveTo 0 260
+lineTo 640 260
+moveTo 0 180
+lineTo 640 180
+moveTo 0 100
+lineTo 640 100
+moveTo 0 20
+lineTo 640 20
+strokeStyle = rgba(231,233,237,1)
+lineWidth = 1
+miterLimit = 4
+lineCap = round
+lineJoin = round
+setLineDash []
+lineDashOffset = 0
+stroke
+beginPath
+moveTo 320 360
+lineTo 320 0
+moveTo 0 180
+lineTo 640 180
+strokeStyle = rgba(20,24,31,1)
+lineWidth = 1.5
+miterLimit = 4
+lineCap = round
+lineJoin = round
+setLineDash []
+lineDashOffset = 0
+stroke
+beginPath
+moveTo 320 180
+lineTo 476.87 101.565
+strokeStyle = rgba(230,159,0,1)
+lineWidth = 2
+miterLimit = 4
+lineCap = round
+lineJoin = round
+setLineDash []
+lineDashOffset = 0
+stroke
+beginPath
+moveTo 480 100
+lineTo 472.487 100.626
+lineTo 474.991 105.635
+closePath
+fillStyle = rgba(230,159,0,1)
+fill nonzero
+save
+font = 400 12px "Inter", "-apple-system", "BlinkMacSystemFont", "Segoe UI", "Roboto", "Helvetica Neue", "Arial", sans-serif
+fillStyle = rgba(0,0,0,1)
+fillText 486 143.066 "v = (2, 1)"
+restore
+beginPath
+moveTo 165 260
+bezierCurveTo 165 257.239 162.761 255 160 255
+bezierCurveTo 157.239 255 155 257.239 155 260
+bezierCurveTo 155 262.761 157.239 265 160 265
+bezierCurveTo 162.761 265 165 262.761 165 260
+closePath
+fillStyle = rgba(204,121,167,1)
+fill nonzero
+strokeStyle = rgba(204,121,167,1)
+lineWidth = 2
+miterLimit = 4
+lineCap = round
+lineJoin = round
+setLineDash []
+lineDashOffset = 0
+stroke
+restore

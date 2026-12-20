@@ -39,4 +39,8 @@ block above it, so a page that stopped matching the library would fail the build
 
 16. [Measurement uncertainty](16-uncertainty.md): inputs as a lab names them, the budget, a weighted fit and its band, a Monte Carlo check; g from a pendulum
 
+**Diagrams**
+
+17. [Diagrams](17-diagrams.md): a canvas in metres, shapes, arrows and the marks a physics figure draws, one part placed against another, and a story told over a diagram's parts
+
 Beside the guide: [Compatibility](../compatibility.md) and [Why Marey is like this](../why.md).

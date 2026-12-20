@@ -1,0 +1,191 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1600" height="200" viewBox="0 0 1600 200">
+  <defs>
+    <clipPath id="qc" clipPathUnits="userSpaceOnUse"><path d="M0 200L320 200L320 0L0 0Z"/></clipPath>
+    <clipPath id="qc-2" clipPathUnits="userSpaceOnUse"><path d="M16 148L304 148L304 156L16 156Z"/></clipPath>
+    <clipPath id="qc-3" clipPathUnits="userSpaceOnUse"><path d="M320 200L640 200L640 0L320 0Z"/></clipPath>
+    <clipPath id="qc-4" clipPathUnits="userSpaceOnUse"><path d="M336 148L624 148L624 156L336 156Z"/></clipPath>
+    <clipPath id="qc-5" clipPathUnits="userSpaceOnUse"><path d="M640 200L960 200L960 0L640 0Z"/></clipPath>
+    <clipPath id="qc-6" clipPathUnits="userSpaceOnUse"><path d="M656 148L944 148L944 156L656 156Z"/></clipPath>
+    <clipPath id="qc-7" clipPathUnits="userSpaceOnUse"><path d="M960 200L1280 200L1280 0L960 0Z"/></clipPath>
+    <clipPath id="qc-8" clipPathUnits="userSpaceOnUse"><path d="M976 148L1264 148L1264 156L976 156Z"/></clipPath>
+    <clipPath id="qc-9" clipPathUnits="userSpaceOnUse"><path d="M1280 200L1600 200L1600 0L1280 0Z"/></clipPath>
+    <clipPath id="qc-10" clipPathUnits="userSpaceOnUse"><path d="M1296 148L1584 148L1584 156L1296 156Z"/></clipPath>
+  </defs>
+  <g id="figure">
+    <path d="M0 200L320 200L320 0L0 0Z" fill="#ffffff"/>
+    <g id="figure_panel-0-0">
+      <g role="graphics-object" data-marey-role="other:panel" aria-label="panel" data-row="0" data-col="0" data-layers="5" data-x-tick-rule="all" data-y-tick-rule="all">
+        <g clip-path="url(#qc)">
+          <g id="figure_panel-0-0_layer-1">
+            <g opacity="0.75">
+              <g role="graphics-object" data-marey-role="series" aria-label="ground" data-series="ground" data-points="2">
+                <g clip-path="url(#qc-2)">
+                  <path d="M16 153.706L304 -134.294M16 162.191L304 -125.809M16 170.676L304 -117.324M16 179.161L304 -108.839M16 187.647L304 -100.353M16 196.132L304 -91.868M16 204.617L304 -83.383M16 213.103L304 -74.897M16 221.588L304 -66.412M16 230.073L304 -57.927M16 238.558L304 -49.442M16 247.044L304 -40.956M16 255.529L304 -32.471M16 264.014L304 -23.986M16 272.5L304 -15.5M16 280.985L304 -7.015M16 289.47L304 1.47M16 297.955L304 9.955M16 306.441L304 18.441M16 314.926L304 26.926M16 323.411L304 35.411M16 331.897L304 43.897M16 340.382L304 52.382M16 348.867L304 60.867M16 357.352L304 69.352M16 365.838L304 77.838M16 374.323L304 86.323M16 382.808L304 94.808M16 391.294L304 103.294M16 399.779L304 111.779M16 408.264L304 120.264M16 416.749L304 128.749M16 425.235L304 137.235M16 433.72L304 145.72M16 442.205L304 154.205" fill="none" stroke="#14181f" stroke-width="0.75"/>
+                </g>
+                <path d="M16 148L304 148" fill="none" stroke="#14181f" stroke-width="0.9" stroke-linecap="round" stroke-linejoin="round"/>
+              </g>
+            </g>
+          </g>
+          <g id="figure_panel-0-0_layer-2">
+            <g opacity="0">
+              <g role="graphics-object" data-marey-role="series" aria-label="block" data-series="block" data-points="4">
+                <path d="M120 148L200 148L200 84L120 84Z" fill="none" stroke="#009e73" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+              </g>
+            </g>
+          </g>
+          <g id="figure_panel-0-0_layer-3">
+            <g opacity="0">
+              <g role="graphics-object" data-marey-role="series" aria-label="push" data-series="push" data-points="1">
+                <path d="M200 116L260.5 116" fill="none" stroke="#e69f00" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                <path d="M264 116L257 113.2L257 118.8Z" fill="#e69f00"/>
+              </g>
+            </g>
+          </g>
+          <g id="figure_panel-0-0_layer-4">
+            <g opacity="0">
+              <g role="graphics-object" data-marey-role="series" aria-label="label" data-series="label" data-points="1">
+                <text x="232" y="106.716" font-family="Inter, -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, Helvetica Neue, Arial, sans-serif" font-size="12" text-anchor="middle" fill="#56b4e9">F</text>
+              </g>
+            </g>
+          </g>
+        </g>
+      </g>
+    </g>
+  </g>
+  <g id="figure-2">
+    <path d="M320 200L640 200L640 0L320 0Z" fill="#ffffff"/>
+    <g id="figure_panel-0-0-2">
+      <g role="graphics-object" data-marey-role="other:panel" aria-label="panel" data-row="0" data-col="0" data-layers="5" data-x-tick-rule="all" data-y-tick-rule="all">
+        <g clip-path="url(#qc-3)">
+          <g id="figure_panel-0-0_layer-1-2">
+            <g role="graphics-object" data-marey-role="series" aria-label="ground" data-series="ground" data-points="2">
+              <g clip-path="url(#qc-4)">
+                <path d="M336 153.706L624 -134.294M336 162.191L624 -125.809M336 170.676L624 -117.324M336 179.161L624 -108.839M336 187.647L624 -100.353M336 196.132L624 -91.868M336 204.617L624 -83.383M336 213.103L624 -74.897M336 221.588L624 -66.412M336 230.073L624 -57.927M336 238.558L624 -49.442M336 247.044L624 -40.956M336 255.529L624 -32.471M336 264.014L624 -23.986M336 272.5L624 -15.5M336 280.985L624 -7.015M336 289.47L624 1.47M336 297.955L624 9.955M336 306.441L624 18.441M336 314.926L624 26.926M336 323.411L624 35.411M336 331.897L624 43.897M336 340.382L624 52.382M336 348.867L624 60.867M336 357.352L624 69.352M336 365.838L624 77.838M336 374.323L624 86.323M336 382.808L624 94.808M336 391.294L624 103.294M336 399.779L624 111.779M336 408.264L624 120.264M336 416.749L624 128.749M336 425.235L624 137.235M336 433.72L624 145.72M336 442.205L624 154.205" fill="none" stroke="#14181f" stroke-width="0.75"/>
+              </g>
+              <path d="M336 148L624 148" fill="none" stroke="#14181f" stroke-width="0.9" stroke-linecap="round" stroke-linejoin="round"/>
+            </g>
+          </g>
+          <g id="figure_panel-0-0_layer-2-2">
+            <g role="graphics-object" data-marey-role="series" aria-label="block" data-series="block" data-points="4">
+              <path d="M440 148L520 148L520 84L440 84Z" fill="none" stroke="#009e73" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+            </g>
+          </g>
+          <g id="figure_panel-0-0_layer-3-2">
+            <g role="graphics-object" data-marey-role="series" aria-label="push" data-series="push" data-points="1">
+              <path d="M520 116L520 116" fill="none" stroke="#e69f00" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+              <path d="M520 116L520 116L520 116Z" fill="#e69f00"/>
+            </g>
+          </g>
+          <g id="figure_panel-0-0_layer-4-2">
+            <g opacity="0">
+              <g role="graphics-object" data-marey-role="series" aria-label="label" data-series="label" data-points="1">
+                <text x="552" y="106.716" font-family="Inter, -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, Helvetica Neue, Arial, sans-serif" font-size="12" text-anchor="middle" fill="#56b4e9">F</text>
+              </g>
+            </g>
+          </g>
+        </g>
+      </g>
+    </g>
+  </g>
+  <g id="figure-3">
+    <path d="M640 200L960 200L960 0L640 0Z" fill="#ffffff"/>
+    <g id="figure_panel-0-0-3">
+      <g role="graphics-object" data-marey-role="other:panel" aria-label="panel" data-row="0" data-col="0" data-layers="5" data-x-tick-rule="all" data-y-tick-rule="all">
+        <g clip-path="url(#qc-5)">
+          <g id="figure_panel-0-0_layer-1-3">
+            <g role="graphics-object" data-marey-role="series" aria-label="ground" data-series="ground" data-points="2">
+              <g clip-path="url(#qc-6)">
+                <path d="M656 153.706L944 -134.294M656 162.191L944 -125.809M656 170.676L944 -117.324M656 179.161L944 -108.839M656 187.647L944 -100.353M656 196.132L944 -91.868M656 204.617L944 -83.383M656 213.103L944 -74.897M656 221.588L944 -66.412M656 230.073L944 -57.927M656 238.558L944 -49.442M656 247.044L944 -40.956M656 255.529L944 -32.471M656 264.014L944 -23.986M656 272.5L944 -15.5M656 280.985L944 -7.015M656 289.47L944 1.47M656 297.955L944 9.955M656 306.441L944 18.441M656 314.926L944 26.926M656 323.411L944 35.411M656 331.897L944 43.897M656 340.382L944 52.382M656 348.867L944 60.867M656 357.352L944 69.352M656 365.838L944 77.838M656 374.323L944 86.323M656 382.808L944 94.808M656 391.294L944 103.294M656 399.779L944 111.779M656 408.264L944 120.264M656 416.749L944 128.749M656 425.235L944 137.235M656 433.72L944 145.72M656 442.205L944 154.205" fill="none" stroke="#14181f" stroke-width="0.75"/>
+              </g>
+              <path d="M656 148L944 148" fill="none" stroke="#14181f" stroke-width="0.9" stroke-linecap="round" stroke-linejoin="round"/>
+            </g>
+          </g>
+          <g id="figure_panel-0-0_layer-2-3">
+            <g role="graphics-object" data-marey-role="series" aria-label="block" data-series="block" data-points="4">
+              <path d="M760 148L840 148L840 84L760 84Z" fill="none" stroke="#009e73" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+            </g>
+          </g>
+          <g id="figure_panel-0-0_layer-3-3">
+            <g role="graphics-object" data-marey-role="series" aria-label="push" data-series="push" data-points="1">
+              <path d="M840 116L890.417 116" fill="none" stroke="#e69f00" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+              <path d="M893.333 116L887.5 113.667L887.5 118.333Z" fill="#e69f00"/>
+            </g>
+          </g>
+          <g id="figure_panel-0-0_layer-4-3">
+            <g opacity="0">
+              <g role="graphics-object" data-marey-role="series" aria-label="label" data-series="label" data-points="1">
+                <text x="872" y="106.716" font-family="Inter, -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, Helvetica Neue, Arial, sans-serif" font-size="12" text-anchor="middle" fill="#56b4e9">F</text>
+              </g>
+            </g>
+          </g>
+        </g>
+      </g>
+    </g>
+  </g>
+  <g id="figure-4">
+    <path d="M960 200L1280 200L1280 0L960 0Z" fill="#ffffff"/>
+    <g id="figure_panel-0-0-4">
+      <g role="graphics-object" data-marey-role="other:panel" aria-label="panel" data-row="0" data-col="0" data-layers="5" data-x-tick-rule="all" data-y-tick-rule="all">
+        <g clip-path="url(#qc-7)">
+          <g id="figure_panel-0-0_layer-1-4">
+            <g role="graphics-object" data-marey-role="series" aria-label="ground" data-series="ground" data-points="2">
+              <g clip-path="url(#qc-8)">
+                <path d="M976 153.706L1264 -134.294M976 162.191L1264 -125.809M976 170.676L1264 -117.324M976 179.161L1264 -108.839M976 187.647L1264 -100.353M976 196.132L1264 -91.868M976 204.617L1264 -83.383M976 213.103L1264 -74.897M976 221.588L1264 -66.412M976 230.073L1264 -57.927M976 238.558L1264 -49.442M976 247.044L1264 -40.956M976 255.529L1264 -32.471M976 264.014L1264 -23.986M976 272.5L1264 -15.5M976 280.985L1264 -7.015M976 289.47L1264 1.47M976 297.955L1264 9.955M976 306.441L1264 18.441M976 314.926L1264 26.926M976 323.411L1264 35.411M976 331.897L1264 43.897M976 340.382L1264 52.382M976 348.867L1264 60.867M976 357.352L1264 69.352M976 365.838L1264 77.838M976 374.323L1264 86.323M976 382.808L1264 94.808M976 391.294L1264 103.294M976 399.779L1264 111.779M976 408.264L1264 120.264M976 416.749L1264 128.749M976 425.235L1264 137.235M976 433.72L1264 145.72M976 442.205L1264 154.205" fill="none" stroke="#14181f" stroke-width="0.75"/>
+              </g>
+              <path d="M976 148L1264 148" fill="none" stroke="#14181f" stroke-width="0.9" stroke-linecap="round" stroke-linejoin="round"/>
+            </g>
+          </g>
+          <g id="figure_panel-0-0_layer-2-4">
+            <g role="graphics-object" data-marey-role="series" aria-label="block" data-series="block" data-points="4">
+              <path d="M1080 148L1160 148L1160 84L1080 84Z" fill="none" stroke="#009e73" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+            </g>
+          </g>
+          <g id="figure_panel-0-0_layer-3-4">
+            <g role="graphics-object" data-marey-role="series" aria-label="push" data-series="push" data-points="1">
+              <path d="M1153.6 116L1226.2 116" fill="none" stroke="#d55e00" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+              <path d="M1230.4 116L1222 112.64L1222 119.36Z" fill="#d55e00"/>
+            </g>
+          </g>
+          <g id="figure_panel-0-0_layer-4-4">
+            <g role="graphics-object" data-marey-role="series" aria-label="label" data-series="label" data-points="1">
+              <text x="1192" y="106.716" font-family="Inter, -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, Helvetica Neue, Arial, sans-serif" font-size="12" text-anchor="middle" fill="#56b4e9">F</text>
+            </g>
+          </g>
+        </g>
+      </g>
+    </g>
+  </g>
+  <g id="figure-5">
+    <path d="M1280 200L1600 200L1600 0L1280 0Z" fill="#ffffff"/>
+    <g id="figure_panel-0-0-5">
+      <g role="graphics-object" data-marey-role="other:panel" aria-label="panel" data-row="0" data-col="0" data-layers="5" data-x-tick-rule="all" data-y-tick-rule="all">
+        <g clip-path="url(#qc-9)">
+          <g id="figure_panel-0-0_layer-1-5">
+            <g role="graphics-object" data-marey-role="series" aria-label="ground" data-series="ground" data-points="2">
+              <g clip-path="url(#qc-10)">
+                <path d="M1296 153.706L1584 -134.294M1296 162.191L1584 -125.809M1296 170.676L1584 -117.324M1296 179.161L1584 -108.839M1296 187.647L1584 -100.353M1296 196.132L1584 -91.868M1296 204.617L1584 -83.383M1296 213.103L1584 -74.897M1296 221.588L1584 -66.412M1296 230.073L1584 -57.927M1296 238.558L1584 -49.442M1296 247.044L1584 -40.956M1296 255.529L1584 -32.471M1296 264.014L1584 -23.986M1296 272.5L1584 -15.5M1296 280.985L1584 -7.015M1296 289.47L1584 1.47M1296 297.955L1584 9.955M1296 306.441L1584 18.441M1296 314.926L1584 26.926M1296 323.411L1584 35.411M1296 331.897L1584 43.897M1296 340.382L1584 52.382M1296 348.867L1584 60.867M1296 357.352L1584 69.352M1296 365.838L1584 77.838M1296 374.323L1584 86.323M1296 382.808L1584 94.808M1296 391.294L1584 103.294M1296 399.779L1584 111.779M1296 408.264L1584 120.264M1296 416.749L1584 128.749M1296 425.235L1584 137.235M1296 433.72L1584 145.72M1296 442.205L1584 154.205" fill="none" stroke="#14181f" stroke-width="0.75"/>
+              </g>
+              <path d="M1296 148L1584 148" fill="none" stroke="#14181f" stroke-width="0.9" stroke-linecap="round" stroke-linejoin="round"/>
+            </g>
+          </g>
+          <g id="figure_panel-0-0_layer-2-5">
+            <g role="graphics-object" data-marey-role="series" aria-label="block" data-series="block" data-points="4">
+              <path d="M1400 148L1480 148L1480 84L1400 84Z" fill="none" stroke="#009e73" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+            </g>
+          </g>
+          <g id="figure_panel-0-0_layer-3-5">
+            <g role="graphics-object" data-marey-role="series" aria-label="push" data-series="push" data-points="1">
+              <path d="M1480 116L1540.5 116" fill="none" stroke="#e69f00" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+              <path d="M1544 116L1537 113.2L1537 118.8Z" fill="#e69f00"/>
+            </g>
+          </g>
+          <g id="figure_panel-0-0_layer-4-5">
+            <g role="graphics-object" data-marey-role="series" aria-label="label" data-series="label" data-points="1">
+              <text x="1512" y="106.716" font-family="Inter, -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, Helvetica Neue, Arial, sans-serif" font-size="12" text-anchor="middle" fill="#56b4e9">F</text>
+            </g>
+          </g>
+        </g>
+      </g>
+    </g>
+  </g>
+</svg>

@@ -1,0 +1,47 @@
+\begin{tikzpicture}[every node/.style={inner sep=0bp,outer sep=0bp}]
+  \definecolor{qcA}{rgb}{1,1,1}
+  \definecolor{qcB}{rgb}{0.905882,0.913725,0.929412}
+  \definecolor{qcC}{rgb}{0.078431,0.094118,0.121569}
+  \definecolor{qcD}{rgb}{0.901961,0.623529,0}
+  \definecolor{qcE}{rgb}{0,0,0}
+  \definecolor{qcF}{rgb}{0.8,0.47451,0.654902}
+  \useasboundingbox (0bp,0bp) rectangle (480bp,270bp);
+  % marey-key: figure
+  \path[fill=qcA] (0bp,0bp) -- (480bp,0bp) -- (480bp,270bp) -- (0bp,270bp) -- cycle;
+  % marey-key: figure/panel-0-0
+  % marey-role: other:panel -- panel
+  % marey-data: row = 0
+  % marey-data: col = 0
+  % marey-data: layers = 6
+  % marey-data: x-tick-rule = all
+  % marey-data: y-tick-rule = all
+  \begin{scope}
+    \clip (0bp,0bp) -- (480bp,0bp) -- (480bp,270bp) -- (0bp,270bp) -- cycle;
+    % marey-key: figure/panel-0-0/layer-1
+    % marey-role: series -- grid
+    % marey-data: series = grid
+    % marey-data: points = 14
+    \path[draw=qcB,line width=0.75bp,line cap=round,line join=round] (0bp,0bp) -- (0bp,270bp) (60bp,0bp) -- (60bp,270bp) (120bp,0bp) -- (120bp,270bp) (180bp,0bp) -- (180bp,270bp) (240bp,0bp) -- (240bp,270bp) (300bp,0bp) -- (300bp,270bp) (360bp,0bp) -- (360bp,270bp) (420bp,0bp) -- (420bp,270bp) (480bp,0bp) -- (480bp,270bp) (0bp,15bp) -- (480bp,15bp) (0bp,75bp) -- (480bp,75bp) (0bp,135bp) -- (480bp,135bp) (0bp,195bp) -- (480bp,195bp) (0bp,255bp) -- (480bp,255bp);
+    % marey-key: figure/panel-0-0/layer-2
+    % marey-role: series -- axes
+    % marey-data: series = axes
+    % marey-data: points = 2
+    \path[draw=qcC,line width=1.125bp,line cap=round,line join=round] (240bp,0bp) -- (240bp,270bp) (0bp,135bp) -- (480bp,135bp);
+    % marey-key: figure/panel-0-0/layer-3
+    % marey-role: series -- v
+    % marey-data: series = v
+    % marey-data: points = 1
+    \path[draw=qcD,line width=1.5bp,line cap=round,line join=round] (240bp,135bp) -- (357.652bp,193.826bp);
+    \path[fill=qcD] (360bp,195bp) -- (354.365bp,194.53bp) -- (356.243bp,190.774bp) -- cycle;
+    % marey-key: figure/panel-0-0/layer-4
+    % marey-role: series -- series
+    % marey-data: series =
+    % marey-data: points = 1
+    \node[anchor=base,text=qcE,font=\fontsize{9}{10.8}\selectfont] at (382.383bp,162.7bp) {v = (2, 1)};
+    % marey-key: figure/panel-0-0/layer-5
+    % marey-role: series -- series
+    % marey-data: series =
+    % marey-data: points = 1
+    \path[fill=qcF,draw=qcF,line width=1.5bp,line cap=round,line join=round] (123.75bp,75bp) .. controls (123.75bp,77.071bp) and (122.071bp,78.75bp) .. (120bp,78.75bp) .. controls (117.929bp,78.75bp) and (116.25bp,77.071bp) .. (116.25bp,75bp) .. controls (116.25bp,72.929bp) and (117.929bp,71.25bp) .. (120bp,71.25bp) .. controls (122.071bp,71.25bp) and (123.75bp,72.929bp) .. (123.75bp,75bp) -- cycle;
+  \end{scope}
+\end{tikzpicture}

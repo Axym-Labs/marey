@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="640" height="360" viewBox="0 0 640 360">
+  <defs>
+    <clipPath id="qc" clipPathUnits="userSpaceOnUse"><path d="M0 360L640 360L640 0L0 0Z"/></clipPath>
+  </defs>
+  <g id="figure">
+    <path d="M0 360L640 360L640 0L0 0Z" fill="#ffffff"/>
+    <g id="figure_panel-0-0">
+      <g role="graphics-object" data-marey-role="other:panel" aria-label="panel" data-row="0" data-col="0" data-layers="6" data-x-tick-rule="all" data-y-tick-rule="all">
+        <g clip-path="url(#qc)">
+          <g id="figure_panel-0-0_layer-1">
+            <g role="graphics-object" data-marey-role="series" aria-label="grid" data-series="grid" data-points="14">
+              <path d="M0 360L0 0M80 360L80 0M160 360L160 0M240 360L240 0M320 360L320 0M400 360L400 0M480 360L480 0M560 360L560 0M640 360L640 0M0 340L640 340M0 260L640 260M0 180L640 180M0 100L640 100M0 20L640 20" fill="none" stroke="#e7e9ed" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/>
+            </g>
+          </g>
+          <g id="figure_panel-0-0_layer-2">
+            <g role="graphics-object" data-marey-role="series" aria-label="axes" data-series="axes" data-points="2">
+              <path d="M320 360L320 0M0 180L640 180" fill="none" stroke="#14181f" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+            </g>
+          </g>
+          <g id="figure_panel-0-0_layer-3">
+            <g role="graphics-object" data-marey-role="series" aria-label="v" data-series="v" data-points="1">
+              <path d="M320 180L476.87 101.565" fill="none" stroke="#e69f00" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+              <path d="M480 100L472.487 100.626L474.991 105.635Z" fill="#e69f00"/>
+            </g>
+          </g>
+          <g id="figure_panel-0-0_layer-4">
+            <g role="graphics-object" data-marey-role="series" aria-label="series" data-series="" data-points="1">
+              <text x="509.844" y="143.066" font-family="Inter, -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, Helvetica Neue, Arial, sans-serif" font-size="12" text-anchor="middle" fill="#000000">v = (2, 1)</text>
+            </g>
+          </g>
+          <g id="figure_panel-0-0_layer-5">
+            <g role="graphics-object" data-marey-role="series" aria-label="series" data-series="" data-points="1">
+              <path d="M165 260C165 257.239 162.761 255 160 255C157.239 255 155 257.239 155 260C155 262.761 157.239 265 160 265C162.761 265 165 262.761 165 260Z" fill="#cc79a7" stroke="#cc79a7" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+            </g>
+          </g>
+        </g>
+      </g>
+    </g>
+  </g>
+</svg>

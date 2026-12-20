@@ -1,6 +1,6 @@
 # Examples
 
-Twenty-five standalone scripts, one notebook, and one browser app. Start with
+Twenty-six standalone scripts, one notebook, and one browser app. Start with
 [`reel.fsx`](reel.fsx) if you want to see what the library does before reading how, or with
 [`free-fall.fsx`](free-fall.fsx) if you would rather read the smallest complete thing first.
 
@@ -29,6 +29,7 @@ static anywhere else.
 | [`morph.fsx`](morph.fsx) | Path morphing, and the two things that decide how a shape moves: where a closed ring starts, which the morph aligns unless told not to (this script tells it not to, to show the twist), and subpaths pairing by index. Writes a filmstrip that shows both. |
 | [`storyboard.fsx`](storyboard.fsx) | The `scene` block: a figure drawn, morphed and zoomed at once, then one mark picked out by name. Writes a six-frame filmstrip, and checks that the panel holds still across all of it while the data moves. |
 | [`draw-on.fsx`](draw-on.fsx) | A figure drawn on: a measured step response arriving in time, its model drawn over it and the residual bars growing below, staggered, then the whole faded out. Writes a six-frame filmstrip, and checks that the line is drawn in data order and that the frame after the reveal is the figure itself. |
+| [`incline.fsx`](incline.fsx) | A free-body diagram on a canvas in metres: a block on a slope, its weight, normal force and friction as vectors in newtons with labels kept beside them, a ground mark and an angle mark. The parts are staged hidden and brought on one by one, then the block slides with its forces and labels while a dot follows its position on a plot beside it. Prints the storyboard's outline, writes a six-frame filmstrip, and checks the slide against constant acceleration. |
 | [`frames.fsx`](frames.fsx) | Rendering an animation is one `map` over the frame times. Because an animation is a pure function of time, three things follow, and the script checks each. A frame rendered alone is the frame rendered in sequence, a concurrent render is the serial one, and the measuring is bounded by the distinct strings in the shot rather than by the frames. |
 | [`warming-rate.fsx`](warming-rate.fsx) | The encoding block on a real table: x, y and a colour declared in one place, a fitted trend, and the same record faceted into one panel per era. The fitted slope is a `float<K/yr>`, a warming rate typed as one. |
 | [`video.fsx`](video.fsx) | From a storyboard to an `.mp4`, by shelling out to `ffmpeg`. The frame sequence is the product and the mux is a convenience over it, so a machine with no encoder still writes every frame and says so. Reads the container back rather than trusting the exit code. |

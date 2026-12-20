@@ -46,6 +46,62 @@ of them.
 
 ## [Unreleased]
 
+### Added
+
+- **Canvases and shapes** (M12b). `Chart.canvas ux uy (x0, x1) (y0, y1)` is a panel of free objects
+  in data coordinates in a unit: axes hidden, one unit as long on y as on x, drawn edge to edge, its
+  stated domain the least it shows (it widens about its centre to fill an extent of another shape).
+  A figure of canvases alone has no padding; what is added to a canvas does not widen it, and a live
+  view does not zoom or pan one. A canvas draws no legend unless `withLegend` asks for one. On a canvas or over any plot: `circle`, `ellipse`, `arc`,
+  `polygon`, `rect`, `path` (its points in the axes' numbers), `dot` (its radius in px), `arrow` and
+  `vector` (an arrow from a point by a displacement), each with an `add…` form, in the typed module
+  with a witness per axis and unit-optional as `Chart.Canvas(…)`, `Chart.Circle(…)`, … for
+  `Chart.add`. Shapes are outlined, and filled by `Geom.withFillOpacity`; they draw on as rectangles
+  do. New: `Panel.Canvas`, `PanelView.Canvas`, the `GeomShape` case over the closed `ShapeOf`.
+- **A plane.** `Chart.plane ux uy (x0, x1) (y0, y1) dx dy` (`Chart.Plane(…)`) is a canvas with a grid
+  line at every multiple of `dx` and `dy`, a layer named "grid", and the axes through the origin, one
+  named "axes" (left out where zero is outside the range).
+- **Arrowheads on marks.** `GeomStyle.Head: ArrowHead option` (`HeadShape`, `HeadEnd`), sized in px
+  whatever the domain, its tip on the mark's own end and the shaft stopped under it. Read by segments,
+  lines (at a run's last point) and annotations; `Chart.withHead` sets it, and `arrow` and `vector`
+  start with `Geom.headFor` their width. `Chart.add` keeps a layer's head when it restyles it.
+- **The marks a physics figure draws** (M12b). `brace` (from one point to another, its tip to the
+  right of that direction on the page, its label beyond), `addBraceUnder key label` (across the last
+  panel's layer of that name, along its lowest point), `angle` (an arc 18 px out, or a square corner
+  for a right angle, labelled), `dimension` (heads at both ends and its length written as an axis
+  writes it: `4.2 mm` between 0 and 0.0042 m), `numberLine` (an axis drawn as an object, ticked and
+  titled by the axis compiler, in a unit of its own), `spring` (n coils) and `ground` (hatched on its
+  side through the hatching filled marks use), each with an `add…` form and a unit-optional member
+  (`Chart.Brace(…)`, …). Their sizes across are px, set by `Chart.withMarkSize`; they are drawn in the
+  theme's ink, as annotations are, and draw on by arc length. New: the `GeomMark` case over the open
+  `MarkOf`.
+- **Placing one layer against another** (M12b). `Chart.nextTo key side gap` puts the last layer on
+  a `Side` of the layer named `key`, `gap` px from its box and centred on it; `Chart.alignTo key
+  edge` lines up one `Edge`; `Chart.arrange keys side gap` sets layers in a row; `Chart.withPlace`
+  takes a `Place` (`NextTo`, `AlignTo`, `At` a point). Places are resolved when the figure is laid
+  out, against what each layer measures there with the figure's own measurer, text included, so a
+  label stays beside an arrow's tip at any extent and in every frame of a film; a cycle is refused
+  naming its layers. A placed layer is moved by one translation inside its key and does not widen
+  its panel's domain. New: the field `Layer.Place: Place option`, and `Side`, `Edge`, `Place`.
+- **A storyboard over the parts of one figure** (M12b). `Storyboard.stage fig` puts a figure on stage
+  with every layer hidden, its layout the whole figure's, and `h.Layer "name"` names one layer of
+  it. `reveal` shows a part (at once, or faded in over a duration), `hide` hides it again,
+  `growFrom` grows it from the first point it draws (an arrow from its tail), and `indicate` scales
+  it up a fifth and back with a colour pulse. `moveBy (dx, dy)` moves a part in its axes' own
+  numbers and leaves it there; it moves the figure on stage, so a label placed `nextTo` the part
+  goes with it. Each leaves nothing behind once finished.
+- **`morphTo` on shapes**: a shape layer morphs into the target's shape at the same place (a square
+  into a circle) through `Morph.paths` with aligned starts, so it does not twist, and its colour,
+  width and opacities go with it; two dots move and resize together. Anything else morphs by its
+  data, as before.
+- **`Chart.addTextIn` and `Chart.addText`**: text as a layer of its own on the last panel, as a
+  diagram's labels are, to be kept beside a part by `Chart.nextTo`.
+- **`examples/incline.fsx`**: a free-body diagram staged part by part, then a block sliding with its
+  forces and labels while a dot follows its position on a plot beside it.
+- **`Storyboard.outline`**: a story as a timeline, one `OutlineStep` per step (its verb, the keys it
+  acts on, its start and duration in seconds), read by running the story's builder once and drawing
+  nothing, as `Storyboard.duration` does. For a timeline view such as Tambour's.
+
 ## [1.3.0] — 2026-12-18
 
 ### Added

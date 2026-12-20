@@ -230,6 +230,39 @@ type FigureExtensions =
     [<Extension>]
     static member WithArrow(fig: Figure, arrow: ArrowStyle) = Chart.withArrow arrow fig
 
+    /// The last layer's arrowhead: on a segment, a line's last point or an annotation's arrow.
+    [<Extension>]
+    static member WithHead(fig: Figure, head: ArrowHead) = Chart.withHead (Some head) fig
+
+    /// The last layer without an arrowhead.
+    [<Extension>]
+    static member WithoutHead(fig: Figure) = Chart.withHead None fig
+
+    /// The last layer's mark sized across, in px: a brace's depth, an angle's radius, a
+    /// dimension's offset, a spring's width or a ground's depth.
+    [<Extension>]
+    static member WithMarkSize(fig: Figure, size: float) = Chart.withMarkSize (size * 1.0<px>) fig
+
+    /// A brace under the last panel's layer named `key`, its label below.
+    [<Extension>]
+    static member AddBraceUnder(fig: Figure, key: string, label: string) = Chart.addBraceUnder key label fig
+
+    /// The last layer beside the layer named `key`, on `side`, `gap` px from its box.
+    [<Extension>]
+    static member NextTo(fig: Figure, key: string, side: Side, gap: float) = Chart.nextTo key side (gap * 1.0<px>) fig
+
+    /// The last layer moved across until `edge` of its box is on that edge of the layer named `key`.
+    [<Extension>]
+    static member AlignTo(fig: Figure, key: string, edge: Edge) = Chart.alignTo key edge fig
+
+    /// The last layer's place relative to another (`Place.NextTo(…)`, …), or null for none.
+    [<Extension>]
+    static member WithPlace(fig: Figure, place: Place) = Chart.withPlace (if obj.ReferenceEquals(place, null) then None else Some place) fig
+
+    /// The layers named in `keys` in a row on `side`, `gap` px apart, the first where it is.
+    [<Extension>]
+    static member Arrange(fig: Figure, keys: seq<string>, side: Side, gap: float) = Chart.arrange keys side (gap * 1.0<px>) fig
+
     [<Extension>]
     static member AddPanelText(fig: Figure, x: float, y: float, text: string) = Chart.addPanelText x y text fig
 

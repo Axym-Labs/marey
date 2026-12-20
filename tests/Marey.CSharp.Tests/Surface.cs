@@ -382,4 +382,57 @@ public class Surface
         Assert.Contains(">0<", Svg(Chart.Line(y.Append(3.0).ToArray(), signed).WithYAsinh(1.0)));
         Assert.Contains(">0<", Svg(Chart.Line(signed, y.Append(3.0).ToArray()).WithXAsinh(1.0)));
     }
+
+    // M12b: a canvas and its shapes, each added with Add, and an arrowhead set and taken off.
+    [Fact]
+    public void ACanvasOfShapes()
+    {
+        var canvas = Chart.Canvas(-2.0, 2.0, -1.125, 1.125, xUnit: Units.Metre, yUnit: Units.Metre)
+            .Add(Chart.Circle(0.0, 0.0, 1.0, xUnit: Units.Metre, yUnit: Units.Metre))
+            .Add(Chart.Ellipse(0.5, 0.0, 0.4, 0.2, xUnit: Units.Metre, yUnit: Units.Metre))
+            .Add(Chart.Arc(0.0, 0.0, 0.5, 0.0, 1.2, xUnit: Units.Metre, yUnit: Units.Metre))
+            .Add(Chart.Polygon(new[] { 0.0, 1.0, 0.5 }, new[] { 0.0, 0.0, 0.8 }, xUnit: Units.Metre, yUnit: Units.Metre))
+            .Add(Chart.Rect(1.2, -1.0, 1.8, -0.4, xUnit: Units.Metre, yUnit: Units.Metre))
+            .Add(Chart.Dot(0.0, 0.0, 4.0, xUnit: Units.Metre, yUnit: Units.Metre))
+            .Add(Chart.Arrow(-1.5, -0.8, 1.5, 0.8, xUnit: Units.Metre, yUnit: Units.Metre))
+            .Add(Chart.Vector(0.0, 0.0, 0.5, 0.5, xUnit: Units.Metre, yUnit: Units.Metre))
+            .WithHead(new ArrowHead(HeadShape.HeadOpen, 12.0, 9.0, HeadEnd.HeadAtBoth));
+        Assert.Contains("<path", Svg(canvas));
+        Assert.Contains("<path", Svg(Chart.Canvas(0.0, 1.0, 0.0, 1.0).Add(Chart.Arrow(0.0, 0.0, 1.0, 1.0)).WithoutHead()));
+    }
+    // M12b: the marks a physics figure draws, each added with Add, sized and braced by key.
+    [Fact]
+    public void TheMarksOfADiagram()
+    {
+        var canvas = Chart.Canvas(-2.0, 2.0, -1.125, 1.125, xUnit: Units.Metre, yUnit: Units.Metre)
+            .Add(Chart.Arrow(-1.0, 0.2, 1.5, 0.6, xUnit: Units.Metre, yUnit: Units.Metre))
+            .WithName("force")
+            .AddBraceUnder("force", "F")
+            .Add(Chart.Brace(-1.0, 0.8, 1.0, 0.8, "L", xUnit: Units.Metre, yUnit: Units.Metre))
+            .WithMarkSize(12.0)
+            .Add(Chart.Angle(0.0, 0.0, 1.0, 0.0, 1.0, 0.5, "θ", xUnit: Units.Metre, yUnit: Units.Metre))
+            .Add(Chart.Dimension(0.0, -0.5, 0.0042, -0.5, xUnit: Units.Metre, yUnit: Units.Metre))
+            .Add(Chart.NumberLine(-1.5, -0.9, 1.5, -0.9, 0.0, 0.004, label: "t", unit: Units.Second, xUnit: Units.Metre, yUnit: Units.Metre))
+            .Add(Chart.Spring(-1.5, 0.0, -0.5, 0.0, 6, xUnit: Units.Metre, yUnit: Units.Metre))
+            .Add(Chart.Ground(-2.0, -1.0, 2.0, -1.0, xUnit: Units.Metre, yUnit: Units.Metre));
+        var svg = Svg(canvas);
+        Assert.Contains(">4.2 mm<", svg);
+        Assert.Contains("t [ms]", svg);
+    }
+    // M12b: a label placed beside an arrow, aligned, arranged and placed at a point.
+    [Fact]
+    public void PlacingLayers()
+    {
+        var fig = Chart.Canvas(-2.0, 2.0, -1.125, 1.125, xUnit: Units.Metre, yUnit: Units.Metre)
+            .Add(Chart.Arrow(-1.0, -0.5, 0.5, 0.3, xUnit: Units.Metre, yUnit: Units.Metre))
+            .WithName("F")
+            .Add(Chart.Text(new[] { 0.0 }, new[] { 0.0 }, new[] { "F" }, xUnit: Units.Metre, yUnit: Units.Metre))
+            .NextTo("F", Side.Right, 8.0)
+            .Add(Chart.Text(new[] { 0.0 }, new[] { 0.0 }, new[] { "under" }, xUnit: Units.Metre, yUnit: Units.Metre))
+            .AlignTo("F", Edge.Left)
+            .Add(Chart.Text(new[] { 0.0 }, new[] { 0.0 }, new[] { "here" }, xUnit: Units.Metre, yUnit: Units.Metre))
+            .WithPlace(Place.NewAt(1.0, -0.5));
+        Assert.Contains(">here<", Svg(fig));
+        Assert.Contains(">F<", Svg(fig.Arrange(new[] { "F" }, Side.Below, 4.0)));
+    }
 }

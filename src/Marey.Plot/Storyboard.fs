@@ -120,7 +120,43 @@ type Handle =
           /// The keys of `MarkLayer`'s rows when it was drawn, or empty when its data
           /// supplied none. With keys, `curve.[42]` names the datum that was row 42, and keeps
           /// naming it after a morph has moved it.
-          MarkKeys: string[] }
+          MarkKeys: string[]
+
+          /// The figure the handle was drawn or staged from, which `h.Layer "name"` finds a
+          /// layer in. `None` for a handle made by hand.
+          Cast: Figure option }
+
+    /// **`h.Layer "F"`** — the layer named `F` (`Chart.withName`) in the figure this handle was
+    /// drawn or staged from, within the subtree it names: what `reveal`, `drawOn`, `moveBy`,
+    /// `indicate` and the other verbs then act on alone. A name no layer has, or two have, is
+    /// refused, listing the names there are.
+    member this.Layer(name: string) : Handle =
+        match this.Cast with
+        | None -> invalidOp "Marey: this handle was not drawn from a figure, so it has no layers to name. Use the handle `draw` or `stage` returns."
+        | Some fig ->
+            let found =
+                [| for p in fig.Panels do
+                       let pk = Keys.panel p.Row p.Col
+
+                       for i in 0 .. p.Layers.Length - 1 do
+                           let lk = Keys.layer pk i
+
+                           if Keys.covers this.Key lk && p.Layers.[i].Name = name then
+                               yield lk, p.Layers.[i] |]
+
+            match found with
+            | [| lk, l |] ->
+                { this with
+                    Key = lk
+                    MarkLayer = (match l.Geom with GeomPoint -> Some lk | _ -> None)
+                    Mark = None
+                    MarkKeys = (match l.Geom with GeomPoint -> l.RowKeys | _ -> [||]) }
+            | [||] ->
+                let names =
+                    fig.Panels |> Array.collect (fun p -> p.Layers |> Array.map (fun l -> l.Name)) |> Array.filter (fun n -> n <> "") |> Array.distinct
+
+                invalidArg "name" (sprintf "Marey: no layer is named '%s' here; the named layers are [%s]. Name one with Chart.withName." name (String.concat "; " names))
+            | many -> invalidArg "name" (sprintf "Marey: %d layers are named '%s'; a handle names one." many.Length name)
 
     /// **`curve.[42]`** — the storyboard's most quotable line, and the one batching makes
     /// structurally impossible without addressing. It resolves to `Keys.mark`'s spelling of row 42
@@ -168,7 +204,15 @@ type Handle =
 /// The CE's value. A function from the stage a story starts on to whatever it binds and
 /// an animation of what the stage becomes.
 [<NoComparison; NoEquality>]
-type Story<'a> = internal Story of (Stage -> 'a * Anim<Stage -> Stage>)
+type Story<'a> = internal Story of (Stage -> 'a * Anim<Stage -> Stage> * OutlineStep list)
+
+/// **One step of a storyboard, as a timeline shows it** (`Storyboard.outline`): the verb, the
+/// keys it acts on, when it starts and how long it runs, in seconds from the story's start.
+and [<NoComparison>] OutlineStep =
+    { Verb: string
+      Keys: Key[]
+      Start: float<s>
+      Duration: float<s> }
 
 /// A step whose duration has not been chosen yet. `over` chooses it; the CE uses `Default`
 /// when it is not written, and `Default` is the handle's own introduction.
@@ -482,7 +526,12 @@ module internal Reveal =
         | GeomRect _
         | GeomPolygon _
         | GeomBox _
-        | GeomViolin _ -> outlines true lag
+        | GeomViolin _
+        // A shape is created: its border by arc length, its fill over the last fifth. An arc or
+        // an open outline has no fill and is only drawn on.
+        | GeomShape _ -> outlines true lag
+        // A mark is drawn on by arc length, its heads and its text over the last fifth.
+        | GeomMark _ -> outlines false lag
         | _ -> fun u n -> Scene.opacity u n
 
 /// The storyboard.
@@ -510,24 +559,31 @@ module Storyboard =
 
     let private unwrap (Story f) = f
 
+    /// A step's story, told: one outline entry for the verb, starting where the step starts.
+    let private told (verb: string) (key: Key) (d: float<s>) (f: Stage -> 'a * Anim<Stage -> Stage>) : Story<'a> =
+        Story(fun s0 ->
+            let a, act = f s0
+            a, act, [ { Verb = verb; Keys = [| key |]; Start = 0.0<s>; Duration = d } ])
+
     let private identity: Stage -> Stage = id
 
     // ---- The monad -------------------------------------------------------------------------
 
     let private ret (v: 'a) : Story<'a> =
-        Story(fun _ -> v, Anim.constant identity)
+        Story(fun _ -> v, Anim.constant identity, [])
 
     /// Sequential composition, and the whole of why the accumulator is a *function* of the
     /// stage: `act2` is reached having already been composed with where `act1` left the stage.
     let private bind (m: Story<'a>) (f: 'a -> Story<'b>) : Story<'b> =
         Story(fun s0 ->
-            let a, act1 = unwrap m s0
+            let a, act1, told1 = unwrap m s0
             // Evaluated once, not per frame. The stage a step *ends* on is static — which
             // figure is on stage and which edits stand does not depend on the clock, only the
             // numbers inside them do.
             let after = act1.At act1.Duration
-            let b, act2 = unwrap (f a) (after s0)
-            b, Anim.andThen act1 (Anim.map (fun g -> g << after) act2))
+            let b, act2, told2 = unwrap (f a) (after s0)
+            let later = told2 |> List.map (fun e -> { e with Start = e.Start + act1.Duration })
+            b, Anim.andThen act1 (Anim.map (fun g -> g << after) act2), told1 @ later)
 
     /// The builder behind `scene { … }`.
     [<Sealed>]
@@ -555,7 +611,7 @@ module Storyboard =
     /// Hold the stage. The one verb that is a `Story` rather than a `Step`, because a wait
     /// with no duration is not a wait.
     let wait (d: float<s>) : Story<unit> =
-        Story(fun _ -> (), Anim.ofSeconds d (fun _ -> identity))
+        Story(fun _ -> (), Anim.ofSeconds d (fun _ -> identity), [])
 
     /// **Reparameterise a step's clock.** `|> ease Ease.cubicInOut`, and `Anim.ease` with
     /// nothing added — so the result of `f` is **not** clamped here either, and an easing
@@ -563,8 +619,8 @@ module Storyboard =
     /// with `Ease.backOut` overshoots its target and settles back onto it.
     let ease (f: float -> float) (story: Story<'a>) : Story<'a> =
         Story(fun s0 ->
-            let a, act = unwrap story s0
-            a, Anim.ease f act)
+            let a, act, told = unwrap story s0
+            a, Anim.ease f act, told)
 
     /// Run every branch from the same starting stage, at the same time.
     ///
@@ -580,9 +636,11 @@ module Storyboard =
     /// wins. Order the pair the way you want that read.
     let parallel' (branches: Story<unit> list) : Story<unit> =
         Story(fun s0 ->
-            let acts = branches |> List.map (fun b -> snd (unwrap b s0))
+            let runs = branches |> List.map (fun b -> unwrap b s0)
+            let acts = runs |> List.map (fun (_, act, _) -> act)
+            let told = runs |> List.collect (fun (_, _, t) -> t)
 
-            (), acts |> List.fold (fun acc a -> Anim.map2 (fun f g -> f >> g) acc a) (Anim.constant identity))
+            (), acts |> List.fold (fun acc a -> Anim.map2 (fun f g -> f >> g) acc a) (Anim.constant identity), told)
 
     // ---- Reading the stage -----------------------------------------------------------------
 
@@ -645,14 +703,15 @@ module Storyboard =
         { Default = 0.0<s>
           Build =
             fun d ->
-                Story(fun _ ->
+                told "draw" Keys.figure d (fun _ ->
                     let marks = markLayerOf fig
 
                     { Key = Keys.figure
                       Introduced = d
                       MarkLayer = marks |> Option.map fst
                       Mark = None
-                      MarkKeys = marks |> Option.map snd |> Option.defaultValue [||] },
+                      MarkKeys = marks |> Option.map snd |> Option.defaultValue [||]
+                      Cast = Some fig },
 
                     Anim.ofFraction d (fun u ->
                         fun _ ->
@@ -678,7 +737,7 @@ module Storyboard =
         { Default = h.Introduced
           Build =
             fun d ->
-                Story(fun _ ->
+                told "fadeIn" h.Key d (fun _ ->
                     (),
                     Anim.ofFraction d (fun u ->
                         fun s ->
@@ -696,7 +755,7 @@ module Storyboard =
         { Default = h.Introduced
           Build =
             fun d ->
-                Story(fun _ ->
+                told "fadeOut" h.Key d (fun _ ->
                     (),
                     Anim.ofFraction d (fun u ->
                         fun s ->
@@ -728,7 +787,7 @@ module Storyboard =
         { Default = h.Introduced
           Build =
             fun d ->
-                Story(fun s0 ->
+                told "drawOn" h.Key d (fun s0 ->
                     let reveals =
                         layersIn h.Key (onStage "drawOn" s0)
                         |> Array.map (fun (lk, l) -> lk, Reveal.ofGeom lag l.Geom)
@@ -750,6 +809,287 @@ module Storyboard =
 
     /// `drawOnWith 0.0`: every bar and line of a layer drawn on together.
     let drawOn (h: Handle) : Step<unit> = drawOnWith 0.0 h
+
+    // ---- The storyboard over parts ---------------------------------------------------------
+
+    /// The one edit that hides a layer cast by `stage` or hidden by `hide`. One closure, so that
+    /// `reveal` can tell it from every other edit by reference and drop it alone.
+    let private hidden: Node -> Node = fun n -> Scene.opacity 0.0 n
+
+    /// **Put a figure on stage with every layer hidden**: cast, not yet shown, so that each
+    /// part can be revealed, drawn on or moved in turn while the layout stays the whole
+    /// figure's. Every layer's key is on every frame, at opacity 0 until it is shown. The axes,
+    /// titles and legend are not layers and show at once. `h.Layer "name"` names a part.
+    let stage (fig: Figure) : Step<Handle> =
+        let cast = layersIn Keys.figure fig |> Array.map (fun (k, _) -> k, hidden)
+
+        { Default = 0.0<s>
+          Build =
+            fun d ->
+                told "stage" Keys.figure d (fun _ ->
+                    let marks = markLayerOf fig
+
+                    { Key = Keys.figure
+                      Introduced = d
+                      MarkLayer = marks |> Option.map fst
+                      Mark = None
+                      MarkKeys = marks |> Option.map snd |> Option.defaultValue [||]
+                      Cast = Some fig },
+                    Anim.ofFraction d (fun _ -> fun _ -> { Figure = Some fig; Edits = cast })) }
+
+    /// The stage without what hid a part under `scope`, and without what earlier steps left on
+    /// `scope` itself (a `fadeOut`).
+    let private unhiding (scope: Key) (s: Stage) : Stage =
+        { s with
+            Edits =
+                s.Edits
+                |> Array.filter (fun (k, f) -> not (k = scope || (Keys.covers scope k && obj.ReferenceEquals(f, hidden)))) }
+
+    /// **Show a part**: at once over no time, faded in over a duration. What hid it (`stage`,
+    /// `hide`, `fadeOut`) is dropped, so a revealed layer is drawn as it is in the figure.
+    let reveal (h: Handle) : Step<unit> =
+        { Default = h.Introduced
+          Build =
+            fun d ->
+                told "reveal" h.Key d (fun _ ->
+                    (),
+                    Anim.ofFraction d (fun u ->
+                        fun s ->
+                            let s = unhiding h.Key s
+
+                            if d > 0.0<s> && u < 1.0 then
+                                { s with Edits = Array.append s.Edits [| h.Key, Scene.opacity u |] }
+                            else
+                                s)) }
+
+    /// **Hide a part** again: at once, or faded out over a duration, and hidden until a
+    /// `reveal`, `fadeIn` or `drawOn` shows it.
+    let hide (h: Handle) : Step<unit> =
+        { Default = h.Introduced
+          Build =
+            fun d ->
+                told "hide" h.Key d (fun _ ->
+                    (),
+                    Anim.ofFraction d (fun u ->
+                        fun s ->
+                            let s = unhiding h.Key s
+                            let edit = if d > 0.0<s> && u < 1.0 then Scene.opacity (1.0 - u) else hidden
+                            { s with Edits = Array.append s.Edits [| h.Key, edit |] })) }
+
+    /// A uniform scale by `k` about a point, in the panel's nd: as uniform on the page, since
+    /// nd runs along each axis linearly.
+    let private about (x: float<nd>, y: float<nd>) (k: float) : Affine<nd, nd> =
+        { M11 = k
+          M12 = 0.0
+          M21 = 0.0
+          M22 = k
+          Dx = x * (1.0 - k)
+          Dy = y * (1.0 - k) }
+
+    /// The points a subtree draws at: its paths' ends and control points, its markers, its text
+    /// anchors, through its transforms.
+    let rec private pointsIn (t: Affine<nd, nd>) (n: Node) : Vec2<nd> list =
+        match n with
+        | Path(segs, _, _, _) ->
+            segs
+            |> Array.toList
+            |> List.collect (function
+                | MoveTo p
+                | LineTo p -> [ Affine.apply t p ]
+                | CubicTo(a, b, c) -> [ Affine.apply t a; Affine.apply t b; Affine.apply t c ]
+                | ClosePath -> [])
+        | Markers b -> b.Points |> Array.toList |> List.map (Affine.apply t)
+        | Text r -> [ Affine.apply t r.At ]
+        | Group ns -> ns |> Array.toList |> List.collect (pointsIn t)
+        | Transform(t', c) -> pointsIn (Affine.compose t' t) c
+        | Clip(_, c)
+        | Opacity(_, c)
+        | Keyed(_, c)
+        | Annotated(_, c) -> pointsIn t c
+        | _ -> []
+
+    let private centreOf (n: Node) =
+        match pointsIn Affine.identity n with
+        | [] -> None
+        | ps ->
+            let xs, ys = ps |> List.map (fun p -> float p.X), ps |> List.map (fun p -> float p.Y)
+            Some((List.min xs + List.max xs) / 2.0 * 1.0<nd>, (List.min ys + List.max ys) / 2.0 * 1.0<nd>)
+
+    /// **Grow a part from the first point it draws** (an arrow from its tail, a line from its
+    /// start, a circle from its first quadrant point), scaled from nothing to its own size.
+    /// A finished growth leaves nothing behind.
+    let growFrom (h: Handle) : Step<unit> =
+        let grow (u: float) (n: Node) =
+            match pointsIn Affine.identity n with
+            | p :: _ -> Transform(about (p.X, p.Y) (max 0.0 u), n)
+            | [] -> n
+
+        { Default = h.Introduced
+          Build =
+            fun d ->
+                told "growFrom" h.Key d (fun _ ->
+                    (),
+                    Anim.ofFraction d (fun u ->
+                        fun s ->
+                            let s = unhiding h.Key s
+
+                            if d > 0.0<s> && u < 1.0 then
+                                { s with Edits = Array.append s.Edits [| h.Key, grow u |] }
+                            else
+                                s)) }
+
+    /// Every paint in a subtree mixed `w` of the way to `c`.
+    let rec private tint (c: Color) (w: float) (n: Node) : Node =
+        let paint (p: Paint) =
+            match p with
+            | Solid k -> Solid(Color.withAlpha k.A (Color.mix w k c))
+            | other -> other
+
+        match n with
+        | Path(segs, st, f, r) -> Path(segs, st |> Option.map (fun x -> { x with Paint = paint x.Paint }), f |> Option.map paint, r)
+        | Markers b ->
+            Markers
+                { b with
+                    Fill = b.Fill |> Option.map paint
+                    Stroke = b.Stroke |> Option.map (fun x -> { x with Paint = paint x.Paint }) }
+        | Text r -> Text { r with Paint = paint r.Paint }
+        | Group ns -> Group(Array.map (tint c w) ns)
+        | Transform(t, x) -> Transform(t, tint c w x)
+        | Clip(p, x) -> Clip(p, tint c w x)
+        | Opacity(a, x) -> Opacity(a, tint c w x)
+        | Keyed(k, x) -> Keyed(k, tint c w x)
+        | Annotated(a, x) -> Annotated(a, tint c w x)
+        | other -> other
+
+    /// **Indicate a part**: scaled up a fifth about its centre and back, its colours pulsing
+    /// towards the theme's second series colour and back, over the step. Any layer, any geom.
+    /// It ends where it began, and leaves nothing behind.
+    let indicate (h: Handle) : Step<unit> =
+        { Default = h.Introduced
+          Build =
+            fun d ->
+                told "indicate" h.Key d (fun s0 ->
+                    let theme = (onStage "indicate" s0).Theme
+                    let accent = (Geom.styleOf theme 1 GeomLine).Color
+
+                    let pulse (u: float) (n: Node) =
+                        let w = sin (System.Math.PI * (min 1.0 (max 0.0 u)))
+
+                        match centreOf n with
+                        | Some c -> Transform(about c (1.0 + 0.2 * w), tint accent w n)
+                        | None -> n
+
+                    (),
+                    Anim.ofFraction d (fun u ->
+                        fun s ->
+                            if d > 0.0<s> && u > 0.0 && u < 1.0 then
+                                { s with Edits = Array.append s.Edits [| h.Key, pulse u |] }
+                            else
+                                s)) }
+
+    /// A layer moved by (dx, dy) in its axes' own numbers: its points, and the positions its
+    /// geom carries (a segment's ends, a shape, a mark, rectangles and polygons).
+    let private shifted (dx: float) (dy: float) (l: Layer) : Layer =
+        let data =
+            l.Data.Accept
+                { new ISeriesConsumer<PackedSeries> with
+                    member _.Apply<[<Measure>] 'ux, [<Measure>] 'uy>(s: Series<'ux, 'uy>) =
+                        // The domain goes with the data. One that was only the padding a series
+                        // is given is given afresh around the moved data, as a lone point's is not
+                        // its padding shifted, and an axis reads a padding it does not recognise
+                        // as a domain to keep (a dot at t = 0.3 s held the axis open to −1 s).
+                        // Any other domain, stated or widened, moves by the displacement.
+                        let move (sc: Scale<'u>) (xs: float<'u>[]) (xs': float<'u>[]) (d: float<'u>) =
+                            match sc.Kind, Scale.paddedDomain 0.05 xs, Scale.paddedDomain 0.05 xs' with
+                            | ScaleKind.Linear, Some auto, Some auto' when auto = sc.Domain -> Scale.withDomain auto' sc
+                            | ScaleKind.Linear, _, _ -> Scale.withDomain (fst sc.Domain + d, snd sc.Domain + d) sc
+                            | _ -> sc
+
+                        let ddx = LanguagePrimitives.FloatWithMeasure<'ux> dx
+                        let ddy = LanguagePrimitives.FloatWithMeasure<'uy> dy
+                        let x' = s.X |> Array.map (fun x -> x + ddx)
+                        let y' = s.Y |> Array.map (fun y -> y + ddy)
+
+                        Erase.packSeries
+                            { s with
+                                X = x'
+                                Y = y'
+                                XScale = move s.XScale s.X x' ddx
+                                YScale = move s.YScale s.Y y' ddy } }
+
+        let px (x: float<'p>) = x + LanguagePrimitives.FloatWithMeasure<'p> dx
+        let py (y: float<'p>) = y + LanguagePrimitives.FloatWithMeasure<'p> dy
+        let pt (p: Vec2<nd>) : Vec2<nd> = { X = p.X + dx * 1.0<nd>; Y = p.Y + dy * 1.0<nd> }
+
+        let geom =
+            match l.Geom with
+            | GeomSegment(x1, y1) -> GeomSegment(Array.map px x1, Array.map py y1)
+            | GeomRect(x0, y0, x1, y1) -> GeomRect(Array.map px x0, Array.map py y0, Array.map px x1, Array.map py y1)
+            | GeomPolygon(xs, ys) -> GeomPolygon(Array.map (Array.map px) xs, Array.map (Array.map py) ys)
+            | GeomShape shape ->
+                GeomShape(
+                    match shape with
+                    | ShapeEllipse(cx, cy, rx, ry) -> ShapeEllipse(px cx, py cy, rx, ry)
+                    | ShapeArc(cx, cy, rx, ry, a, sweep) -> ShapeArc(px cx, py cy, rx, ry, a, sweep)
+                    | ShapePolygon(xs, ys) -> ShapePolygon(Array.map px xs, Array.map py ys)
+                    | ShapeDot(x, y, r) -> ShapeDot(px x, py y, r)
+                    | ShapePath segs ->
+                        ShapePath(
+                            segs
+                            |> Array.map (function
+                                | MoveTo p -> MoveTo(pt p)
+                                | LineTo p -> LineTo(pt p)
+                                | CubicTo(a, b, c) -> CubicTo(pt a, pt b, pt c)
+                                | ClosePath -> ClosePath)
+                        )
+                )
+            | GeomMark mark ->
+                GeomMark(
+                    match mark with
+                    | MarkBrace(x0, y0, x1, y1, dd, lb) -> MarkBrace(px x0, py y0, px x1, py y1, dd, lb)
+                    | MarkAngle(cx, cy, x0, y0, x1, y1, r, lb) -> MarkAngle(px cx, py cy, px x0, py y0, px x1, py y1, r, lb)
+                    | MarkDimension(x0, y0, x1, y1, o, lb) -> MarkDimension(px x0, py y0, px x1, py y1, o, lb)
+                    | MarkNumberLine(x0, y0, x1, y1, t, lb) -> MarkNumberLine(px x0, py y0, px x1, py y1, t, lb)
+                    | MarkSpring(x0, y0, x1, y1, n, w) -> MarkSpring(px x0, py y0, px x1, py y1, n, w)
+                    | MarkGround(x0, y0, x1, y1, dd) -> MarkGround(px x0, py y0, px x1, py y1, dd)
+                )
+            | g -> g
+
+        { l with Data = data; Geom = geom }
+
+    /// **Move a part by a displacement** in its axes' own numbers, over the step, and leave it
+    /// there. The move is made to the figure on stage, not to its drawing, so the layout places
+    /// it afresh on every frame: a label set `nextTo` the moved part (`Chart.nextTo`) moves
+    /// with it. On a canvas the domain stays; over a plot the shot's union holds the whole move.
+    let moveBy (dx: float, dy: float) (h: Handle) : Step<unit> =
+        let finite (x: float) = not (System.Double.IsNaN x || System.Double.IsInfinity x)
+
+        if not (finite dx && finite dy) then
+            invalidArg "dx" (sprintf "Marey: a move is by a finite displacement; got (%g, %g)." dx dy)
+
+        { Default = h.Introduced
+          Build =
+            fun d ->
+                told "moveBy" h.Key d (fun s0 ->
+                    // The layers as they stood when the step began, as a zoom reads its start.
+                    let start = layersIn h.Key (onStage "moveBy" s0) |> Map.ofArray
+
+                    if start.IsEmpty then
+                        invalidOp "Marey: moveBy names a figure, a panel or a layer, and this one names none."
+
+                    (),
+                    Anim.ofFraction d (fun u ->
+                        fun s ->
+                            let k = if d > 0.0<s> then min 1.0 (max 0.0 u) else 1.0
+
+                            let moved =
+                                onStage "moveBy" s
+                                |> overLayers h.Key (fun lk l ->
+                                    match start.TryFind lk with
+                                    | Some l0 -> { shifted (dx * k) (dy * k) l0 with Style = l.Style }
+                                    | None -> l)
+
+                            { s with Figure = Some moved })) }
 
     /// A source channel value as another map reads it. A level is matched by name,
     /// because the two figures numbered their levels separately; a level the map does not
@@ -904,6 +1244,52 @@ module Storyboard =
 
         layer, fades
 
+    /// **A shape layer morphed into another shape layer**: both outlines, in the data's
+    /// coordinates, through `Morph.paths` with aligned starts, so a square into a circle does not
+    /// twist; the style through `Interpolate` (colours in Oklab, widths and opacities
+    /// linearly, a dash and the rest switching at ½). At u = 1 the layer is the target's, exactly.
+    /// Two dots move and resize together. `None` for anything else (a dot and an outline, a
+    /// point layer), which morphs by its data as before.
+    let private shapeMorph (src: Layer) (dst: Layer) : (float -> Layer) option =
+        let lerp (x: float) (y: float) (u: float) = x + (y - x) * u
+
+        let styled u =
+            let st, sd = src.Style, dst.Style
+
+            { (if u < 0.5 then st else sd) with
+                Color = Interp.between st.Color sd.Color u
+                Width = Interp.between st.Width sd.Width u
+                Opacity = lerp st.Opacity sd.Opacity u
+                FillOpacity = lerp st.FillOpacity sd.FillOpacity u }
+
+        match src.Geom, dst.Geom with
+        | GeomShape(ShapeDot(x0, y0, r0)), GeomShape(ShapeDot(x1, y1, r1)) ->
+            // A dot's place is its geom's, its radius on the page: both move together.
+            Some(fun u ->
+                if u >= 1.0 then
+                    dst
+                else
+                    { src with
+                        Geom = GeomShape(ShapeDot(Interp.between x0 x1 u, Interp.between y0 y1 u, Interp.between r0 r1 u))
+                        Data = Erase.tweenSeries src.Data dst.Data u
+                        Style = styled u })
+        | GeomShape a, GeomShape b ->
+            match Geom.outlineOf a, Geom.outlineOf b with
+            | Some pa, Some pb ->
+                let prepared = Morph.anim Morph.defaults 1.0<s> pa pb
+
+                Some(fun u ->
+                    if u >= 1.0 then
+                        dst
+                    else
+                        { src with
+                            Geom = GeomShape(ShapePath(prepared.AtFraction u))
+                            Data = Erase.tweenSeries src.Data dst.Data u
+                            RowKeys = [||]
+                            Style = styled u })
+            | _ -> None
+        | _ -> None
+
     /// **Morph what is on stage into another figure**, by interpolating the data underneath it.
     ///
     /// The handle's key chooses the scope: a figure handle morphs every layer, a panel handle
@@ -926,8 +1312,16 @@ module Storyboard =
         { Default = h.Introduced
           Build =
             fun d ->
-                Story(fun s0 ->
+                told "morphTo" h.Key d (fun s0 ->
                     let from = onStage "morphTo" s0
+
+                    // Shape pairs are prepared once here, not on every frame: flattening and
+                    // resampling both outlines is the costly half of a morph.
+                    let shapes =
+                        layersIn h.Key from
+                        |> Array.choose (fun (lk, src) ->
+                            counterpart target lk |> Option.bind (shapeMorph src) |> Option.map (fun f -> lk, f))
+                        |> dict
 
                     (),
                     Anim.ofFraction d (fun u ->
@@ -942,6 +1336,9 @@ module Storyboard =
                                 onStage "morphTo" s
                                 |> overLayers h.Key (fun lk l ->
                                     match counterpart from lk, counterpart target lk with
+                                    | Some _, Some _ when shapes.ContainsKey lk ->
+                                        let m = shapes.[lk] u
+                                        { m with Name = l.Name; ShowInLegend = l.ShowInLegend; Place = l.Place }
                                     | Some src, Some dst ->
                                         match pairByKey src dst with
                                         | Some pairing ->
@@ -974,7 +1371,7 @@ module Storyboard =
         { Default = h.Introduced
           Build =
             fun d ->
-                Story(fun s0 ->
+                told name h.Key d (fun s0 ->
                     let fig = onStage name s0
 
                     // Read once, at build time, from the stage this step *starts* on — not per
@@ -1043,7 +1440,7 @@ module Storyboard =
         { Default = h.Introduced
           Build =
             fun d ->
-                Story(fun s0 ->
+                told "highlight" h.Key d (fun s0 ->
                     let layerKey, mark =
                         match h.Mark with
                         | Some lm -> lm
@@ -1092,8 +1489,17 @@ module Storyboard =
     /// The storyboard as an animation of stages — the thing everything below is built on, and
     /// what to reach for when the picture is not what you want to produce.
     let stages (story: Story<unit>) : Anim<Stage> =
-        let _, act = unwrap story Stage.empty
+        let _, act, _ = unwrap story Stage.empty
         Anim.map (fun (f: Stage -> Stage) -> f Stage.empty) act
+
+    /// **The storyboard as a timeline**, for a timeline view: every step in the order it
+    /// starts, with its verb, the keys it acts on, its start and its duration, read by running the
+    /// story's builder once against an empty stage, as `duration` is, and drawing nothing. Waits
+    /// are the gaps between steps; branches of `parallel'` start together. `duration` is where
+    /// the last of them ends, or later after a final `wait`.
+    let outline (story: Story<unit>) : OutlineStep[] =
+        let _, _, told = unwrap story Stage.empty
+        told |> List.sortBy (fun e -> e.Start) |> Array.ofList
 
     /// How long the storyboard runs.
     let duration (story: Story<unit>) : float<s> = (stages story).Duration
