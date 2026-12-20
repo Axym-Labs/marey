@@ -46,53 +46,8 @@ of them.
 
 ## [Unreleased]
 
-## [1.3.0] — 2026-12-18
-
 ### Added
 
-- **An uncertain value times or over a number with a measure.** `Uncertain<'u>` takes a `float<'v>` on
-  either side of `*` and `/`, so `fraction / 4.0<s>` and `k * activity`, with `k` a
-  `float<Sv m^2/(h Bq)>`, need no `Uncertain.exact`. The number carries no witness, so the result
-  names no unit, and its number is in SI: the uncertain operand is read in SI by its own witness
-  first, so 2 kBq counts as 2000 Bq. A plain `float` keeps the witness as before, and a `Quantity`
-  in place of the number keeps the unit. The new operators are compiled as `op_MultiplyMeasured`
-  and `op_DivisionMeasured`, because a measure is erased and the plain ones already take a
-  `double`. (#83)
-- **`Chart.addPeakFits` draws the fits of `Fit.peaks`, `peaksAt` or `peaksWith` as one series**
-  ([#84](https://github.com/Axym-Labs/marey/issues/84)): every group's curve and the band of its
-  standard uncertainty in one colour, under one legend entry, "standard uncertainty of the peak
-  fits". The peaks of a group share a curve, which is drawn once. A fold of `Chart.addFitBand`
-  gave every peak its own colour and entry. `Chart.addPeakFitsWith` takes the band as an
-  `ErrorBars option`, `None` for the curves alone (the entry then says "fitted peaks"), and
-  `Chart.peakFits` and `peakFitsWith` draw the fits on their own; C# has `AddPeakFits`.
-- **`Chart.withUncertaintyName`** words the legend's statement of the series just added, its error
-  bars, band or peak fits: `Chart.uncertain l t |> Chart.withUncertaintyName "Standardunsicherheit"`.
-  `Chart.renameLegendEntry` renames an entry on every panel by its text.
-- **`Layer.JoinsNext`** marks a layer drawn as part of the series of the layer after it, as the
-  error bars of `Chart.uncertain` and the band of `Chart.fitBand` are. A record expression that
-  names every field, and C#'s `new Layer(…)`, now name it too; package validation records the old
-  constructor as gone (`src/Marey.Plot/CompatibilitySuppressions.xml`).
-- **A decimal comma in a report.** `ReportFormat` has a `DecimalMark`, so
-  `{ Uncertain.reportFormat with DecimalMark = "," }` writes `9,811(44) m·s⁻²` for a German or
-  French text. `Latex` writes the comma as `{,}`; `Siunitx` keeps the point, which the document's
-  `output-decimal-marker` sets. A record expression that names every field, and C#'s
-  `new ReportFormat(form, style, digits)`, now name the mark too: `new ReportFormat(form, style, 2, ".")`.
-- **`Uncertain.number` and `Uncertain.toFloat`** for numbers with no unit: `Uncertain.number 2.0` is
-  `Uncertain.exact U.one 2.0`, and `Uncertain.toFloat x` is `float (Uncertain.value x)`.
-  `withDash`'s documentation says its lengths are pixels, `float<px>`.
-- **Marey's values show in a RichDisplay host, with no extension for Marey.** `Marey.Html` declares a
-  formatter for each of the twelve types the Verso extension shows, which a host finds by name
-  through `RichDisplay.Hosting`. Each gives `image/svg+xml`, with its width and height as metadata,
-  and `text/plain`; a figure over `Html.CanvasThreshold` also gives its canvas page as `text/html`.
-  A figure is laid out for the width and height the host states. A value that cannot be drawn shows
-  why. `Marey.Formatters` holds the formatters, for code that wants a bundle itself. `Marey.Html` now
-  depends on the package `RichDisplay`, which has no dependencies of its own; no package that Fable
-  compiles does. `Marey.Verso` is unchanged.
-- **`Fit.heldPeaks`** keeps the fits of `Fit.peaks`, `peaksAt` or `peaksWith` and drops the guesses
-  that failed: `Fit.peaksAt x y 30.0 guesses |> Fit.heldPeaks |> Chart.peakFits`, in place of
-  `List.choose Result.toOption`. `Fit.peaks` says that with no guesses every result is `Ok`, and why
-  the type is a `Result` list. The guide shows the fits' types, `PeakFit<1, 1>` and
-  `CurveFit<1, 1>`, where a fit is kept.
 - **Canvases and shapes** (M12b). `Chart.canvas ux uy (x0, x1) (y0, y1)` is a panel of free objects
   in data coordinates in a unit: axes hidden, one unit as long on y as on x, drawn edge to edge, its
   stated domain the least it shows (it widens about its centre to fill an extent of another shape).
@@ -146,6 +101,54 @@ of them.
 - **`Storyboard.outline`**: a story as a timeline, one `OutlineStep` per step (its verb, the keys it
   acts on, its start and duration in seconds), read by running the story's builder once and drawing
   nothing, as `Storyboard.duration` does. For a timeline view such as Tambour's.
+
+## [1.3.0] — 2026-12-18
+
+### Added
+
+- **An uncertain value times or over a number with a measure.** `Uncertain<'u>` takes a `float<'v>` on
+  either side of `*` and `/`, so `fraction / 4.0<s>` and `k * activity`, with `k` a
+  `float<Sv m^2/(h Bq)>`, need no `Uncertain.exact`. The number carries no witness, so the result
+  names no unit, and its number is in SI: the uncertain operand is read in SI by its own witness
+  first, so 2 kBq counts as 2000 Bq. A plain `float` keeps the witness as before, and a `Quantity`
+  in place of the number keeps the unit. The new operators are compiled as `op_MultiplyMeasured`
+  and `op_DivisionMeasured`, because a measure is erased and the plain ones already take a
+  `double`. (#83)
+- **`Chart.addPeakFits` draws the fits of `Fit.peaks`, `peaksAt` or `peaksWith` as one series**
+  ([#84](https://github.com/Axym-Labs/marey/issues/84)): every group's curve and the band of its
+  standard uncertainty in one colour, under one legend entry, "standard uncertainty of the peak
+  fits". The peaks of a group share a curve, which is drawn once. A fold of `Chart.addFitBand`
+  gave every peak its own colour and entry. `Chart.addPeakFitsWith` takes the band as an
+  `ErrorBars option`, `None` for the curves alone (the entry then says "fitted peaks"), and
+  `Chart.peakFits` and `peakFitsWith` draw the fits on their own; C# has `AddPeakFits`.
+- **`Chart.withUncertaintyName`** words the legend's statement of the series just added, its error
+  bars, band or peak fits: `Chart.uncertain l t |> Chart.withUncertaintyName "Standardunsicherheit"`.
+  `Chart.renameLegendEntry` renames an entry on every panel by its text.
+- **`Layer.JoinsNext`** marks a layer drawn as part of the series of the layer after it, as the
+  error bars of `Chart.uncertain` and the band of `Chart.fitBand` are. A record expression that
+  names every field, and C#'s `new Layer(…)`, now name it too; package validation records the old
+  constructor as gone (`src/Marey.Plot/CompatibilitySuppressions.xml`).
+- **A decimal comma in a report.** `ReportFormat` has a `DecimalMark`, so
+  `{ Uncertain.reportFormat with DecimalMark = "," }` writes `9,811(44) m·s⁻²` for a German or
+  French text. `Latex` writes the comma as `{,}`; `Siunitx` keeps the point, which the document's
+  `output-decimal-marker` sets. A record expression that names every field, and C#'s
+  `new ReportFormat(form, style, digits)`, now name the mark too: `new ReportFormat(form, style, 2, ".")`.
+- **`Uncertain.number` and `Uncertain.toFloat`** for numbers with no unit: `Uncertain.number 2.0` is
+  `Uncertain.exact U.one 2.0`, and `Uncertain.toFloat x` is `float (Uncertain.value x)`.
+  `withDash`'s documentation says its lengths are pixels, `float<px>`.
+- **Marey's values show in a RichDisplay host, with no extension for Marey.** `Marey.Html` declares a
+  formatter for each of the twelve types the Verso extension shows, which a host finds by name
+  through `RichDisplay.Hosting`. Each gives `image/svg+xml`, with its width and height as metadata,
+  and `text/plain`; a figure over `Html.CanvasThreshold` also gives its canvas page as `text/html`.
+  A figure is laid out for the width and height the host states. A value that cannot be drawn shows
+  why. `Marey.Formatters` holds the formatters, for code that wants a bundle itself. `Marey.Html` now
+  depends on the package `RichDisplay`, which has no dependencies of its own; no package that Fable
+  compiles does. `Marey.Verso` is unchanged.
+- **`Fit.heldPeaks`** keeps the fits of `Fit.peaks`, `peaksAt` or `peaksWith` and drops the guesses
+  that failed: `Fit.peaksAt x y 30.0 guesses |> Fit.heldPeaks |> Chart.peakFits`, in place of
+  `List.choose Result.toOption`. `Fit.peaks` says that with no guesses every result is `Ok`, and why
+  the type is a `Result` list. The guide shows the fits' types, `PeakFit<1, 1>` and
+  `CurveFit<1, 1>`, where a fit is kept.
 
 ### Changed
 
